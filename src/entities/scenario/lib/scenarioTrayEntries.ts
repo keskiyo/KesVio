@@ -1,5 +1,4 @@
 import type { Scenario } from '../model/scenario.types'
-import { sortScenariosByNewest, sortScenariosByRecency } from './scenarioOrder'
 
 export const MAX_TRAY_SCENARIOS = 5
 
@@ -15,25 +14,14 @@ export function pickTrayScenarios(
 	limit = MAX_TRAY_SCENARIOS,
 ): TrayScenarioEntry[] {
 	if (limit <= 0) return []
-	const favorites = new Set(favoriteIds)
-	const eligible = scenarios.filter(scenario => favorites.has(scenario.id))
-	const ranked = sortScenariosByRecency(
-		eligible.filter(scenario => (scenario.lastRunAt ?? 0) > 0),
-	)
-	const byNewest = sortScenariosByNewest(eligible)
-	const picked: Scenario[] = []
-	const taken = new Set<string>()
-	for (const group of [ranked, byNewest]) {
-		for (const scenario of group) {
-			if (picked.length >= limit) break
-			if (taken.has(scenario.id)) continue
-			taken.add(scenario.id)
-			picked.push(scenario)
-		}
-	}
-	return picked.map(scenario => ({
-		id: scenario.id,
-		label: scenario.name,
-		favorite: true,
-	}))
+	const byId = new Map(scenarios.map(scenario => [scenario.id, scenario]))
+	return [...new Set(favoriteIds)]
+		.map(id => byId.get(id))
+		.filter((scenario): scenario is Scenario => scenario !== undefined)
+		.slice(0, limit)
+		.map(scenario => ({
+			id: scenario.id,
+			label: scenario.name,
+			favorite: true,
+		}))
 }

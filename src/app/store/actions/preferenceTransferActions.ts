@@ -1,10 +1,11 @@
 import {
+	CURRENT_PREFERENCES_VERSION,
 	hasPreferenceBackup,
 	hasNewerStoredPreferences,
 	parsePreferenceImport,
 	readPreferenceBackup,
 	serializePreferences,
-	type AppPreferencesV24,
+	type AppPreferencesV25,
 	type PreferenceTransferResult,
 } from '../preferences'
 import { reconcileMarks } from '../reconciliation'
@@ -31,9 +32,9 @@ type PreferenceTransferActions = Pick<
 	| 'hasPreferencesBackup'
 >
 
-function preferencesFromState(state: AppState): AppPreferencesV24 {
+function preferencesFromState(state: AppState): AppPreferencesV25 {
 	return {
-		version: 24,
+		version: CURRENT_PREFERENCES_VERSION,
 		catalogDensity: state.catalogDensity,
 		categories: state.categories,
 		categoryOrder: state.categoryOrder,
@@ -52,6 +53,7 @@ function preferencesFromState(state: AppState): AppPreferencesV24 {
 		documentAppIdentities: state.documentAppIdentities,
 		scenarios: state.scenarios,
 		favoriteScenarioIds: state.favoriteScenarioIds,
+		trayPins: state.trayPins,
 		firstSeenAt: state.firstSeenAt,
 		firstSeenVolumes: state.firstSeenVolumes,
 		savedFilters: state.savedFilters,
@@ -62,7 +64,7 @@ function preferencesFromState(state: AppState): AppPreferencesV24 {
 	}
 }
 
-function preferenceState(preferences: AppPreferencesV24) {
+function preferenceState(preferences: AppPreferencesV25) {
 	return {
 		catalogDensity: preferences.catalogDensity,
 		categories: preferences.categories,
@@ -82,6 +84,7 @@ function preferenceState(preferences: AppPreferencesV24) {
 		documentAppIdentities: preferences.documentAppIdentities,
 		scenarios: preferences.scenarios,
 		favoriteScenarioIds: preferences.favoriteScenarioIds,
+		trayPins: preferences.trayPins,
 		firstSeenAt: preferences.firstSeenAt,
 		firstSeenVolumes: preferences.firstSeenVolumes,
 		savedFilters: preferences.savedFilters,
@@ -99,7 +102,7 @@ export function createPreferenceTransferActions({
 	storage,
 }: PreferenceTransferOptions): PreferenceTransferActions {
 	function applyPreferences(
-		preferences: AppPreferencesV24,
+		preferences: AppPreferencesV25,
 	): PreferenceTransferResult {
 		if (hasNewerStoredPreferences(storage)) {
 			return {

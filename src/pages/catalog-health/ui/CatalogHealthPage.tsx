@@ -13,6 +13,7 @@ export function CatalogHealthPage({
 	lastScanChanges,
 	availableChangeIds,
 	onOpenChangedApp,
+	onRevealChangedApp,
 	isRefreshing,
 	onRefresh,
 	onPreviewDiagnostics,
@@ -46,6 +47,7 @@ export function CatalogHealthPage({
 				changes={lastScanChanges}
 				availableIds={availableChangeIds}
 				onOpen={onOpenChangedApp}
+				onReveal={onRevealChangedApp}
 			/>
 			<p className="mt-8 mb-2 text-xs font-semibold tracking-[0.14em] text-(--text-muted) uppercase">
 				Advanced

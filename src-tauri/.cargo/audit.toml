@@ -26,14 +26,14 @@ ignore = [
   #                semver-unreachable. Removing the entry needs a rust_decimal release on rkyv 0.8,
   #                or dropping the byte-unit chain from tauri-plugin-log.
   #   owner:       keskiyo
-  #   reviewBy:    2026-11-30
+  #   reviewed:    2026-12-05 against the locked feature graph for all targets.
+  #   reviewBy:    2027-01-05
   #   remediation: re-run `cargo audit` after each Tauri upgrade and drop this entry as soon as the
   #                chain resolves rkyv >= 0.8.17 or stops locking it at all.
   "RUSTSEC-2026-0235",
 ]
 
-# The remaining findings are `unmaintained`/`unsound` warnings for the gtk-rs GTK3 bindings and
-# their transitive crates, which belong to Tauri's Linux backend and are not compiled for the
-# Windows target this application ships. They are warnings, not vulnerabilities, and are left
-# visible in the report rather than ignored.
+# The 2026-12-05 review found no Windows normal or build dependency paths for the
+# reported unmaintained or unsound crates. Keep warnings visible and recheck
+# reachability whenever the advisory database or the lockfile changes.
 informational_warnings = ["unmaintained", "unsound"]

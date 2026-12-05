@@ -14,6 +14,7 @@ const FOCUS =
 
 export function UpdatePill({
 	version,
+	currentVersion,
 	phase,
 	progress,
 	className = '',
@@ -46,7 +47,11 @@ export function UpdatePill({
 		<button
 			type="button"
 			onClick={onInstall}
-			title="Download, install and restart KesVio"
+			title={
+				currentVersion
+					? `Installed version v${currentVersion}. Download, install and restart KesVio.`
+					: 'Download, install and restart KesVio'
+			}
 			className={`${className} ${PILL} ${FOCUS} ${
 				failed
 					? 'border-rose-400/50 bg-rose-500/18 hover:bg-rose-500/28'

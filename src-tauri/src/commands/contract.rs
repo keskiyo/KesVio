@@ -77,9 +77,11 @@ fn commands(app: &AppInfo) -> Value {
         "set_tray_scenarios": wire(()),
         "set_tray_favorites": wire(()),
         "set_tray_recent": wire(()),
+        "set_tray_pins": wire(()),
         "set_tray_running": wire(()),
         "set_tray_scan_state": wire(()),
         "take_tray_search_intent": wire(false),
+        "take_tray_view_intent": wire(Some(crate::lifecycle::TrayView::QuickLaunch)),
         "get_window_backdrop": wire(crate::lifecycle::WindowBackdrop::Mica),
     })
 }
@@ -115,6 +117,7 @@ fn events(app: &AppInfo) -> Value {
         "tray://run-scenario": crate::lifecycle::tray_run_scenario_sample(),
         crate::lifecycle::LAUNCH_APP_EVENT: crate::lifecycle::tray_launch_app_sample(),
         crate::lifecycle::SEARCH_EVENT: wire(()),
+        crate::lifecycle::VIEW_EVENT: wire(()),
         crate::lifecycle::SHOW_FAVORITES_EVENT: wire(()),
         crate::lifecycle::FORCE_SCAN_EVENT: wire(()),
     })

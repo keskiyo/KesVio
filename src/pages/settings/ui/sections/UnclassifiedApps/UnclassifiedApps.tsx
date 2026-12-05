@@ -58,7 +58,11 @@ export function UnclassifiedApps({
 					className={`shrink-0 transition-transform duration-(--motion-fast) motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`}
 				/>
 			</button>
-			<CollapsiblePanel open={expanded} id={contentId}>
+			<CollapsiblePanel
+				open={expanded}
+				id={contentId}
+				className="min-w-0"
+			>
 				<div className="mt-4 flex flex-col gap-3">
 					<div className={`${ACTION_ROW} sm:items-center`}>
 						<p

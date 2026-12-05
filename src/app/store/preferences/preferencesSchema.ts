@@ -11,10 +11,11 @@ import {
 	DEFAULT_CATEGORIES,
 } from '../../../entities/category'
 import type { Scenario } from '../../../entities/scenario'
+import type { TrayPin } from '../../../entities/system'
 
 export const PREFERENCES_KEY = 'kesvio.preferences.v1'
 
-export const CURRENT_PREFERENCES_VERSION = 24
+export const CURRENT_PREFERENCES_VERSION = 25
 
 export const PREFERENCES_BACKUP_KEY = 'kesvio.preferences.v1.bak'
 
@@ -27,8 +28,8 @@ export interface LegacyCanonicalPreferences {
 	categoryOverrides: Record<string, AppCategory>
 }
 
-export interface AppPreferencesV24 {
-	version: 24
+export interface AppPreferencesV25 {
+	version: typeof CURRENT_PREFERENCES_VERSION
 	catalogDensity: CatalogDensity
 	categories: CategoryDefinition[]
 	categoryOrder: AppCategory[]
@@ -47,6 +48,7 @@ export interface AppPreferencesV24 {
 	documentAppIdentities: string[]
 	scenarios: Scenario[]
 	favoriteScenarioIds: string[]
+	trayPins: TrayPin[]
 	firstSeenAt: Record<string, number>
 	firstSeenVolumes: Record<string, string>
 	savedFilters: SavedFilter[]
@@ -60,10 +62,10 @@ export type PreferenceTransferResult =
 	{ ok: true } | { ok: false; error: string }
 
 export type PreferenceImportResult =
-	{ ok: true; preferences: AppPreferencesV24 } | { ok: false; error: string }
+	{ ok: true; preferences: AppPreferencesV25 } | { ok: false; error: string }
 
-export const DEFAULT_PREFERENCES: AppPreferencesV24 = {
-	version: 24,
+export const DEFAULT_PREFERENCES: AppPreferencesV25 = {
+	version: CURRENT_PREFERENCES_VERSION,
 	catalogDensity: DEFAULT_CATALOG_DENSITY,
 	categories: DEFAULT_CATEGORIES.map(category => ({ ...category })),
 	categoryOrder: [...CATEGORY_ORDER],
@@ -82,6 +84,7 @@ export const DEFAULT_PREFERENCES: AppPreferencesV24 = {
 	documentAppIdentities: [],
 	scenarios: [],
 	favoriteScenarioIds: [],
+	trayPins: [],
 	firstSeenAt: {},
 	firstSeenVolumes: {},
 	savedFilters: [],

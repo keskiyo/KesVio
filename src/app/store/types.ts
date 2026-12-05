@@ -1,6 +1,7 @@
 import type { StoreApi } from 'zustand/vanilla'
 import type { AppCategory, CategoryDefinition } from '../../entities/category'
 import type { Scenario, ScenarioList } from '../../entities/scenario'
+import type { TrayPin } from '../../entities/system'
 import type { LegacyCanonicalPreferences } from './preferences'
 import type { PreferenceTransferResult } from './preferences'
 import type { UndoEntry } from './undo'
@@ -53,6 +54,8 @@ export interface AppState {
 	documentAppIdentities: string[]
 	scenarios: Scenario[]
 	favoriteScenarioIds: string[]
+	trayPins: TrayPin[]
+	setTrayPins(pins: TrayPin[]): void
 	firstSeenAt: Record<string, number>
 	firstSeenVolumes: Record<string, string>
 	savedFilters: SavedFilter[]

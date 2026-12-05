@@ -35,5 +35,6 @@ export interface CategorySectionProps {
 export interface PublisherGroupProps {
 	publisher: string
 	apps: AppInfo[]
+	revealAppId?: string
 	renderApp(app: AppInfo): ReactNode
 }

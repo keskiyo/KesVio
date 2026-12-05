@@ -90,11 +90,11 @@ Domain documents describe current behavior. This document retains only history t
 
 **Context:** A per-scan change section and a toast after every watcher or startup delta were implemented. Routine background scans made the notification area noisy without requiring a user decision.
 
-**Decision:** The change section and background-change toast were withdrawn on 15 September 2026. Manual refresh still reports once; Catalog Health retains diagnostic counts.
+**Decision:** The change section and background-change toast were withdrawn on 15 September 2026. Manual refresh still reports once.
 
 **Reason:** Background synchronization should update the catalog without competing for attention.
 
-**Current consequence:** `catalog://delta` updates the grid silently. See [Catalog](catalog.md) and [Catalog Health and Settings](ui-and-workflows.md#catalog-health-and-settings).
+**Current consequence:** `catalog://delta` updates the grid silently. Catalog Health shows the latest scan changes when opened. See [Catalog](catalog.md) and [Catalog Health and Settings](ui-and-workflows.md#catalog-health-and-settings).
 
 ## Undo has one entry point
 
@@ -110,11 +110,11 @@ Domain documents describe current behavior. This document retains only history t
 
 **Context:** An available version was announced by a dismissible banner above the catalog, and its action opened a modal with release highlights, package size and an **Update & restart** button. The logo and the version were also repeated in the Settings header.
 
-**Decision:** The banner, the dialog, the dismiss and the logo and version in the Settings header were withdrawn on 23 September 2026. The version lives under the KesVio name in the sidebar and the drawer, and an available update replaces it with a pill that installs on one click and shows the progress in place.
+**Decision:** The banner, the dialog, the dismiss and the logo and version in the Settings header were withdrawn on 23 September 2026. An available update replaces the visible version label with a pill that installs on one click and shows the progress in place.
 
 **Reason:** Two surfaces and a confirmation step said the same thing three times; the pill is always visible where the version already is.
 
-**Current consequence:** Release notes are read on the GitHub release page, reachable from the failure toast. On a narrow window the pill is inside the drawer. See [Windows integration and updates](desktop-operations.md#windows-integration-and-updates).
+**Current consequence:** The pill appears under the KesVio name in wide windows and in the title bar in compact windows. The failure toast links to the GitHub release notes. See [Windows integration and updates](desktop-operations.md#windows-integration-and-updates).
 
 ## Artifact placement expands in place
 

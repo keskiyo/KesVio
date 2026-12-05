@@ -62,6 +62,14 @@ it('offers a header action to return to the top after scrolling', async () => {
 	expect(onScrollToTop).toHaveBeenCalledOnce()
 })
 
+it('reports a scan in the status row before the first progress event', () => {
+	const { props } = header()
+	render(<Header {...props} isRefreshing />)
+	expect(screen.getByRole('status')).toHaveTextContent(
+		'Scanning applications…',
+	)
+})
+
 it('moves focus to search when Back to top is activated by keyboard', async () => {
 	const view = header()
 	render(<Header {...view.props} onScrollToTop={vi.fn()} />)

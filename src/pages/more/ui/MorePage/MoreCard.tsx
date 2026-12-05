@@ -60,7 +60,7 @@ export function MoreCard({ destination, onSelect }: MoreCardProps) {
 			{preview && preview.items.length > 0 && (
 				<ul
 					aria-label={`Recently added to ${destination.label}`}
-					className="flex flex-auto flex-col border-t border-(--border-neutral) pb-1"
+					className="flex flex-col border-t border-(--border-neutral) pb-1"
 				>
 					{preview.kind === 'apps'
 						? preview.items.map(entry => (
@@ -78,6 +78,7 @@ export function MoreCard({ destination, onSelect }: MoreCardProps) {
 										preview.isScenarioRunning
 									}
 									onRun={preview.onRun}
+									onSetup={preview.onSetup}
 								/>
 							))}
 				</ul>

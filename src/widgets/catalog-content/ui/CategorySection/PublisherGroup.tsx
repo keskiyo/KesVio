@@ -1,5 +1,5 @@
 import { AppWindow } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GroupDialog } from './GroupDialog'
 import { publisherGroupLabel } from './publisherGroups'
 import type { PublisherGroupProps } from './types'
@@ -7,10 +7,20 @@ import type { PublisherGroupProps } from './types'
 export function PublisherGroup({
 	publisher,
 	apps,
+	revealAppId,
 	renderApp,
 }: PublisherGroupProps) {
-	const [open, setOpen] = useState(false)
+	const target = apps.some(app => app.id === revealAppId)
+		? revealAppId
+		: undefined
+	const [open, setOpen] = useState(Boolean(target))
 	const [closing, setClosing] = useState(false)
+	const trigger = useRef<HTMLButtonElement>(null)
+	useEffect(() => {
+		if (!target) return
+		setOpen(true)
+		setClosing(false)
+	}, [target])
 	const label = useMemo(
 		() => publisherGroupLabel(publisher, apps),
 		[publisher, apps],
@@ -43,6 +53,7 @@ export function PublisherGroup({
 		<>
 			<button
 				type="button"
+				ref={trigger}
 				data-launch-target=""
 				aria-label={`${label}, ${apps.length} apps`}
 				onClick={() => setOpen(true)}
@@ -75,7 +86,9 @@ export function PublisherGroup({
 				<GroupDialog
 					publisher={label}
 					apps={apps}
+					revealAppId={target}
 					closing={closing}
+					restoreFocusTo={trigger}
 					renderApp={renderApp}
 					onClose={close}
 				/>

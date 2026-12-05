@@ -1,6 +1,11 @@
+import { Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useModalDialog } from '../../../../shared/hooks/useModalDialog'
+import {
+	ACTION_BUTTON_PRIMARY,
+	ACTION_BUTTON_QUIET,
+} from '../../../../shared/ui/buttonVariants'
 import { useScenarioFilters } from '../../model/useScenarioFilters'
 import { DIALOG_LABEL, LIST_ID, SCENARIO_LAUNCHER_SHORTCUT_OWNER } from './data'
 import { createLauncherKeyHandler } from './launcherKeys'
@@ -18,14 +23,33 @@ export function ScenarioRunDialog({
 	runningStatus,
 	onRun,
 	onToggleFavorite,
+	onCreateScenario,
 	onClose,
 }: ScenarioRunDialogProps) {
 	const dialogRef = useRef<HTMLDivElement>(null)
 	const inputRef = useRef<HTMLInputElement>(null)
 	const closeRef = useRef<HTMLButtonElement>(null)
+	const createRef = useRef<HTMLButtonElement>(null)
 	const [expanded, setExpanded] = useState<string[]>([])
 	const filters = useScenarioFilters({ scenarios, apps, favoriteScenarioIds })
-	useModalDialog({ ref: dialogRef, initialFocusRef: inputRef })
+	const hasScenarios = scenarios.length > 0
+	useModalDialog({
+		ref: dialogRef,
+		initialFocusRef: hasScenarios ? inputRef : createRef,
+	})
+	const createAction = (
+		<button
+			ref={createRef}
+			type="button"
+			className={
+				hasScenarios ? ACTION_BUTTON_QUIET : ACTION_BUTTON_PRIMARY
+			}
+			onClick={onCreateScenario}
+		>
+			<Plus size={16} aria-hidden="true" />
+			New scenario
+		</button>
+	)
 
 	function toggle(id: string, open?: boolean) {
 		setExpanded(current => {
@@ -74,6 +98,9 @@ export function ScenarioRunDialog({
 					query={filters.query}
 					inputRef={inputRef}
 					closeRef={closeRef}
+					showSearch={hasScenarios}
+					hasResults={filters.results.length > 0}
+					action={hasScenarios ? createAction : undefined}
 					filters={{
 						filter: filters.filter,
 						sort: filters.sort,
@@ -88,8 +115,9 @@ export function ScenarioRunDialog({
 				/>
 				{filters.results.length === 0 ? (
 					<ScenarioLauncherEmpty
-						filtered={filters.isFiltered}
+						filtered={hasScenarios && filters.isFiltered}
 						onReset={reset}
+						action={hasScenarios ? undefined : createAction}
 					/>
 				) : (
 					<ul
@@ -116,9 +144,12 @@ export function ScenarioRunDialog({
 						))}
 					</ul>
 				)}
-				<p className="border-t border-(--border-neutral) px-4 py-2 text-xs text-(--text-muted)">
-					↑↓ to move between scenarios, Enter to run, Esc to close.
-				</p>
+				{hasScenarios && (
+					<p className="border-t border-(--border-neutral) px-4 py-2 text-xs text-(--text-muted)">
+						↑↓ to move between scenarios, Enter to run, Esc to
+						close.
+					</p>
+				)}
 			</div>
 		</div>,
 		document.body,

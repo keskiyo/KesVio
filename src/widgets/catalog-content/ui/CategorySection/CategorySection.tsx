@@ -1,5 +1,5 @@
 import { Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
 import { CatalogAppCard } from '../CatalogAppCard/CatalogAppCard'
 import { CategoryNameEditor } from '../../../../features/manage-category'
 import { isDriveCategoryId } from '../../../../entities/category'
@@ -12,6 +12,7 @@ import { PublisherGroup } from './PublisherGroup'
 import { groupByPublisher } from './publisherGroups'
 import type { AppInfo } from '../../../../entities/app'
 import type { CategorySectionProps } from './types'
+import { CatalogRevealContext } from '../../model/catalogRevealContext'
 
 export function CategorySection({
 	category,
@@ -53,7 +54,15 @@ export function CategorySection({
 				: apps.map(app => ({ kind: 'app' as const, app })),
 		[apps, groupPublishers],
 	)
-	const cards = useProgressiveList(items)
+	const revealId = useContext(CatalogRevealContext)
+	const revealIndex = revealId
+		? items.findIndex(item =>
+				item.kind === 'app'
+					? item.app.id === revealId
+					: item.apps.some(app => app.id === revealId),
+			)
+		: -1
+	const cards = useProgressiveList(items, revealIndex)
 	const renderApp = (app: AppInfo) => (
 		<CatalogAppCard
 			key={app.id}
@@ -124,6 +133,7 @@ export function CategorySection({
 									key={item.key}
 									publisher={item.publisher}
 									apps={item.apps}
+									revealAppId={revealId}
 									renderApp={renderApp}
 								/>
 							),

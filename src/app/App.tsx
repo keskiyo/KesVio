@@ -38,7 +38,9 @@ import { useShortcutNotice } from './model/useShortcutNotice'
 import { useTrayCatalogScan } from './model/useTrayCatalogScan'
 import { useTrayFavorites } from './model/useTrayFavorites'
 import { useTrayRecent } from './model/useTrayRecent'
+import { useTrayPins } from './model/useTrayPins'
 import { useTraySearch } from './model/useTraySearch'
+import { useTrayView } from './model/useTrayView'
 import { useUpdateFailureNotice } from './model/useUpdateFailureNotice'
 import { useWindowBackdrop } from './model/useWindowBackdrop'
 import { useDriveScanOffers } from './model/useDriveScanOffers'
@@ -205,6 +207,23 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 		onSearch: search.select,
 		selectView: navigation.selectView,
 	})
+	useTrayPins(systemClient, state.trayPins, primaryApps, state.scenarios)
+	useTrayView(
+		systemClient,
+		view => {
+			if (view !== 'quickLaunch') dialogs.palette.close()
+			if (view !== 'scenarios') dialogs.scenarioLauncher.close()
+			if (view === 'managePins') dialogs.trayPins.show()
+			else if (view === 'quickLaunch') dialogs.palette.show()
+			else if (view === 'scenarios') dialogs.scenarioLauncher.show()
+			else openCatalogHealth()
+		},
+		view =>
+			!dialogs.appInfo.app &&
+			!dialogs.installerLaunch.app &&
+			!dialogs.savedFilterEditor.state &&
+			(!dialogs.trayPins.open || view === 'managePins'),
+	)
 
 	const { navigationProps, activeFilterChip } = useNavigationProps({
 		state,
@@ -236,6 +255,12 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 					preferencesPersisted={preferencesPersisted}
 					staleCopy={staleCopy}
 					update={desktopNavigation ? null : identity.update}
+					installedVersion={
+						desktopNavigation ? null : identity.version
+					}
+					onGoBack={
+						navigation.canGoBack ? navigation.goBack : undefined
+					}
 					systemClient={systemClient}
 					onDismissStaleCopy={dismissStaleCopy}
 				/>
@@ -317,10 +342,24 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 					appsClient={appsClient}
 					categories={state.categories}
 					dialogs={dialogs}
+					trayPins={{
+						pins: state.trayPins,
+						apps: primaryApps,
+						scenarios: state.scenarios,
+						onSave: state.setTrayPins,
+					}}
 					paletteApps={primaryApps}
 					onLaunchElevated={app => void keyboard.elevate(app)}
 					paletteSuggestions={catalog.paletteSuggestions}
+					paletteIconHydration={{
+						generation: state.catalogGeneration,
+						request: hydrateVisibleIcons,
+					}}
 					scenarioLauncher={scenarios.launcher}
+					onCreateScenario={() => {
+						navigation.selectView('scenarios')
+						dialogs.scenarioLauncher.requestCreation()
+					}}
 					savedFilterEditor={{
 						publishers: derivations.publishers,
 						onCreate: state.createSavedFilter,

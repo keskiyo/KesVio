@@ -42,29 +42,29 @@ commands or registry keys. `src-tauri/src/lib.rs` registers them;
 `src/entities/app/api/appsClient.ts` and
 `src/entities/system/api/systemClient.ts` are the only callers.
 
-| Family                 | Commands                                                                                                                            | Takes                                                                   | Answers                                                                   |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Catalog and scans      | `get_apps`, `refresh_apps`, `force_full_scan`, `reset_catalog_cache`, `start_background_sync`, `cancel_scan`                        | nothing                                                                 | snapshot or `{ apps, generation, diagnostics }`; nothing for the last two |
-| Icons                  | `hydrate_visible_icons`, `clear_icon_cache`                                                                                         | up to 128 ids / nothing                                                 | nothing; icons arrive as `catalog://patches`                              |
-| Launch                 | `launch_app`, `launch_app_elevated`, `can_launch_elevated`                                                                          | one id                                                                  | nothing / nothing / boolean                                               |
-| Close                  | `close_apps`                                                                                                                        | ids (256 examined at most), optional `allowForce`                       | closed, not running, unavailable, blocked and failed counts               |
-| Details                | `get_app_details`, `open_app_folder`, `measure_app_folder`                                                                          | one id                                                                  | details / nothing / `{ bytes, files, complete }`                          |
-| System settings        | `get_system_settings`, `set_scan_settings`, `set_close_behavior`, `set_startup_enabled`, `set_global_shortcut`                      | nothing / settings / boolean / boolean / modifiers and one physical key | settings / stored settings / boolean / startup state / shortcut           |
-| Window                 | `get_window_backdrop`                                                                                                               | nothing                                                                 | `mica` or `solid`                                                         |
-| Backup and diagnostics | `save_preferences_backup`, `export_diagnostics_log`, `preview_diagnostics_log`, `log_client_error`                                  | document text / nothing / nothing / bounded kind and detail             | saved flag / saved flag / at most 16 KiB of XML / nothing                 |
-| Links and copies       | `open_telegram`, `open_github`, `open_apps_settings`, `open_release`, `stale_copy_status`, `open_installed_copy`                    | nothing, or a validated release version                                 | nothing, or the installed copy's version and location                     |
-| Tray                   | `set_tray_scenarios`, `set_tray_favorites`, `set_tray_recent`, `set_tray_running`, `set_tray_scan_state`, `take_tray_search_intent` | bounded `{ id, label }` lists, a label, a busy flag / nothing           | nothing / whether a search intent was pending                             |
+| Family                 | Commands                                                                                                                                                                      | Takes                                                                   | Answers                                                                   |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Catalog and scans      | `get_apps`, `refresh_apps`, `force_full_scan`, `reset_catalog_cache`, `start_background_sync`, `cancel_scan`                                                                  | nothing                                                                 | snapshot or `{ apps, generation, diagnostics }`; nothing for the last two |
+| Icons                  | `hydrate_visible_icons`, `clear_icon_cache`                                                                                                                                   | up to 128 ids / nothing                                                 | nothing; icons arrive as `catalog://patches`                              |
+| Launch                 | `launch_app`, `launch_app_elevated`, `can_launch_elevated`                                                                                                                    | one id                                                                  | nothing / nothing / boolean                                               |
+| Close                  | `close_apps`                                                                                                                                                                  | ids (256 examined at most), optional `allowForce`                       | closed, not running, unavailable, blocked and failed counts               |
+| Details                | `get_app_details`, `open_app_folder`, `measure_app_folder`                                                                                                                    | one id                                                                  | details / nothing / `{ bytes, files, complete }`                          |
+| System settings        | `get_system_settings`, `set_scan_settings`, `set_close_behavior`, `set_startup_enabled`, `set_global_shortcut`                                                                | nothing / settings / boolean / boolean / modifiers and one physical key | settings / stored settings / boolean / startup state / shortcut           |
+| Window                 | `get_window_backdrop`                                                                                                                                                         | nothing                                                                 | `mica` or `solid`                                                         |
+| Backup and diagnostics | `save_preferences_backup`, `export_diagnostics_log`, `preview_diagnostics_log`, `log_client_error`                                                                            | document text / nothing / nothing / bounded kind and detail             | saved flag / saved flag / at most 16 KiB of XML / nothing                 |
+| Links and copies       | `open_telegram`, `open_github`, `open_apps_settings`, `open_release`, `stale_copy_status`, `open_installed_copy`                                                              | nothing, or a validated release version                                 | nothing, or the installed copy's version and location                     |
+| Tray                   | `set_tray_scenarios`, `set_tray_favorites`, `set_tray_recent`, `set_tray_pins`, `set_tray_running`, `set_tray_scan_state`, `take_tray_search_intent`, `take_tray_view_intent` | bounded display lists, a label, a busy flag / nothing                   | nothing / pending search flag or nullable view                            |
 
-| Event                                                              | Payload                                                        | Producer → consumer                                 |
-| ------------------------------------------------------------------ | -------------------------------------------------------------- | --------------------------------------------------- |
-| `catalog://delta`, `catalog://patches`, `catalog://diagnostics`    | upserts and removed ids; hydration patches; scan diagnostics   | catalog sync → store                                |
-| `scan://progress`                                                  | stage and root counts; portable walk includes visited folders  | scan → header                                       |
-| `launch://status`, `close://progress`                              | `{ id, state }`; asking, waiting or terminating with countdown | launch and close → store and scenario runner        |
-| `tray://run-scenario`, `tray://launch-app`                         | `{ id }`                                                       | tray menu → window, which resolves the id itself    |
-| `tray://search`, `tray://show-favorites`, `tray://force-full-scan` | none                                                           | tray menu → window                                  |
-| `volumes://arrived`                                                | `{ volumeIds }` of tracked removable volumes                   | volume watcher, after the refresh → scenario offers |
-| `volumes://changed`                                                | `null`                                                         | volume watcher → removable-drive offers             |
-| `app://frontend-ready`                                             | none                                                           | window → backend, which then shows the window       |
+| Event                                                                             | Payload                                                        | Producer → consumer                                 |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------- |
+| `catalog://delta`, `catalog://patches`, `catalog://diagnostics`                   | upserts and removed ids; hydration patches; scan diagnostics   | catalog sync → store                                |
+| `scan://progress`                                                                 | stage and root counts; portable walk includes visited folders  | scan → header                                       |
+| `launch://status`, `close://progress`                                             | `{ id, state }`; asking, waiting or terminating with countdown | launch and close → store and scenario runner        |
+| `tray://run-scenario`, `tray://launch-app`                                        | `{ id }`                                                       | tray menu → window, which resolves the id itself    |
+| `tray://search`, `tray://show-favorites`, `tray://force-full-scan`, `tray://view` | none                                                           | tray menu → window                                  |
+| `volumes://arrived`                                                               | `{ volumeIds }` of tracked removable volumes                   | volume watcher, after the refresh → scenario offers |
+| `volumes://changed`                                                               | `null`                                                         | volume watcher → removable-drive offers             |
+| `app://frontend-ready`                                                            | none                                                           | window → backend, which then shows the window       |
 
 | Area                   | Error codes                                                                                                                                                                                                             |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -168,23 +168,27 @@ a column of hollow stars would carry no information, and the mark is applied
 after truncation so a long name can never lose it. `set_tray_running` names the
 running scenario in the tooltip, which is the only feedback a run started from
 the tray gets while the window is hidden; the tray never shows the window by
-itself. Selection filters by favorite membership before ranking by last run,
-then fills remaining slots with the newest unrun favorites. It never includes
-nonfavorites; stale favorite ids are ignored. Removing the last favorite sends
-an empty list and the native menu hides the scenarios submenu.
+itself. Selection uses the stored favorite order and skips unresolved ids. The
+submenu always includes **All scenarios…**, which opens the scenario launcher.
 
-The whole menu is rebuilt from one model. `lifecycle/tray/model.rs` holds the
-scenarios and the favorite apps with a "more" flag behind `TrayModelState`;
-every `set_tray_*` command updates one field and the menu is rebuilt only when
-the model actually changed, so a list that reads the same never touches the
-native menu. The layout is **Open KesVio**, **Search**, **Favorite apps** (only
-when there are any), **Scenarios** (only when there are any), then — only when
-there are any — a separator, a disabled **Recent** heading and up to five
-recent apps as plain rows, then a separator, **Force scan**, a separator and
-**Quit**. The menu deliberately carries no scan status line and no pause: the
-catalog's state lives in Settings (Catalog sources), and background scans are
-not pausable. Menu ids are static or carry a checked id (`favorite:<id>`,
-`recent:<id>`, `scenario:<id>`); a label never decides an action.
+The native menu is rebuilt only for a changed model. The main thread serializes
+menu mutations and updates the stored model after installing the menu. A failed
+install retains the previous model, and the command reports the failure. The
+client coalesces pin and scenario updates and retries a failed update once.
+Menu ids are static or carry a checked catalog or scenario id. A label never
+decides an action. See [Desktop operations](desktop-operations.md#tray-behavior)
+for the menu layout.
+
+Quick launch, All scenarios, Catalog Health, and Manage tray pins share the
+`tray://view` wake event. `take_tray_view_intent` consumes the single newest
+pending destination, returning `quickLaunch`, `scenarios`, `catalogHealth`,
+`managePins`, or null. The window subscribes before draining pending clicks
+and serializes drain requests so an early click is applied once.
+
+`set_tray_pins` accepts up to three ordered entries with `kind` (app or scenario),
+a sanitized display label and a nullable current id. Unresolved pins stay in
+place as disabled rows. Active pinned apps are omitted from **Recent**. Pin
+launches use the existing catalog-id and scenario-id event paths.
 
 **Search** shows the window and emits `tray://search`. The click can land before
 the window has a listener, so the backend also raises a one-shot intent that the
@@ -321,13 +325,13 @@ or a second ordinary launch.
 
 Five stores contain user data:
 
-| Store           | Version                            | Owner                                                       | Rules                                                                                                                                         |
-| --------------- | ---------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Catalog cache   | 11 (`CACHE_SCHEMA_VERSION`)        | `src-tauri/src/catalog/storage/cache/`                      | `apps-cache.json`; atomic, cache-first, backup-aware; corrupt primary data falls back safely.                                                 |
-| Preferences     | 24 (`CURRENT_PREFERENCES_VERSION`) | `src/app/store/preferences.ts`                              | `localStorage` document for categories, marks, scenarios, first-seen data, launch history, saved filters, catalog density and unknown fields. |
-| Scan settings   | unversioned                        | `src-tauri/src/catalog/scan/settings.rs`                    | `scan-settings.json`; scan folders, exclusions, the fixed-drive toggle and catalog rollback switches; rewritten only when the value changes.  |
-| Window state    | 1                                  | `src-tauri/src/lifecycle/window_state/`                     | `window-state.json`; position, size, maximized flag and the close behaviour, written atomically.                                              |
-| Global shortcut | 1                                  | `src-tauri/src/platform/windows/shortcuts/global_shortcut/` | `global-shortcut.json`; one validated physical-key binding, replaced only after Windows accepts it.                                           |
+| Store           | Version                            | Owner                                                       | Rules                                                                                                                                                    |
+| --------------- | ---------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Catalog cache   | 11 (`CACHE_SCHEMA_VERSION`)        | `src-tauri/src/catalog/storage/cache/`                      | `apps-cache.json`; atomic, cache-first, backup-aware; corrupt primary data falls back safely.                                                            |
+| Preferences     | 25 (`CURRENT_PREFERENCES_VERSION`) | `src/app/store/preferences.ts`                              | `localStorage` document for categories, marks, scenarios, first-seen data, launch history, saved filters, catalog density, tray pins and unknown fields. |
+| Scan settings   | unversioned                        | `src-tauri/src/catalog/scan/settings.rs`                    | `scan-settings.json`; scan folders, exclusions, the fixed-drive toggle and catalog rollback switches; rewritten only when the value changes.             |
+| Window state    | 1                                  | `src-tauri/src/lifecycle/window_state/`                     | `window-state.json`; position, size, maximized flag and the close behaviour, written atomically.                                                         |
+| Global shortcut | 1                                  | `src-tauri/src/platform/windows/shortcuts/global_shortcut/` | `global-shortcut.json`; one validated physical-key binding, replaced only after Windows accepts it.                                                      |
 
 Presentation-only values outside these stores — `kesvio.last-view` and the
 update-check keys in `localStorage`, the icon cache and the diagnostics log —
@@ -381,6 +385,11 @@ integer or whose date is not a positive finite number. Documents written before
 schema 24 upgrade with an empty map and no start date; the store stamps the
 start on load, so "not launched for N days" never counts time before tracking
 existed. Both travel with export, import and the local backup.
+
+Schema 25 stores up to three ordered tray pins as a kind, identity and fallback
+label. Applications resolve by preference identity, never by display name.
+Missing or disconnected pins stay editable. Older preferences upgrade with
+an empty list. Pins travel with export, import and the local backup.
 
 Schema 19 adds `lastRunAt` to a scenario. Documents written before it upgrade
 unstamped rather than being stamped with the migration time, which would claim
@@ -441,7 +450,7 @@ to remove. KesVio is built for one user per computer, so the per-user install is
 the model that matches it. Uninstalling
 has to reach it either way: Tauri's own uninstall section clears
 `%APPDATA%\keskiyo.kesvio` and
-`%LOCALAPPDATA%\keskiyo.kesvio` when the user ticks **Delete app data**,
+`%LOCALAPPDATA%\keskiyo.kesvio` when the user ticks **Delete the application data**,
 and finishes with a `RMDir "$INSTDIR"` that is not recursive. Neither touches
 `KesVioData`, so `nsis/autostart-shortcut.nsh` does. On a normal uninstall it
 always removes `KesVioData\logs`, which is diagnostics rather than user data,

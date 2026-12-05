@@ -480,6 +480,7 @@ it('shows named catalog changes without claiming installation', () => {
 
 it('opens the exact current app from a scan change and leaves missing entries as text', async () => {
 	const onOpenChangedApp = vi.fn()
+	const onRevealChangedApp = vi.fn()
 	renderPage({
 		lastScanChanges: {
 			added: ['Same name', 'Gone'],
@@ -490,11 +491,16 @@ it('opens the exact current app from a scan change and leaves missing entries as
 		},
 		availableChangeIds: ['exact-id'],
 		onOpenChangedApp,
+		onRevealChangedApp,
 	})
 	await userEvent.click(
 		screen.getByRole('button', { name: 'Open information for Same name' }),
 	)
 	expect(onOpenChangedApp).toHaveBeenCalledWith('exact-id')
+	await userEvent.click(
+		screen.getByRole('button', { name: 'Show in catalog: Same name' }),
+	)
+	expect(onRevealChangedApp).toHaveBeenCalledWith('exact-id')
 	expect(
 		screen.queryByRole('button', { name: /Gone|Removed/ }),
 	).not.toBeInTheDocument()

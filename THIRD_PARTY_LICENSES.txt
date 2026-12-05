@@ -1,4 +1,4 @@
-KesVio 0.5.9 - third-party licenses
+KesVio 0.6.0 - third-party licenses
 ===============================================================================
 
 KesVio is distributed under the MIT License; see LICENSE. It also distributes the
@@ -655,7 +655,7 @@ Rust normal and build dependencies, x86_64-pc-windows-msvc (293)
       License:  MIT
       Source:   https://github.com/rust-phf/rust-phf
       Text:     #119
-  pin-project-lite 0.2.17
+  pin-project-lite 0.2.19
       License:  Apache-2.0 OR MIT
       Source:   https://github.com/taiki-e/pin-project-lite
       Text:     #2, #4

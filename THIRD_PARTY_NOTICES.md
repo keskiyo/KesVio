@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-This inventory describes KesVio v0.5.8, verified on 2026-11-04 against the installed npm runtime tree and the locked Windows x64 Cargo normal/build graph. Required license texts, copyright notices, and MPL source availability are included in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt), installed alongside the application.
+This inventory describes the 313 third-party packages in KesVio v0.6.0. It was verified on 2026-12-05 against the installed npm runtime tree and the locked Windows x64 Cargo normal/build graph. Required license texts, copyright notices, and MPL source availability are included in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt), installed alongside the application.
 
 ## npm dependencies
 
@@ -162,7 +162,7 @@ This inventory describes KesVio v0.5.8, verified on 2026-11-04 against the insta
 | phf_generator | 0.13.1 | MIT | https://github.com/rust-phf/rust-phf | Retain the upstream license and required attribution notice. |
 | phf_macros | 0.13.1 | MIT | https://github.com/rust-phf/rust-phf | Retain the upstream license and required attribution notice. |
 | phf_shared | 0.13.1 | MIT | https://github.com/rust-phf/rust-phf | Retain the upstream license and required attribution notice. |
-| pin-project-lite | 0.2.17 | Apache-2.0 OR MIT | https://github.com/taiki-e/pin-project-lite | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| pin-project-lite | 0.2.19 | Apache-2.0 OR MIT | https://github.com/taiki-e/pin-project-lite | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | plist | 1.10.3 | MIT | https://github.com/ebarnard/rust-plist/ | Retain the upstream license and required attribution notice. |
 | png | 0.18.1 | MIT OR Apache-2.0 | https://github.com/image-rs/image-png | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | potential_utf | 0.1.5 | Unicode-3.0 | https://github.com/unicode-org/icu4x | Retain the Unicode license and data notice. |

@@ -2,7 +2,7 @@ import type { FocusEvent } from 'react'
 import { Pencil, RotateCcw, X } from 'lucide-react'
 import { ACTION_BUTTON } from '../../../../../shared/ui/buttonVariants'
 import { ShortcutRow } from '../../components/ShortcutRow'
-import { DEFAULT_BINDING, DEFAULT_LABEL } from './data'
+import { DEFAULT_LABEL } from './data'
 import { ShortcutConfirmDialog } from './ShortcutConfirmDialog'
 import { ShortcutDescription } from './ShortcutDescription'
 import { useShortcutRecorder } from './useShortcutRecorder'
@@ -69,9 +69,7 @@ export function GlobalShortcutRow({
 						aria-label="Restore default shortcut"
 						title="Restore default shortcut"
 						disabled={saving}
-						onClick={() =>
-							void onSetGlobalShortcut(DEFAULT_BINDING)
-						}
+						onClick={recorder.requestReset}
 						className={`${ACTION_BUTTON} !rounded-none border-l border-(--border-neutral) px-3 text-(--text-muted) hover:bg-(--surface-raised) focus-visible:-outline-offset-2! focus-visible:outline-violet-500`}
 					>
 						<RotateCcw size={16} aria-hidden="true" />

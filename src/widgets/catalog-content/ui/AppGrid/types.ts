@@ -16,6 +16,7 @@ export interface AppGridProps {
 	installedApps: AppInfo[]
 	isLoading: boolean
 	hasQuery: boolean
+	searchQuery?: string
 	bestMatch?: AppInfo | null
 	diagnostics?: CatalogDiagnostics | null
 	isRefreshing?: boolean
@@ -26,7 +27,9 @@ export interface AppGridProps {
 	favoriteAppIds: string[]
 	favoriteScenarios: FavoriteScenariosPanel
 	searchScopeCounts: SearchScopeCounts
+	revealAppId?: string
 	onSelectView(view: AppView): void
+	onCheckMissingApp?(): Promise<CatalogDiagnostics | null>
 	onClearFilter?(): void
 	onConfigureFolders?(): void
 	onBack(): void

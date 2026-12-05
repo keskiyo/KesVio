@@ -5,7 +5,7 @@ import { useModalDialog } from '../hooks/useModalDialog'
 import type { ReactNode } from 'react'
 
 const CONFIRM_SHAPE =
-	'inline-flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50'
+	'inline-flex min-h-9 min-w-0 items-center gap-2 rounded-lg px-4 py-1 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50'
 
 const CONFIRM_TONES = {
 	danger: `danger-button ${CONFIRM_SHAPE} border border-(--category-red) bg-(--surface-inset) text-(--category-red) hover:bg-(--surface-raised) focus-visible:outline-(--category-red)`,
@@ -52,42 +52,42 @@ export function ConfirmDialog({
 				role="alertdialog"
 				aria-modal="true"
 				aria-label={label}
-				className="motion-panel w-[min(32rem,calc(100vw-2rem))] rounded-2xl border border-(--border-neutral) bg-(--surface-panel) p-5 text-(--text-primary) shadow-(--shadow-dialog)"
+				className="motion-panel flex max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100vw-2rem))] flex-col rounded-2xl border border-(--border-neutral) bg-(--surface-panel) p-5 text-(--text-primary) shadow-(--shadow-dialog)"
 			>
-				<header className="flex items-start gap-3">
-					<span
-						className={`grid size-10 shrink-0 place-items-center rounded-xl border bg-(--surface-inset) ${tone === 'calm' ? 'border-(--border-neutral)' : 'border-(--category-orange)'}`}
-					>
-						{tone === 'calm' ? (
-							<ConfirmIcon size={19} aria-hidden="true" />
-						) : (
-							<TriangleAlert size={19} aria-hidden="true" />
-						)}
-					</span>
-					<div className="min-w-0 flex-1">
-						<h2 className="text-base font-semibold break-words">
-							{title}
-						</h2>
-						<p className="mt-2 text-sm leading-6 text-(--text-muted)">
-							{description}
-						</p>
-					</div>
-					<button
-						type="button"
-						aria-label={closeLabel}
-						disabled={pending}
-						onClick={onClose}
-						className="grid size-8 shrink-0 place-items-center rounded-lg text-(--text-muted) hover:bg-(--surface-raised) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent-strong) disabled:opacity-50"
-					>
-						<X size={16} aria-hidden="true" />
-					</button>
-				</header>
-				{children && (
-					<div className="mt-5 rounded-xl border border-(--border-neutral) bg-(--surface-inset) p-4">
-						{children}
-					</div>
-				)}
-				<div className="mt-5 flex justify-end gap-2">
+				<div className="-m-1 min-h-0 overflow-y-auto overscroll-contain p-1 wrap-anywhere">
+					<header className="flex items-start gap-3">
+						<span
+							className={`grid size-10 shrink-0 place-items-center rounded-xl border bg-(--surface-inset) ${tone === 'calm' ? 'border-(--border-neutral)' : 'border-(--category-orange)'}`}
+						>
+							{tone === 'calm' ? (
+								<ConfirmIcon size={19} aria-hidden="true" />
+							) : (
+								<TriangleAlert size={19} aria-hidden="true" />
+							)}
+						</span>
+						<div className="min-w-0 flex-1">
+							<h2 className="text-base font-semibold">{title}</h2>
+							<p className="mt-2 text-sm leading-6 text-(--text-muted)">
+								{description}
+							</p>
+						</div>
+						<button
+							type="button"
+							aria-label={closeLabel}
+							disabled={pending}
+							onClick={onClose}
+							className="grid size-8 shrink-0 place-items-center rounded-lg text-(--text-muted) hover:bg-(--surface-raised) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent-strong) disabled:opacity-50"
+						>
+							<X size={16} aria-hidden="true" />
+						</button>
+					</header>
+					{children && (
+						<div className="mt-5 rounded-xl border border-(--border-neutral) bg-(--surface-inset) p-4">
+							{children}
+						</div>
+					)}
+				</div>
+				<footer className="mt-5 flex shrink-0 flex-wrap justify-end gap-2">
 					<button
 						ref={cancelRef}
 						type="button"
@@ -103,10 +103,16 @@ export function ConfirmDialog({
 						onClick={onConfirm}
 						className={CONFIRM_TONES[tone]}
 					>
-						<ConfirmIcon size={15} aria-hidden="true" />
-						{confirmLabel}
+						<ConfirmIcon
+							size={15}
+							aria-hidden="true"
+							className="shrink-0"
+						/>
+						<span className="min-w-0 wrap-anywhere">
+							{confirmLabel}
+						</span>
 					</button>
-				</div>
+				</footer>
 			</section>
 		</div>,
 		document.body,

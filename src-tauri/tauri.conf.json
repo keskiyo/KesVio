@@ -2,7 +2,7 @@
 	"$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
 	"productName": "KesVio",
 	"mainBinaryName": "KesVio",
-	"version": "0.5.9",
+	"version": "0.6.0",
 	"identifier": "keskiyo.kesvio",
 	"build": {
 		"frontendDist": "../dist",
@@ -62,6 +62,8 @@
 			"nsis": {
 				"installerIcon": "icons/icon.ico",
 				"uninstallerIcon": "icons/icon.ico",
+				"headerImage": "nsis/setup-header.bmp",
+				"sidebarImage": "nsis/setup-sidebar.bmp",
 				"installerHooks": "nsis/autostart-shortcut.nsh"
 			}
 		},

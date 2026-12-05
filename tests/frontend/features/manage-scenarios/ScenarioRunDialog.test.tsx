@@ -52,6 +52,7 @@ function renderDialog(
 	const onRun = vi.fn()
 	const onClose = vi.fn()
 	const onToggleFavorite = vi.fn()
+	const onCreateScenario = vi.fn()
 	render(
 		<ScenarioRunDialog
 			scenarios={value.scenarios ?? [gaming]}
@@ -67,13 +68,23 @@ function renderDialog(
 			isScenarioRunning={value.isScenarioRunning ?? false}
 			onRun={onRun}
 			onToggleFavorite={onToggleFavorite}
+			onCreateScenario={onCreateScenario}
 			onClose={onClose}
 		/>,
 	)
-	return { onRun, onClose, onToggleFavorite }
+	return { onRun, onClose, onToggleFavorite, onCreateScenario }
 }
 
 describe('ScenarioRunDialog', () => {
+	it('focuses one creation action in the empty launcher', async () => {
+		const { onCreateScenario } = renderDialog({ scenarios: [] })
+		const action = screen.getByRole('button', { name: 'New scenario' })
+		expect(action).toHaveFocus()
+		expect(screen.queryByRole('searchbox')).toBeNull()
+		await userEvent.keyboard('{Enter}')
+		expect(onCreateScenario).toHaveBeenCalledOnce()
+	})
+
 	it('is a modal dialog over the page', () => {
 		renderDialog()
 

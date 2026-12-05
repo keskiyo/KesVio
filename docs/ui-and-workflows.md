@@ -52,6 +52,12 @@
 
 ## Interaction contracts at a glance
 
+**Go back** at the left of the title bar returns to the previous section in the current
+session. Opening a dialog or editing a search within a section does not add a
+visit. The arrow appears when a previous section is available and restores
+the scroll position for that visit. Scan progress
+is shown below the search field.
+
 Search results are grouped in category order. The **Enter** row above the results
 shows the full name of the highest-ranked launch target once ranking has caught
 up with the typed query. The header also announces the target to screen readers.
@@ -198,6 +204,8 @@ appearance, startup and window behavior, system links, and updates. Keyboard
 shortcuts has its own section; Catalog owns Application discovery. Unclassified
 records follow when present. Section navigation scrolls only the catalog
 viewport, with smooth motion unless reduced motion is requested.
+The window shell stays pinned during focus changes and when controls are
+scrolled into view.
 
 Keyboard shortcuts lists **Show KesVio**, **Search**, **Quick launcher** and
 **Scenario launcher**. Only Show KesVio is editable because it is registered
@@ -210,8 +218,8 @@ the keystroke ahead of the in-app shortcuts, lets Tab and Enter through to the
 buttons, survives the window losing focus, and
 ends when focus moves elsewhere on the page. A bare key asks for a modifier,
 **Ctrl+F**, **Ctrl+K** and **Ctrl+Shift+K** are refused as already used inside
-KesVio, Escape cancels, and Backspace or the reset button restores
-**Win+Shift+Q**. A captured combination is then checked against a fixed table
+KesVio, and Escape cancels. Backspace or the reset button opens a confirmation
+to restore **Win+Shift+Q**. A captured combination is then checked against a fixed table
 and handled by what it would take away:
 
 | Combination                                                  | Result                                                                                                   |
@@ -226,7 +234,8 @@ confirmation saves only through its **Use …** button; Cancel or the close
 control leave the current shortcut. Windows cannot report which other program
 owns a hotkey, so both confirmations say that saving fails if another app holds
 the combination, and such a refusal is reported inside the row with the
-attempted combination while the previous shortcut stays active. Search,
+attempted combination while the previous shortcut stays active. After saving,
+the tray icon's tooltip shows the active shortcut when KesVio is idle. Search,
 Quick launcher and Scenario launcher remain fixed at **Ctrl+F**, **Ctrl+K** and
 **Ctrl+Shift+K**.
 
@@ -235,8 +244,12 @@ Quick launcher and Scenario launcher remain fixed at **Ctrl+F**, **Ctrl+K** and
 Scan changes lists the names added, updated and removed by the latest catalog
 delta, bounded to 100 entries. An unavailable baseline is reported rather than
 inventing names. Added and updated entries that still exist open their exact
-application information by catalog id. Removed or no longer available entries
-remain text. These are catalog changes, not proof of software installation.
+application information by catalog id. **Show in catalog** opens the same record
+in its owning view and focuses its card or row, revealing a collapsed category,
+publisher group or version list as needed. This clears the current search and
+active filter selection while preserving the saved filter. Removed or no longer
+available entries remain text. These are catalog changes, not proof of software
+installation.
 Applications on disconnected tracked volumes remain visible with a disabled
 launch control. A fully disconnected drive category shows one status beside its
 heading; elsewhere an unavailable app keeps its own status label. The existing-window
@@ -323,8 +336,8 @@ Cancel and named danger action, painted from tokens and portalled to
 Escape nor a click on the backdrop discards it, so a confirmation cannot be lost
 to a stray keystroke while it is being read. Cancel takes focus on open, which
 keeps the keyboard exit one keystroke away, and focus returns to the control that
-opened the dialog. Optional detail renders
-in a block between the description and the actions.
+opened the dialog. Long descriptions and optional detail scroll inside the
+dialog while Cancel and the confirmation button remain visible.
 
 Returning focus is not specific to confirmations: every dialog hands it back to
 the control that opened it, so closing one never drops the keyboard at the top
@@ -371,22 +384,27 @@ the same in the sidebar and the drawer header: the logo and name form the
 read once by `src/app/model/useNavigationIdentity.ts`, or nothing while it is
 unknown. When an update is available, wide windows put the
 **Update X available** pill on the sidebar version line. At widths below 1024
-CSS pixels, the pill sits at the left of the title bar so it stays visible
-with the drawer closed. Clicking it installs the update and shows progress
+CSS pixels, the running version appears at the left of the title bar. The
+update pill replaces it in the same position, with the installed version in
+its tooltip, so the action is visible with the drawer closed. Clicking it
+installs the update and shows progress
 ([Desktop operations](desktop-operations.md) owns the update flow). The pill is
 a sibling of the home button in the sidebar. **Top** returns the viewport to the
 start and restores search focus when activated by keyboard. Its hover motion
 and smooth scrolling honor reduced motion. The Settings page header matches More: a gear icon, the
-**Settings** title and a one-line description, with no logo and no version; the
-brand block is the only place for both.
+**Settings** title and a one-line description, with no logo or version in the
+page header.
+
+In **Unrecognised applications**, long app names wrap so the full name is
+readable and the **Move to** control stays within the card in a narrow window.
 
 ## More and catalog utility pages
 
 Recently added groups entries by the local day they first appeared in the
-catalog. Consecutive entries from the same publisher share a publisher label;
-their original order is retained. Timeline rows use spacing rather than
-horizontal separators. Catalog Health and Backup & Restore appear in
-the separate Maintenance section.
+catalog. Consecutive entries from the same publisher share a label inside an
+inset group that ends before the next publisher's row. Entries keep their
+original order, and standalone rows show their own publisher. Catalog Health
+and Backup & Restore appear in the separate Maintenance section.
 
 The More page ("Catalog views and tools.") holds six cards in two columns:
 Auxiliary tools, Scenarios, Hidden and Installers & Docs with their counts and
@@ -403,7 +421,10 @@ saved-filter application and icon hydration, and their **Back to More** header
 returns to More. Neither has a sidebar entry. The **Recently added** section
 stays a separate block below the grid. The More page previews every scenario
 while they all fit its card and spends the last slot on a "View all" row only
-once a scenario is left out of the preview.
+once a scenario is left out of the preview. Preview rows start at the top of
+each card. Dates show Today or Yesterday when applicable, and their tooltips
+show the full first-seen date. An empty scenario offers **Set up**, which opens
+and focuses its existing card on the Scenarios page.
 
 The Backup & Restore page states the preferences included in the JSON file,
 then separates **Create backup** from **Recover settings**. Recovery groups a
@@ -470,6 +491,17 @@ The App info dialog keeps only **Copy report**, so no action has two homes.
 
 ## Scenario launcher
 
+The tray's **Quick launch…** opens the Quick launch palette. **All scenarios…**
+opens the scenario launcher. **Manage tray pins…** lets users choose, reorder
+or remove up to three apps and scenarios, then save them together. Long names
+wrap in the editor. The search focus outline stays within the field in each
+contrast mode. An unavailable pin stays in its slot until the user removes it
+or its target is available again.
+
+**New scenario** opens the Scenarios page with the name field ready. The action
+is centered when the launcher is empty and sits in the header when there are
+scenarios to run. The scenario is only added after saving its name.
+
 Scenario completion reports unresolved launch and close entries, including
 when every configured entry is unavailable.
 
@@ -517,6 +549,9 @@ current view starts on All Apps.
 ## Application information
 
 The application information dialog presents discovery source, effective placement, launch-target status, and the evidence exposed by the classifier. The meaning and precedence of that evidence belong to [Classification](classification.md#explainable-decisions).
+
+Long names, descriptions, versions, and category labels wrap inside the dialog.
+The **Move to** menu also wraps long category labels within its own bounds.
 
 Beside **Copy report**, an app with a folder to open offers **Measure folder**. The size is never fetched on its own: one press walks the folder once and shows "3 MB in 12 files", or "At least …" when the walk stopped at its bounds ([IPC and data](ipc-and-data.md#ipc)). An answer that arrives after the dialog moved to another app is dropped.
 

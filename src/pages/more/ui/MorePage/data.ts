@@ -14,7 +14,7 @@ import { countLabel } from '../../../../shared/lib/countLabel'
 import type {
 	MoreAreaPreview,
 	MoreDestination,
-	ScenarioPreviewControl,
+	ScenarioRunControl,
 } from './types'
 
 export function formatPreviewDate(
@@ -30,6 +30,15 @@ export function formatPreviewDate(
 			.join('.'),
 		iso: date.toISOString(),
 	}
+}
+
+export function previewDayLabel(display: string, now = new Date()): string {
+	if (display === formatPreviewDate(now.getTime())?.display) return 'Today'
+	const yesterday = new Date(now)
+	yesterday.setDate(yesterday.getDate() - 1)
+	return display === formatPreviewDate(yesterday.getTime())?.display
+		? 'Yesterday'
+		: display
 }
 
 export function catalogHealthLine(
@@ -64,7 +73,7 @@ interface MoreCounts {
 	scenarioCount: number
 	catalogHealthStatus: string
 	preview: MoreAreaPreview
-	scenarioPreview: ScenarioPreviewControl
+	scenarioPreview: ScenarioRunControl
 }
 
 export function buildMoreDestinations({

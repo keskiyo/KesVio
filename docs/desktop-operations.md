@@ -193,6 +193,10 @@ would have to reintroduce it deliberately.
   (`embedBootstrapper`). The bootstrapper downloads the runtime from Microsoft,
   so this installation step requires internet access. A machine with WebView2
   already installed can use the local catalog offline.
+- The Windows installer uses the KesVio logo on the welcome and finish pages.
+  The same branded header appears on the installation and update progress pages.
+  Applying an update displays **Updating KesVio**.
+  The artwork uses the standard NSIS bitmap options in `src-tauri/tauri.conf.json`.
 - The updater fetches the release manifest over HTTPS on startup (and from
   **Check updates** in Settings). The only update surface is the
   **Update X available** pill in the sidebar on wide windows and in the title
@@ -223,21 +227,19 @@ would have to reintroduce it deliberately.
   a managed network that blocks GitHub would see a blocked outbound connection
   from an unsigned binary on every single launch. Consecutive failures then
   double the interval — four hours, eight, sixteen — capped at a day, and one
-  success resets the count. **Automatic update checks** in Settings turns the
+  success resets the count. **Check for updates automatically** in Settings turns the
   automatic check off entirely; it is on by default, persists in
   `kesvio.automatic-update-checks`, and survives restarts and updates. The
   switch lives in the updater slice rather than the preferences document because
   the slice already owns its own storage keys and the answer is per-machine: a
   managed workstation that must not reach GitHub should not carry that setting
-  into a backup restored on a personal one. **Check for updates** ignores all of
-  it, so a reader who has turned the automatic check off can still ask. The check
-  is
-  triggered by application start rather than by a running timer, so the interval
-  is a floor between attempts and never a fixed period on the wire.
+  into a backup restored on a personal one. **Check updates** remains available
+  for manual checks. Automatic checks run at application start, with the
+  interval acting as a minimum time between attempts.
 
 ## Tray behavior
 
-The backend owns the tray model and rebuilds the native menu only when its stored model changes. The stable layout is **Open KesVio**, **Search**, optional **Favorite apps**, optional **Scenarios**, optional **Recent** rows under a disabled heading, **Force scan**, and **Quit**. Labels are presentation only; static or checked IDs decide actions. The global shortcut takes the **Search** path, so it opens KesVio ready to type ([IPC and data](ipc-and-data.md#ipc)).
+The backend owns the tray model and rebuilds the native menu only when it changes. Left click opens KesVio. The context menu starts with **Open KesVio**, **Quick launch…**, and **Search**. Optional pinned actions, **Favorite apps**, **Scenarios**, and recent apps follow. **Catalog** holds **Catalog Health…** and **Force scan**. **Manage tray pins…** and **Quit** complete the menu. Labels are presentation only; static or checked IDs decide actions. The global shortcut takes the **Search** path, so it opens KesVio ready to type ([IPC and data](ipc-and-data.md#ipc)).
 
 The frontend sends bounded, sanitized IDs and labels for favorites, recent apps and scenarios, and native clicks return only IDs or fixed events. Search and force-scan intents survive listener registration races through one-shot backend intent state. Force scan reuses the ordinary store action and is disabled before listener readiness and while startup or scanning is busy. Tray startup stays hidden; the first explicit show restores normal priority and releases the deferred startup scan.
 

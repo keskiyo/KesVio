@@ -27,6 +27,7 @@ export interface UpdaterState {
 
 export interface UpdatePillProps {
 	version: string
+	currentVersion?: string | null
 	phase: UpdateInstallPhase
 	progress: number | null
 	className?: string

@@ -1,3 +1,17 @@
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_WELCOMEPAGE_TITLE "Install KesVio"
+!define MUI_WELCOMEPAGE_TEXT "Find, organize and launch your Windows apps in one place.$\r$\n$\r$\nSelect Next to continue."
+!define MUI_FINISHPAGE_TITLE "KesVio is ready"
+!define MUI_FINISHPAGE_TEXT "Setup is complete. Select Finish to close this window."
+!define MUI_FINISHPAGE_RUN_TEXT "Open KesVio"
+
+!macro NSIS_HOOK_PREINSTALL
+  ${If} $UpdateMode = 1
+  ${AndIfNot} ${Silent}
+    !insertmacro MUI_HEADER_TEXT "Updating KesVio" "Please wait while the new version is installed."
+  ${EndIf}
+!macroend
+
 ; Startup registration belongs to the installer and to Windows, never to the running program.
 ;
 ; A program that writes an HKCU Run value from its own .exe while it runs is exactly what

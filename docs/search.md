@@ -77,7 +77,11 @@ result. An active saved filter can be cleared there while retaining the query.
 With no matches in any scope, **Find missing app** offers Catalog Health and a
 direct jump to the scan folder settings. It also explains that configured
 exclusions and scan limits affect discovery, and shows the latest catalog health
-or current scan status.
+or current scan status. **Check now** uses the ordinary incremental catalog
+refresh, keeps the query, and shows matches in the refreshed catalog without
+requiring the user to type the search again. If no result remains, the check
+reports that outcome alongside source health. Cancellation and failure leave
+the original search and the scan folder shortcut available.
 Typing into search from Settings, More or Scenarios switches to the catalog.
 Empty user categories are not rendered while a query is active. The command
 palette opened with an empty query lists favorites first, then the apps
@@ -85,6 +89,18 @@ launched most through KesVio — launch count weighted by how recent the last
 launch was — then recently added applications
 (`src/widgets/catalog-content/lib/paletteSuggestions.ts`). Launch history never
 changes how a typed query ranks.
+
+Quick launch loads missing icons for its current app results, including apps
+outside the open catalog view. Moving the pointer highlights a row. The
+arrow keys also bring their selection into view.
+
+Quick launch also suggests up to three favorite scenarios after the first few
+app entries. A typed query keeps ranked app matches first, then lists up to
+five matching scenarios, using the same scenario search as the Scenario
+launcher. Scenario rows state the launch and close counts. Enter or a click
+runs the selected scenario. If it can close apps, a confirmation step starts
+with focus on Cancel. Ctrl+Enter is reserved for app elevation, and scenario
+activation is unavailable while a scenario is already running.
 
 ## Aliases
 

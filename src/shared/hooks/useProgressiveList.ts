@@ -11,7 +11,10 @@ interface ProgressiveList<T> {
 	hasMore: boolean
 }
 
-export function useProgressiveList<T>(items: T[]): ProgressiveList<T> {
+export function useProgressiveList<T>(
+	items: T[],
+	requiredIndex = -1,
+): ProgressiveList<T> {
 	const [count, setCount] = useState(INITIAL_ITEMS)
 	const [knownLength, setKnownLength] = useState(items.length)
 	const observerRef = useRef<IntersectionObserver | null>(null)
@@ -48,11 +51,16 @@ export function useProgressiveList<T>(items: T[]): ProgressiveList<T> {
 		[revealMore],
 	)
 
+	const required = requiredIndex >= count && requiredIndex < items.length
 	return {
-		visible: hasMore ? items.slice(0, count) : items,
+		visible: hasMore
+			? required
+				? [...items.slice(0, count), items[requiredIndex]]
+				: items.slice(0, count)
+			: items,
 		sentinelRef,
 		revealMore,
-		remaining: Math.max(items.length - count, 0),
+		remaining: Math.max(items.length - count - Number(required), 0),
 		hasMore,
 	}
 }

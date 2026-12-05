@@ -1,11 +1,15 @@
+import type { ReactNode } from 'react'
+
 interface ScenarioLauncherEmptyProps {
 	filtered: boolean
 	onReset(): void
+	action?: ReactNode
 }
 
 export function ScenarioLauncherEmpty({
 	filtered,
 	onReset,
+	action,
 }: ScenarioLauncherEmptyProps) {
 	return (
 		<div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 py-10 text-center">
@@ -23,6 +27,7 @@ export function ScenarioLauncherEmpty({
 					Clear search and filters
 				</button>
 			)}
+			{action}
 		</div>
 	)
 }

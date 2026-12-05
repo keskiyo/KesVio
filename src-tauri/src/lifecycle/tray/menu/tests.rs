@@ -13,12 +13,41 @@ fn tray_menu_ids_map_to_explicit_actions() {
     );
     assert_eq!(tray_action("search"), Some(TrayAction::Search));
     assert_eq!(
+        tray_action("quick-launch"),
+        Some(TrayAction::View(TrayView::QuickLaunch))
+    );
+    assert_eq!(
+        tray_action("all-scenarios"),
+        Some(TrayAction::View(TrayView::Scenarios))
+    );
+    assert_eq!(
+        tray_action("catalog-health"),
+        Some(TrayAction::View(TrayView::CatalogHealth))
+    );
+    assert_eq!(
+        tray_action("manage-pins"),
+        Some(TrayAction::View(TrayView::ManagePins))
+    );
+    assert_eq!(
         tray_action("show-favorites"),
         Some(TrayAction::ShowFavorites)
     );
     assert_eq!(tray_action("catalog-status"), None);
     assert_eq!(tray_action("pause:30"), None);
     assert_eq!(tray_action("resume-scans"), None);
+}
+
+#[test]
+fn pinned_actions_use_the_same_resolved_launch_paths() {
+    assert_eq!(
+        tray_action("pin-app:path:c:\\editor.exe"),
+        Some(TrayAction::LaunchApp("path:c:\\editor.exe".into()))
+    );
+    assert_eq!(
+        tray_action("pin-scenario:custom:work"),
+        Some(TrayAction::RunScenario("custom:work".into()))
+    );
+    assert_eq!(tray_action("unavailable-pin-0"), None);
 }
 
 #[test]

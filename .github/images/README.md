@@ -3,9 +3,9 @@
 Documentation screenshots live here rather than under `public/` so Vite does not
 include them in the application bundle.
 
-## Current capture
+## Desktop screenshots
 
-Captured on 2026-10-09 from the running KesVio 0.5.6 application at revision
+Except for `more.png`, captured on 2026-10-09 from the running KesVio 0.5.6 application at revision
 `0050b4b`. The window was rendered at a 1600 × 900 viewport through the WebView2
 debugging protocol, so the images are native size rather than downscaled. The
 catalog counts, categories and application names come from a real Windows
@@ -18,6 +18,10 @@ All six application screenshots are 1600 × 900 and use the same dark theme; fiv
 are below 500 KB and `catalog.png`, the densest view, is about 600 KB. The existing
 Social Preview remains 1280 × 640 and is maintained separately.
 
+`more.png` was rendered from the v0.6.0 working tree on 2026-12-05 at 1600 × 900
+with an isolated example catalog. It shows aligned previews, first-seen dates,
+and the **Set up** action for an empty scenario.
+
 | File                 | Content                                                                |
 | -------------------- | ---------------------------------------------------------------------- |
 | `catalog.png`        | Main catalog with the logo and version, sidebar, categories and cards. |
@@ -27,6 +31,13 @@ Social Preview remains 1280 × 640 and is maintained separately.
 | `app-info.png`       | Application information, installation path, status and detection.      |
 | `settings.png`       | Configurable and built-in shortcuts followed by catalog discovery.     |
 | `social-preview.png` | 1280 × 640 repository preview built from the icon and catalog capture. |
+
+## Compact title bar
+
+`compact-titlebar.png` was rendered on 2026-12-05 from the v0.6.0 working tree
+using the application components and sample counts in a 446 CSS pixel window.
+It shows the title bar after visiting another section. The image contains no
+local catalog data.
 
 ## Refresh guidance
 

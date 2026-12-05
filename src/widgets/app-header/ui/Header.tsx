@@ -27,7 +27,8 @@ function statusText({
 	| 'isRefreshing'
 	| 'scanProgress'
 > & { bestMatch: string | null }) {
-	if (isRefreshing && scanProgress) {
+	if (isRefreshing) {
+		if (!scanProgress) return 'Scanning applications…'
 		return `${scanProgress.stage}${scanProgress.location ? ` · ${scanProgress.location}` : ''}${scanProgress.totalRoots > 0 ? ` · ${scanProgress.completedRoots}/${scanProgress.totalRoots}` : ''}`
 	}
 	if (query.trim() && bestMatch) {

@@ -192,7 +192,7 @@ describe('useTrayScenarios', () => {
 			}),
 		).not.toThrow()
 		await waitFor(() =>
-			expect(systemClient.setTrayScenarios).toHaveBeenCalledOnce(),
+			expect(systemClient.setTrayScenarios).toHaveBeenCalledTimes(2),
 		)
 	})
 

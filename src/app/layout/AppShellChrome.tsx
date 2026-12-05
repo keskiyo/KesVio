@@ -10,12 +10,18 @@ export function AppShellChrome({
 	preferencesPersisted,
 	staleCopy,
 	update,
+	installedVersion,
+	onGoBack,
 	systemClient,
 	onDismissStaleCopy,
 }: AppShellChromeProps) {
 	return (
 		<>
-			<TitleBar update={update} />
+			<TitleBar
+				update={update}
+				installedVersion={installedVersion}
+				onGoBack={onGoBack}
+			/>
 			{staleCopy && (
 				<StaleCopyBanner
 					installedVersion={staleCopy.installedVersion}

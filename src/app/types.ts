@@ -4,7 +4,9 @@ import type { CategoryDefinition } from '../entities/category'
 import type { Scenario } from '../entities/scenario'
 import type { StaleCopyInfo, SystemClient } from '../entities/system'
 import type { AppFileActions } from '../features/app-actions'
+import type { PaletteIconHydration } from '../features/command-palette'
 import type { SaveFilterResult } from '../features/manage-filters'
+import type { TrayPinsDialogProps } from '../features/manage-tray-pins'
 import type { useScenarioRunner } from '../features/run-scenario'
 import type { UpdatePillProps, useUpdater } from '../features/update-app'
 import type { useCatalogView } from '../widgets/catalog-content'
@@ -33,6 +35,8 @@ export interface AppShellChromeProps {
 	preferencesPersisted: boolean
 	staleCopy: StaleCopyInfo | null
 	update?: UpdatePillProps | null
+	installedVersion?: string | null
+	onGoBack?: () => void
 	systemClient: Pick<SystemClient, 'openInstalledCopy'>
 	onDismissStaleCopy: () => void
 }
@@ -63,10 +67,13 @@ export interface AppDialogsProps {
 	appsClient: Pick<AppsClient, 'getAppDetails' | 'measureAppFolder'>
 	categories: CategoryDefinition[]
 	dialogs: ReturnType<typeof useCatalogDialogs>
+	trayPins?: Omit<TrayPinsDialogProps, 'onClose'>
 	paletteApps: AppInfo[]
 	paletteSuggestions: AppInfo[]
+	paletteIconHydration: PaletteIconHydration
 	onLaunchElevated(app: AppInfo): void
 	scenarioLauncher: ScenarioLauncherControl
+	onCreateScenario(): void
 	savedFilterEditor: SavedFilterEditorControl
 	onError(kind: string, detail: string): void
 }

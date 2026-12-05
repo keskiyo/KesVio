@@ -16,7 +16,7 @@ describe('preferences', () => {
 	// Every supported version upgrades to the current one. Each field is read only from the
 	// version that introduced it, so the table pins each gate from both sides, including the
 	// versions (3, 13, 16) that had no dedicated upgrade test before.
-	it.each(Array.from({ length: 24 }, (_, index) => index + 1))(
+	it.each(Array.from({ length: 25 }, (_, index) => index + 1))(
 		'upgrades a version %i document to the current schema',
 		version => {
 			const upgraded = normalizePreferences({
@@ -38,7 +38,7 @@ describe('preferences', () => {
 				futureField: 'kept',
 			})
 
-			expect(upgraded.version).toBe(24)
+			expect(upgraded.version).toBe(25)
 			expect(upgraded.appLaunchStats).toEqual(
 				version >= 24
 					? {
@@ -85,7 +85,7 @@ describe('preferences', () => {
 			scenarios: [scenario],
 			extra: 'kept',
 		})
-		expect(legacy.version).toBe(24)
+		expect(legacy.version).toBe(25)
 		expect(legacy.scenarios[0].forceClose ?? true).toBe(true)
 		expect(legacy.unknownFields?.extra).toBe('kept')
 		const graceful = normalizePreferences({
@@ -158,7 +158,7 @@ describe('preferences', () => {
 			ok: false,
 			error: 'The selected file is not a KesVio backup.',
 		})
-		expect(parsePreferenceImport(JSON.stringify({ version: 25 }))).toEqual({
+		expect(parsePreferenceImport(JSON.stringify({ version: 26 }))).toEqual({
 			ok: false,
 			error: 'This backup was created by a newer version of KesVio.',
 		})
@@ -227,7 +227,7 @@ describe('preferences', () => {
 
 	it('uses complete defaults', () => {
 		expect(DEFAULT_PREFERENCES).toMatchObject({
-			version: 24,
+			version: 25,
 			catalogDensity: 'compact',
 			favoriteScenarioIds: [],
 			categoryOrder: CATEGORY_ORDER,
@@ -278,7 +278,7 @@ describe('preferences', () => {
 		})
 
 		expect(migrated).toMatchObject({
-			version: 24,
+			version: 25,
 			favoriteAppIdentities: ['identity:codex'],
 		})
 		expect(migrated.categories).toContainEqual(
@@ -375,7 +375,7 @@ describe('preferences', () => {
 		})
 
 		expect(upgraded).toMatchObject({
-			version: 24,
+			version: 25,
 			catalogDensity: 'compact',
 			favoriteAppIds: ['code'],
 			hiddenAppIds: ['installer'],
@@ -437,7 +437,7 @@ describe('preferences', () => {
 				collapsedCategories: ['other'],
 			}),
 		).toMatchObject({
-			version: 24,
+			version: 25,
 			favoriteAppIds: ['codex'],
 			collapsedCategories: ['other'],
 			categoryOverrides: {},
@@ -455,7 +455,7 @@ describe('preferences', () => {
 		})
 
 		expect(normalized).toMatchObject({
-			version: 24,
+			version: 25,
 			favoriteAppIds: ['code'],
 			unknownFields: {
 				experimentalLayout: { density: 'compact' },
@@ -489,7 +489,7 @@ describe('preferences', () => {
 		).toBe(true)
 
 		expect(JSON.parse(values.get(PREFERENCES_KEY) ?? '{}')).toMatchObject({
-			version: 24,
+			version: 25,
 			favoriteAppIds: ['code', 'editor'],
 			experimentalLayout: { density: 'compact' },
 		})
@@ -519,7 +519,7 @@ describe('preferences', () => {
 		})
 		// The id-keyed map is preserved (the store folds it into identities on the next catalog
 		// load); the new identity map defaults to empty so nothing is lost on upgrade.
-		expect(normalized.version).toBe(24)
+		expect(normalized.version).toBe(25)
 		expect(normalized.categoryOverrides).toEqual({ codex: 'ai' })
 		expect(normalized.categoryOverrideIdentities).toEqual({})
 	})
@@ -540,7 +540,7 @@ describe('preferences', () => {
 		})
 
 		expect(normalized).toMatchObject({
-			version: 24,
+			version: 25,
 			favoriteAppIds: ['cmd-shortcut'],
 			favoriteAppIdentities: [],
 			hiddenAppIds: ['cmd-shortcut'],
@@ -589,7 +589,7 @@ describe('preferences', () => {
 
 		// v8 could not carry the marks, so the upgrade must default them rather than invent any,
 		// and every field the older document did carry has to survive untouched.
-		expect(normalized.version).toBe(24)
+		expect(normalized.version).toBe(25)
 		expect(normalized.installerAppIds).toEqual([])
 		expect(normalized.installerAppIdentities).toEqual([])
 		expect(normalized.legacyCanonicalPreferences.installer).toEqual([])
@@ -625,7 +625,7 @@ describe('preferences', () => {
 
 		// v9 could not carry stamps, so a value under that key is not ours to trust; the store
 		// refills the map from the next catalog load.
-		expect(normalized.version).toBe(24)
+		expect(normalized.version).toBe(25)
 		expect(normalized.firstSeenAt).toEqual({})
 		expect(normalized.installerAppIdentities).toEqual(['preference:setup'])
 	})
@@ -655,7 +655,7 @@ describe('preferences', () => {
 		})
 
 		// v10 could not carry scenarios, so a value under that key is not ours to trust.
-		expect(normalized.version).toBe(24)
+		expect(normalized.version).toBe(25)
 		expect(normalized.scenarios).toEqual([])
 		expect(normalized.firstSeenAt).toEqual({
 			'preference:code': 1700000000000,
@@ -710,7 +710,7 @@ describe('preferences', () => {
 			],
 		})
 
-		expect(normalized.version).toBe(24)
+		expect(normalized.version).toBe(25)
 		expect(normalized.scenarios).toEqual([
 			{
 				id: 'work',
@@ -742,7 +742,7 @@ describe('preferences', () => {
 			favoriteScenarioIds: ['work'],
 		})
 
-		expect(normalized.version).toBe(24)
+		expect(normalized.version).toBe(25)
 		expect(normalized.favoriteScenarioIds).toEqual(['work'])
 		expect(normalized.scenarios[0]).toMatchObject({
 			launchIdentities: ['a'],
@@ -773,7 +773,7 @@ describe('preferences', () => {
 			scenarios: [{ id: 'work', name: 'Work', createdAt: 1700000000000 }],
 		})
 
-		expect(normalized.version).toBe(24)
+		expect(normalized.version).toBe(25)
 		expect(normalized.favoriteScenarioIds).toEqual([])
 		expect(normalized.scenarios).toHaveLength(1)
 	})
@@ -884,7 +884,7 @@ describe('preferences', () => {
 				collapsedCategories: ['games', 'invalid'],
 			}),
 		).toEqual({
-			version: 24,
+			version: 25,
 			catalogDensity: 'compact',
 			categories: DEFAULT_PREFERENCES.categories,
 			categoryOrder: [
@@ -909,6 +909,7 @@ describe('preferences', () => {
 			documentAppIdentities: [],
 			scenarios: [],
 			favoriteScenarioIds: [],
+			trayPins: [],
 			firstSeenAt: {},
 			firstSeenVolumes: {},
 			savedFilters: [],
@@ -934,7 +935,7 @@ describe('preferences', () => {
 			documentAppIdentities: ['identity:handbook'],
 		})
 
-		expect(normalized.version).toBe(24)
+		expect(normalized.version).toBe(25)
 		expect(normalized.installerAppIds).toEqual(['setup'])
 		expect(normalized.installerAppIdentities).toEqual(['identity:setup'])
 		expect(normalized.documentAppIds).toEqual([])
@@ -1019,7 +1020,7 @@ describe('preferences', () => {
 	// with the older shape and strip the fields it does not know about.
 	it('does not overwrite a document written by a newer version', () => {
 		const future = JSON.stringify({
-			version: 25,
+			version: 26,
 			favoriteAppIds: ['keep'],
 			futureField: 'preserved',
 		})

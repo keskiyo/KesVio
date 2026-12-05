@@ -113,6 +113,7 @@
 	}
 
 	.lucide-star,
+	.lucide-pin,
 	.lucide-folder,
 	.lucide-folder-open {
 		color: var(--category-yellow);
@@ -165,6 +166,7 @@
 
 	.lucide-arrow-left,
 	.lucide-arrow-up,
+	.lucide-arrow-down,
 	.lucide-arrow-right,
 	.lucide-arrow-down-wide-narrow,
 	.lucide-arrow-up-narrow-wide,

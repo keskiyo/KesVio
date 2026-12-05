@@ -1,4 +1,4 @@
-import { writePreferences } from './preferences'
+import { CURRENT_PREFERENCES_VERSION, writePreferences } from './preferences'
 import type { GetAppState, PersistPreferences, SetAppState } from './types'
 
 interface PersistOptions {
@@ -15,7 +15,7 @@ export function createPersist({
 	return () => {
 		const state = get()
 		const persisted = writePreferences(storage, {
-			version: 24,
+			version: CURRENT_PREFERENCES_VERSION,
 			catalogDensity: state.catalogDensity,
 			categories: state.categories,
 			categoryOrder: state.categoryOrder,
@@ -34,6 +34,7 @@ export function createPersist({
 			documentAppIdentities: state.documentAppIdentities,
 			scenarios: state.scenarios,
 			favoriteScenarioIds: state.favoriteScenarioIds,
+			trayPins: state.trayPins,
 			firstSeenAt: state.firstSeenAt,
 			firstSeenVolumes: state.firstSeenVolumes,
 			savedFilters: state.savedFilters,

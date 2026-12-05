@@ -20,8 +20,6 @@ export function useActivityStatus({
 			? `Launching ${launchingIds.length} apps…`
 			: launchingName
 				? `Launching ${launchingName}…`
-				: isRefreshing
-					? 'Scanning applications…'
-					: ''
+				: ''
 	return { label, active: launchingIds.length > 0 || isRefreshing }
 }

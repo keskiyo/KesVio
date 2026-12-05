@@ -1,4 +1,4 @@
-import { formatPreviewDate } from './data'
+import { formatPreviewDate, previewDayLabel } from './data'
 import type { MorePreviewItem } from './types'
 
 interface PublisherRun {
@@ -16,10 +16,6 @@ export function groupRecentEntries(
 	entries: MorePreviewItem[],
 	now = new Date(),
 ): DateGroup[] {
-	const today = formatPreviewDate(now.getTime())?.display
-	const yesterday = new Date(now)
-	yesterday.setDate(yesterday.getDate() - 1)
-	const yesterdayLabel = formatPreviewDate(yesterday.getTime())?.display
 	const groups: DateGroup[] = []
 	for (const entry of entries) {
 		const date = formatPreviewDate(entry.firstSeenAt)?.display ?? null
@@ -28,13 +24,7 @@ export function groupRecentEntries(
 			group = {
 				date,
 				label:
-					date === null
-						? 'Date unknown'
-						: date === today
-							? 'Today'
-							: date === yesterdayLabel
-								? 'Yesterday'
-								: date,
+					date === null ? 'Date unknown' : previewDayLabel(date, now),
 				runs: [],
 			}
 			groups.push(group)

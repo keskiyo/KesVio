@@ -1,20 +1,54 @@
-import { Copy, Minus, Square, X } from 'lucide-react'
+import { ArrowLeft, Copy, Minus, Square, X } from 'lucide-react'
 import { UpdatePill, type UpdatePillProps } from '../../features/update-app'
 import { useWindowControls } from '../../shared/platform/window/useWindowControls'
 
-export function TitleBar({ update }: { update?: UpdatePillProps | null }) {
+interface TitleBarProps {
+	update?: UpdatePillProps | null
+	installedVersion?: string | null
+	onGoBack?: () => void
+}
+
+export function TitleBar({
+	update,
+	installedVersion,
+	onGoBack,
+}: TitleBarProps) {
 	const controls = useWindowControls()
 	return (
 		<div
 			data-tauri-drag-region
-			className="app-titlebar flex h-9 shrink-0 items-center justify-end pr-0.5 select-none"
+			className="app-titlebar flex h-9 shrink-0 items-center pr-0.5 select-none"
 		>
-			{update && (
+			{onGoBack && (
+				<button
+					type="button"
+					aria-label="Go back"
+					title="Go back"
+					onClick={onGoBack}
+					className="ml-1 grid h-8 w-11 shrink-0 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-700/70 hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent)"
+				>
+					<ArrowLeft size={17} aria-hidden="true" />
+				</button>
+			)}
+			{update ? (
 				<UpdatePill
 					{...update}
-					className="mr-auto ml-2 max-w-[calc(100%-9rem)]"
+					currentVersion={installedVersion}
+					className="ml-2 max-w-[calc(100%-12rem)] min-w-0"
 				/>
-			)}
+			) : installedVersion ? (
+				<span
+					data-tauri-drag-region
+					title={`Installed version v${installedVersion}`}
+					className="ml-2 max-w-[calc(100%-12rem)] min-w-0 truncate px-1 text-xs font-medium text-(--text-muted) tabular-nums"
+				>
+					v{installedVersion}
+				</span>
+			) : null}
+			<div
+				data-tauri-drag-region
+				className="min-w-3 flex-1 self-stretch"
+			/>
 			<div className="flex items-center">
 				<button
 					type="button"

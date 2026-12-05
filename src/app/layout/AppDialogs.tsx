@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { AppInfoDialog } from '../../features/view-app-details'
 import { CommandPalette } from '../../features/command-palette'
 import { InstallerLaunchDialog } from '../../features/launch-app'
@@ -6,14 +7,23 @@ import { ScenarioRunDialog } from '../../features/manage-scenarios'
 import { AppErrorBoundary } from '../AppErrorBoundary'
 import type { AppDialogsProps } from '../types'
 
+const TrayPinsDialog = lazy(() =>
+	import('../../features/manage-tray-pins').then(module => ({
+		default: module.TrayPinsDialog,
+	})),
+)
+
 export function AppDialogs({
 	appsClient,
 	categories,
 	dialogs,
+	trayPins,
 	paletteApps,
 	paletteSuggestions,
+	paletteIconHydration,
 	onLaunchElevated,
 	scenarioLauncher,
+	onCreateScenario,
 	savedFilterEditor,
 	onError,
 }: AppDialogsProps) {
@@ -22,6 +32,14 @@ export function AppDialogs({
 	const editingFilter = editing?.filter ?? null
 	return (
 		<AppErrorBoundary fallback={null} onError={onError}>
+			{trayPins && dialogs.trayPins.open && (
+				<Suspense fallback={null}>
+					<TrayPinsDialog
+						{...trayPins}
+						onClose={dialogs.trayPins.close}
+					/>
+				</Suspense>
+			)}
 			{editing && (
 				<SavedFilterDialog
 					filter={editingFilter}
@@ -50,6 +68,8 @@ export function AppDialogs({
 				<CommandPalette
 					apps={paletteApps}
 					suggestions={paletteSuggestions}
+					iconHydration={paletteIconHydration}
+					scenarioSearch={scenarioLauncher}
 					onLaunch={installerLaunch.requestLaunch}
 					onLaunchElevated={onLaunchElevated}
 					onClose={palette.close}
@@ -58,16 +78,19 @@ export function AppDialogs({
 			{dialogs.scenarioLauncher.open && (
 				<ScenarioRunDialog
 					{...scenarioLauncher}
+					onCreateScenario={onCreateScenario}
 					onClose={dialogs.scenarioLauncher.close}
 				/>
 			)}
 			{appInfo.app && (
-				<AppInfoDialog
-					app={appInfo.app}
-					categories={categories}
-					appsClient={appsClient}
-					onClose={appInfo.close}
-				/>
+				<Suspense fallback={null}>
+					<AppInfoDialog
+						app={appInfo.app}
+						categories={categories}
+						appsClient={appsClient}
+						onClose={appInfo.close}
+					/>
+				</Suspense>
 			)}
 			{installerLaunch.app && (
 				<InstallerLaunchDialog

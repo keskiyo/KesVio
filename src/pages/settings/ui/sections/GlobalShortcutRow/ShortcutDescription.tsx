@@ -2,7 +2,7 @@ import { formatBinding } from './format'
 import type { CaptureProblem, ShortcutDescriptionProps } from './types'
 
 const PROMPT =
-	'Hold the modifiers and press a key, e.g. Win+Shift+J. Most Win+letter shortcuts belong to Windows and never reach KesVio. Esc cancels.'
+	'Hold the modifiers and press a key, e.g. Win+Shift+J. Windows intercepts most Win+letter shortcuts. Esc cancels. Backspace offers to reset.'
 
 function problemText(problem: CaptureProblem) {
 	if (problem.kind === 'invalid')
@@ -40,5 +40,5 @@ export function ShortcutDescription({
 					: error}
 			</span>
 		)
-	return 'Works from anywhere in Windows.'
+	return 'Works from anywhere in Windows. Hover over the tray icon to see the shortcut.'
 }

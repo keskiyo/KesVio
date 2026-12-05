@@ -28,8 +28,7 @@ export function useShortcutRecorder(
 			if (result.kind === 'cancel') finish()
 			else if (result.kind === 'reset') {
 				finish()
-				setAttempt(DEFAULT_BINDING)
-				void onSave(DEFAULT_BINDING)
+				setCandidate(DEFAULT_BINDING)
 			} else if (result.kind === 'binding') {
 				finish()
 				setCandidate(result.binding)
@@ -38,7 +37,7 @@ export function useShortcutRecorder(
 		window.addEventListener('keydown', onKeyDown, { capture: true })
 		return () =>
 			window.removeEventListener('keydown', onKeyDown, { capture: true })
-	}, [recording, onSave])
+	}, [recording])
 
 	function start() {
 		setRecording(true)
@@ -68,6 +67,7 @@ export function useShortcutRecorder(
 		attempt,
 		start,
 		stop,
+		requestReset: () => setCandidate(DEFAULT_BINDING),
 		confirm,
 		dismiss,
 	}

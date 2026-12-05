@@ -1,71 +1,49 @@
-import { Search } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useModalDialog } from '../../../../shared/hooks/useModalDialog'
-import { useSearchIndex } from '../../../../entities/app'
-import { MAX_RESULTS, QUICK_LAUNCH_SHORTCUT_OWNER } from './data'
-import { ResultItem } from './ResultItem'
-import type { CommandPaletteProps } from './types'
+import { QUICK_LAUNCH_SHORTCUT_OWNER } from './data'
+import { PaletteMatches } from './PaletteMatches'
+import { ScenarioConfirmation } from './ScenarioConfirmation'
+import type { CommandPaletteProps, PaletteResult } from './types'
 
 export function CommandPalette({
 	apps,
 	suggestions,
+	scenarioSearch,
+	iconHydration,
 	onLaunch,
 	onLaunchElevated,
 	onClose,
 }: CommandPaletteProps) {
 	const dialogRef = useRef<HTMLDivElement>(null)
 	const inputRef = useRef<HTMLInputElement>(null)
-	const listRef = useRef<HTMLUListElement>(null)
-	const [query, setQuery] = useState('')
-	const [selected, setSelected] = useState(0)
-	useModalDialog({ ref: dialogRef, initialFocusRef: inputRef })
-	const search = useSearchIndex()
-
-	const results = useMemo(
-		() =>
-			query.trim()
-				? search.rankAppsByQueryTop(apps, query, MAX_RESULTS)
-				: suggestions.slice(0, MAX_RESULTS),
-		[apps, query, suggestions, search],
+	const [confirmId, setConfirmId] = useState<string | null>(null)
+	const confirmation = scenarioSearch?.scenarios.find(
+		item => item.id === confirmId,
 	)
+	useModalDialog({ ref: dialogRef, initialFocusRef: inputRef })
 
 	useEffect(() => {
-		setSelected(value => (value >= results.length ? 0 : value))
-	}, [results.length])
+		if (!confirmation) inputRef.current?.focus()
+	}, [confirmation])
 
-	useEffect(() => {
-		const node = listRef.current?.children[selected] as
-			HTMLElement | undefined
-		node?.scrollIntoView({ block: 'nearest' })
-	}, [selected])
-
-	function launch(app: (typeof results)[number], elevated = false) {
-		if (elevated && onLaunchElevated) onLaunchElevated(app)
-		else void onLaunch(app)
+	function runScenario(id: string) {
+		if (!scenarioSearch || scenarioSearch.isScenarioRunning) return
+		scenarioSearch.onRun(id)
 		onClose()
 	}
 
-	function onKeyDown(event: React.KeyboardEvent) {
-		if (event.key === 'Escape') {
-			event.preventDefault()
-			onClose()
-		} else if (event.key === 'ArrowDown') {
-			event.preventDefault()
-			setSelected(value =>
-				results.length ? (value + 1) % results.length : 0,
-			)
-		} else if (event.key === 'ArrowUp') {
-			event.preventDefault()
-			setSelected(value =>
-				results.length
-					? (value - 1 + results.length) % results.length
-					: 0,
-			)
-		} else if (event.key === 'Enter') {
-			event.preventDefault()
-			const app = results[selected]
-			if (app) launch(app, event.ctrlKey)
+	function activate(result: PaletteResult, elevated: boolean) {
+		if (result.kind === 'scenario') {
+			if (elevated || !scenarioSearch || scenarioSearch.isScenarioRunning)
+				return
+			if (result.scenario.closeIdentities.length)
+				setConfirmId(result.scenario.id)
+			else runScenario(result.scenario.id)
+			return
 		}
+		if (elevated && onLaunchElevated) onLaunchElevated(result.app)
+		else void onLaunch(result.app)
+		onClose()
 	}
 
 	return (
@@ -81,58 +59,43 @@ export function CommandPalette({
 				aria-modal="true"
 				aria-label="Quick launch"
 				data-shortcut={QUICK_LAUNCH_SHORTCUT_OWNER}
-				onKeyDown={onKeyDown}
+				onKeyDown={event => {
+					if (
+						event.key === 'Enter' &&
+						(event.repeat || event.nativeEvent.isComposing)
+					)
+						event.preventDefault()
+					if (event.key !== 'Escape' || event.nativeEvent.isComposing)
+						return
+					event.preventDefault()
+					if (confirmation) setConfirmId(null)
+					else onClose()
+				}}
 				className="motion-panel flex h-[min(22rem,calc(100vh-7rem))] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-white/90 bg-slate-50 shadow-(--shadow-palette)"
 			>
-				<div className="flex items-center gap-3 border-b border-slate-200 px-4">
-					<Search
-						size={18}
-						className="text-slate-500"
-						aria-hidden="true"
-					/>
-					<input
-						ref={inputRef}
-						value={query}
-						onChange={event => setQuery(event.target.value)}
-						placeholder="Search apps to launch…"
-						role="combobox"
-						aria-expanded="true"
-						aria-controls="command-palette-list"
-						aria-activedescendant={
-							results[selected]
-								? `cp-option-${results[selected].id}`
-								: undefined
-						}
-						aria-label="Quick launch search"
-						className="h-13 w-full bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-500"
-					/>
-					<kbd className="hidden rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[0.65rem] font-medium text-slate-500 sm:block">
-						Esc
-					</kbd>
-				</div>
-				<ul
-					ref={listRef}
-					id="command-palette-list"
-					role="listbox"
-					aria-label="Applications"
-					className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
+				<div
+					className={
+						confirmation ? 'hidden' : 'flex min-h-0 flex-1 flex-col'
+					}
 				>
-					{results.length === 0 ? (
-						<li className="px-3 py-6 text-center text-sm text-slate-500">
-							No apps match “{query}”
-						</li>
-					) : (
-						results.map((app, index) => (
-							<ResultItem
-								key={app.id}
-								app={app}
-								selected={index === selected}
-								onHover={() => setSelected(index)}
-								onActivate={() => launch(app)}
-							/>
-						))
-					)}
-				</ul>
+					<PaletteMatches
+						apps={apps}
+						suggestions={suggestions}
+						scenarioSearch={scenarioSearch}
+						iconHydration={iconHydration}
+						inputRef={inputRef}
+						suspended={Boolean(confirmation)}
+						onActivate={activate}
+					/>
+				</div>
+				{confirmation && (
+					<ScenarioConfirmation
+						scenario={confirmation}
+						disabled={Boolean(scenarioSearch?.isScenarioRunning)}
+						onCancel={() => setConfirmId(null)}
+						onConfirm={() => runScenario(confirmation.id)}
+					/>
+				)}
 			</div>
 		</div>
 	)

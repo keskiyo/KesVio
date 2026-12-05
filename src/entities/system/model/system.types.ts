@@ -1,4 +1,5 @@
 import type { TrayScenarioEntry } from '../../scenario'
+import type { TrayPinEntry } from './trayPin'
 
 export interface GlobalShortcutStatus {
 	available: boolean
@@ -18,6 +19,8 @@ export interface GlobalShortcutBinding {
 export type StartupEntryState = 'enabled' | 'disabled' | 'missing'
 
 export type WindowBackdrop = 'mica' | 'solid'
+export type TrayView =
+	'quickLaunch' | 'scenarios' | 'catalogHealth' | 'managePins'
 
 export interface SystemSettings {
 	version: string
@@ -77,10 +80,13 @@ export interface SystemClient {
 		more: boolean,
 	): Promise<void>
 	setTrayRecent?(entries: TrayFavoriteEntry[]): Promise<void>
+	setTrayPins?(entries: TrayPinEntry[]): Promise<void>
 	onTrayLaunchApp?(handler: (id: string) => void): Promise<() => void>
 	onTrayShowFavorites?(handler: () => void): Promise<() => void>
 	onTraySearch?(handler: () => void): Promise<() => void>
 	takeTraySearchIntent?(): Promise<boolean>
+	onTrayView?(handler: () => void): Promise<() => void>
+	takeTrayViewIntent?(): Promise<TrayView | null>
 	getWindowBackdrop?(): Promise<WindowBackdrop>
 	onVolumesArrived?(
 		handler: (volumeIds: string[]) => void,

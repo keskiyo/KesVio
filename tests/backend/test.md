@@ -112,8 +112,9 @@ src-tauri/Cargo.toml` is the count, and the script at the end prints the
   is starred, an entry that omits the flag parses as unstarred, and the menu
   copy the user learned is pinned word for word;
   `lifecycle/tray/model.rs` proves the model reports only real changes;
-  `lifecycle/tray/search.rs` proves a search intent raised before the listener
-  existed is taken exactly once; `lifecycle/tray/tooltip.rs` proves the tooltip
+  `lifecycle/tray/search.rs` proves that an early search intent is consumed once;
+  `lifecycle/tray/view.rs` covers the same behavior for the latest view request;
+  `lifecycle/tray/tooltip.rs` proves the tooltip
   names the registered shortcut while idle, stays plain without one and lets a
   running scenario take precedence; `commands/tray.rs` proves the commands cap
   the scenario, favorite and recent lists, drop blank or over-long ids, clear

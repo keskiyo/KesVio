@@ -12,6 +12,7 @@ import type {
 } from '../../../src/entities/app'
 import { EMPTY_CRITERIA } from '../../../src/entities/app'
 import type { SystemClient } from '../../../src/entities/system'
+import { AppClientError } from '../../../src/shared/api/tauri/errors'
 
 function app(
 	value: Partial<AppInfo> &
@@ -145,6 +146,66 @@ function setDesktopNavigation(matches: boolean) {
 }
 
 describe('App', () => {
+	it('opens and focuses the exact empty scenario selected from More', async () => {
+		const { client, store } = renderApp()
+		act(() => {
+			store.getState().createScenario('Other setup')
+			store.getState().createScenario('Travel setup')
+			store.getState().setActiveView('more')
+		})
+		const setup = await screen.findByRole('button', {
+			name: 'Set up Travel setup',
+		})
+		expect(
+			screen.getByText('Travel setup').closest('li'),
+		).toHaveTextContent('No apps configured')
+		await userEvent.click(setup)
+		const scenario = await screen.findByRole('region', {
+			name: 'Travel setup',
+		})
+		expect(scenario).toHaveFocus()
+		expect(
+			within(scenario).getByRole('button', {
+				name: 'Add an app to the Launch list of Travel setup',
+			}),
+		).toBeEnabled()
+		expect(store.getState().scenarios).toHaveLength(2)
+		expect(client.launchApp).not.toHaveBeenCalled()
+		expect(client.closeApps).not.toHaveBeenCalled()
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Back to More' }),
+		)
+		expect(
+			await screen.findByRole('heading', { name: 'More' }),
+		).toBeInTheDocument()
+	})
+
+	it('opens the creation form from the tray scenario launcher without creating a draft record', async () => {
+		const { store } = renderApp(
+			{},
+			{
+				onTrayView: vi.fn().mockResolvedValue(() => {}),
+				takeTrayViewIntent: vi.fn().mockResolvedValueOnce('scenarios'),
+			},
+		)
+		const launcher = await screen.findByRole('dialog', {
+			name: 'All scenarios',
+		})
+		await userEvent.click(
+			within(launcher).getByRole('button', { name: 'New scenario' }),
+		)
+		expect(
+			screen.queryByRole('dialog', { name: 'All scenarios' }),
+		).toBeNull()
+		const name = await screen.findByRole('textbox', {
+			name: 'New scenario name',
+		})
+		expect(name).toHaveFocus()
+		expect(store.getState().scenarios).toHaveLength(0)
+		await userEvent.type(name, 'Work{Enter}')
+		expect(store.getState().scenarios[0]?.name).toBe('Work')
+	})
+
 	afterEach(() => vi.useRealTimers())
 
 	beforeEach(() => {
@@ -238,7 +299,7 @@ describe('App', () => {
 			store.getState().setActiveView('more')
 		})
 		expect(
-			screen.getByRole('heading', { name: 'More' }),
+			await screen.findByRole('heading', { name: 'More' }),
 		).toBeInTheDocument()
 
 		await userEvent.click(
@@ -499,7 +560,9 @@ describe('App', () => {
 		await userEvent.click(screen.getByRole('button', { name: /^More/ }))
 
 		expect(
-			screen.getByRole('heading', { name: 'More' }).closest('main'),
+			(await screen.findByRole('heading', { name: 'More' })).closest(
+				'main',
+			),
 		).toHaveClass('px-5', 'pt-7', 'pb-12', 'sm:px-8')
 	})
 
@@ -630,7 +693,7 @@ describe('App', () => {
 		await screen.findByRole('heading', { name: 'Games' })
 		await userEvent.click(screen.getByRole('button', { name: /^More/ }))
 		expect(
-			screen.getByRole('heading', { name: 'More' }),
+			await screen.findByRole('heading', { name: 'More' }),
 		).toBeInTheDocument()
 
 		await userEvent.type(
@@ -687,6 +750,148 @@ describe('App', () => {
 			screen.getByRole('button', { name: 'Back to More' }),
 		)
 		expect(store.getState().activeView).toBe('more')
+	})
+
+	it('checks configured sources and searches the new catalog with the original query', async () => {
+		const target = app({
+			id: 'recovered',
+			name: 'Rare Recovered App',
+			path: 'C:\\Recovered.exe',
+			category: 'utilities',
+		})
+		let resolveScan: (result: {
+			apps: AppInfo[]
+			generation: number
+		}) => void = () => {}
+		const refreshApps = vi.fn(
+			() =>
+				new Promise<{ apps: AppInfo[]; generation: number }>(
+					resolve => {
+						resolveScan = resolve
+					},
+				),
+		)
+		const { store } = renderApp({ refreshApps })
+		await screen.findByRole('button', { name: 'Launch Steam' })
+		const query = screen.getByRole('textbox', {
+			name: 'Search applications',
+		})
+		await userEvent.type(query, 'Rare Recovered App')
+		await userEvent.click(screen.getByText('Find missing app'))
+		await userEvent.click(screen.getByRole('button', { name: 'Check now' }))
+		expect(screen.getByRole('button', { name: 'Checking…' })).toBeDisabled()
+		expect(refreshApps).toHaveBeenCalledOnce()
+
+		await act(async () =>
+			resolveScan({ apps: [...apps, target], generation: 1 }),
+		)
+
+		expect(
+			await screen.findByRole('button', {
+				name: 'Launch Rare Recovered App',
+			}),
+		).toBeVisible()
+		expect(query).toHaveValue('Rare Recovered App')
+		expect(store.getState().query).toBe('Rare Recovered App')
+	})
+
+	it('does not present a cancelled check as the outcome of a changed query', async () => {
+		let rejectScan: (error: Error) => void = () => {}
+		const refreshApps = vi.fn(
+			() =>
+				new Promise<never>((_, reject) => {
+					rejectScan = reject
+				}),
+		)
+		renderApp({ refreshApps })
+		await screen.findByRole('button', { name: 'Launch Steam' })
+		const query = screen.getByRole('textbox', {
+			name: 'Search applications',
+		})
+		await userEvent.type(query, 'rarequest')
+		await userEvent.click(screen.getByText('Find missing app'))
+		await userEvent.click(screen.getByRole('button', { name: 'Check now' }))
+		await userEvent.type(query, 'new')
+		await userEvent.click(screen.getByText('Find missing app'))
+		expect(screen.getByRole('button', { name: 'Check now' })).toBeDisabled()
+
+		await act(async () =>
+			rejectScan(new AppClientError('SCAN_CANCELLED', 'Cancelled')),
+		)
+
+		expect(screen.getByRole('button', { name: 'Check now' })).toBeEnabled()
+		const recovery = screen.getByRole('region', { name: 'No apps found' })
+		expect(within(recovery).getByRole('status')).toBeEmptyDOMElement()
+		expect(query).toHaveValue('rarequestnew')
+	})
+
+	it('opens the collapsed publisher group and focuses the exact same-named scan change', async () => {
+		const duplicate = app({
+			id: 'firefox-installed',
+			name: 'Firefox',
+			path: 'C:\\Firefox.exe',
+			category: 'browsers',
+			publisher: 'Mozilla',
+		})
+		const target = app({
+			...duplicate,
+			id: 'firefox-portable',
+			path: 'D:\\FirefoxPortable.exe',
+			sourceKind: 'portable',
+		})
+		const { store } = renderApp({
+			getApps: vi.fn().mockResolvedValue({
+				apps: [...apps, duplicate, target],
+				hasCache: true,
+			}),
+		})
+		await screen.findByRole('button', { name: 'Launch Google Chrome' })
+		act(() => {
+			store.getState().toggleCategory('browsers')
+			store.getState().createSavedFilter('Microsoft apps', {
+				...EMPTY_CRITERIA,
+				publishers: ['Microsoft'],
+			})
+			store.getState().setQuery('other match')
+			store.getState().setActiveView('catalog_health')
+			store.setState({
+				lastScanChanges: {
+					added: [],
+					updated: ['Firefox'],
+					updatedIds: [target.id],
+					removed: [],
+					truncated: false,
+				},
+			})
+		})
+
+		await userEvent.click(
+			await screen.findByRole('button', {
+				name: 'Show in catalog: Firefox',
+			}),
+		)
+		const group = await screen.findByRole('dialog', { name: 'Mozilla' })
+		await waitFor(() => {
+			expect(group).toContainElement(
+				document.activeElement as HTMLElement,
+			)
+			expect(document.activeElement).toHaveAttribute(
+				'data-app-id',
+				target.id,
+			)
+		})
+		expect(
+			within(group).getAllByRole('button', { name: 'Launch Firefox' }),
+		).toHaveLength(2)
+		expect(store.getState().query).toBe('')
+		expect(store.getState().activeSavedFilterId).toBeNull()
+		expect(store.getState().savedFilters).toHaveLength(1)
+		await userEvent.keyboard('{Escape}')
+		await waitFor(() =>
+			expect(
+				screen.getByRole('button', { name: 'Mozilla, 2 apps' }),
+			).toHaveFocus(),
+		)
 	})
 
 	it('exposes full app and category names when visible labels are truncated', async () => {
@@ -888,7 +1093,9 @@ describe('App', () => {
 		await userEvent.click(
 			screen.getByRole('menuitem', { name: 'App info' }),
 		)
-		const info = screen.getByRole('dialog', { name: 'Steam information' })
+		const info = await screen.findByRole('dialog', {
+			name: 'Steam information',
+		})
 		expect(info.parentElement?.parentElement).toBe(
 			group.parentElement?.parentElement,
 		)
@@ -1467,7 +1674,7 @@ describe('App', () => {
 		await userEvent.click(
 			screen.getByRole('menuitem', { name: 'App info' }),
 		)
-		const dialog = screen.getByRole('dialog', {
+		const dialog = await screen.findByRole('dialog', {
 			name: 'Visual Studio Code information',
 		})
 		expect(dialog).toBeInTheDocument()

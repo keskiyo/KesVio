@@ -26,12 +26,7 @@ export function MorePage({
 			isRefreshing,
 		),
 		preview,
-		scenarioPreview: {
-			runningId: scenarioRun.runningId,
-			isScenarioRunning: scenarioRun.isScenarioRunning,
-			onRun: scenarioRun.onRun,
-			onViewAll: scenarioRun.onViewAll,
-		},
+		scenarioPreview: scenarioRun,
 	})
 	const primary = destinations.filter(
 		destination =>

@@ -173,5 +173,19 @@ export function useCatalogView(state: CatalogViewState) {
 		paletteSuggestions,
 		searchScopeCounts,
 		visibleHydrationIds,
+		resolveCatalogTarget(
+			id: string,
+		): { app: (typeof categorizedApps)[number]; view: AppView } | null {
+			const app = categorizedApps.find(entry => entry.id === id)
+			if (!app) return null
+			const view = isHidden(app)
+				? 'hidden'
+				: isCatalogArtifact(app)
+					? 'installers_docs'
+					: app.visibilityClass === 'auxiliary'
+						? 'auxiliary'
+						: 'all'
+			return { app, view }
+		},
 	}
 }

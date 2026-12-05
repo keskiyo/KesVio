@@ -1,5 +1,5 @@
 import { AppWindow } from 'lucide-react'
-import { formatPreviewDate } from './data'
+import { formatPreviewDate, previewDayLabel } from './data'
 import { previewSubtitleOf } from './previewSubtitle'
 import type { MorePreviewRowProps } from './types'
 
@@ -11,10 +11,13 @@ export function MorePreviewRow({
 	const subtitle = previewSubtitleOf(app, context)
 	const firstSeenDate =
 		context === 'destination' ? formatPreviewDate(entry.firstSeenAt) : null
+	const firstSeenLabel = firstSeenDate
+		? `First seen in catalog ${firstSeenDate.display}`
+		: undefined
 
 	return (
 		<li
-			className={`flex min-w-0 flex-auto items-center gap-3 px-5 py-2.5 ${context === 'destination' ? 'border-t border-(--shell-divider) first:border-t-0' : ''}`}
+			className={`flex min-w-0 items-center gap-3 py-2.5 ${context === 'publisher-group' ? 'px-3' : 'px-5'} ${context === 'destination' ? 'border-t border-(--shell-divider) first:border-t-0' : ''}`}
 		>
 			<span className="grid size-8 shrink-0 place-items-center">
 				{app.iconBase64 ? (
@@ -28,7 +31,10 @@ export function MorePreviewRow({
 				)}
 			</span>
 			<span className="min-w-0 flex-1">
-				<span className="block truncate text-sm font-medium text-(--text-primary)">
+				<span
+					title={app.name}
+					className="line-clamp-2 text-sm font-medium wrap-anywhere text-(--text-primary)"
+				>
 					{app.name}
 				</span>
 				{subtitle && (
@@ -40,10 +46,11 @@ export function MorePreviewRow({
 			{firstSeenDate && (
 				<time
 					dateTime={firstSeenDate.iso}
-					aria-label={`First seen in catalog ${firstSeenDate.display}`}
+					aria-label={firstSeenLabel}
+					title={firstSeenLabel}
 					className="ml-auto shrink-0 text-right text-xs whitespace-nowrap text-(--text-muted) tabular-nums"
 				>
-					{firstSeenDate.display}
+					{previewDayLabel(firstSeenDate.display)}
 				</time>
 			)}
 		</li>

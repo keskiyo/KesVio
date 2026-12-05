@@ -49,7 +49,7 @@ Find software by name, publisher, description, path, or category, or by the shor
 vim, chrome-beta and thousands more from a built-in dictionary and a bundled, offline index of winget package names. Search tolerates typos, transliteration, and Russian/Latin keyboard-layout mismatches.
 
 **Launch without the mouse**<br>
-Press **Win+Shift+Q**, type, and press **Enter** to open the best match; arrow keys move between cards, and **Ctrl+Enter** runs an app as administrator through the Windows consent prompt. The tray keeps your favorite and recently used apps one click away.
+Press **Win+Shift+Q**, type, and press **Enter** to open the best match; arrow keys move between cards, and **Ctrl+Enter** runs an app as administrator through the Windows consent prompt. Open **Quick launch…** from the tray to find apps and scenarios in one place. **Manage tray pins…** keeps up to three apps or scenarios in your chosen order.
 
 **Launch workflows, not only apps**<br>
 Use Favorites, saved catalog filters, and Scenarios to keep useful applications together and launch or close groups when needed.
@@ -80,7 +80,9 @@ Inspect local file details, architecture, signature status, installation state, 
 
 Configure the global shortcut, review built-in shortcuts, and control catalog density, application discovery, startup and tray behavior, updates, and catalog maintenance from one place.
 
-Section links navigate smoothly through Settings. Catalog Health lists changes from the latest scan, and the catalog header offers **Top** after scrolling.
+Section links navigate smoothly through Settings. Use **Back** in the title bar to return to a section you visited during this session. In compact windows, the installed version shares its title-bar position with the update button. The catalog header offers **Top** after scrolling.
+
+![Compact KesVio title bar with the Back arrow and installed version](.github/images/compact-titlebar.png)
 
 <details>
 <summary>More screenshots</summary>
@@ -95,7 +97,7 @@ Choose which applications a Scenario launches or closes and whether closing may 
 
 ![KesVio More page with Auxiliary tools, Scenarios, Hidden, and Installers and Docs](.github/images/more.png)
 
-Auxiliary tools, hidden applications, installers, and documentation remain available without crowding the main catalog. **Catalog Health** shows whether every source answered, what the last scan changed, and exports a redacted diagnostics log; **Backup & Restore** exports, imports, or recovers your preferences.
+Auxiliary tools, hidden applications, installers, and documentation remain available without crowding the main catalog. **Find missing app → Check now** refreshes the catalog with your query intact. In **Catalog Health**, **Show in catalog** takes you to the exact card for an available scan change. Catalog Health also exports a redacted diagnostics log. **Backup & Restore** exports, imports, or recovers your preferences.
 
 </details>
 
@@ -103,11 +105,11 @@ For discovery rules, filters, removable drives, Undo, Scenario behavior, imports
 
 ## Install
 
-Download the latest Windows x64 installer from [**Releases**](https://github.com/keskiyo/KesVio/releases/latest).
+Open the latest release and use the **Download KesVio for Windows x64 (.exe)** link at the top. [Latest release](https://github.com/keskiyo/KesVio/releases/latest)
 
 1. Run the setup executable. It needs no administrator rights and installs for the current user.
 2. Choose the installation location if needed.
-3. Open KesVio and select **Scan for apps**.
+3. Finish setup and open KesVio. On first launch, select **Scan for apps**.
 
 > [!WARNING]
 > KesVio releases are not Authenticode-signed yet, so Windows SmartScreen may show **Windows protected your PC**. Download installers only from this repository.

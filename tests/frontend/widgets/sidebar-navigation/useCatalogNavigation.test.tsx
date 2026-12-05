@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useCatalogNavigation } from '../../../../src/widgets/sidebar-navigation/model/useCatalogNavigation'
 import type { AppView } from '../../../../src/entities/app'
@@ -41,6 +42,121 @@ afterEach(() => {
 })
 
 describe('useCatalogNavigation', () => {
+	it('restores the scroll position for each previous visit', () => {
+		const scroller = document.createElement('div')
+		scroller.id = 'catalog-scroll'
+		Object.defineProperty(scroller, 'scrollTo', {
+			value: ({ top }: ScrollToOptions) => {
+				scroller.scrollTop = top ?? 0
+			},
+		})
+		document.body.append(scroller)
+		const { result } = renderHook(() => {
+			const [activeView, setActiveView] = useState<AppView>('all')
+			return useCatalogNavigation({
+				activeView,
+				setActiveView,
+				collapsedCategories: [],
+				toggleCategory: vi.fn(),
+				closeDrawer: vi.fn(),
+			})
+		})
+
+		scroller.scrollTop = 860
+		act(() => result.current.selectView('more'))
+		expect(scroller.scrollTop).toBe(0)
+		scroller.scrollTop = 312
+		act(() => result.current.selectView('catalog_health'))
+		act(() => result.current.returnTo('more'))
+		expect(scroller.scrollTop).toBe(312)
+		act(() => result.current.goBack())
+		expect(scroller.scrollTop).toBe(860)
+	})
+
+	it.each([
+		{ userScrolled: false, expected: 720 },
+		{ userScrolled: true, expected: 0 },
+	])(
+		'restores after a delayed render if the user has not scrolled ($userScrolled)',
+		({ userScrolled, expected }) => {
+			let onResize = () => {}
+			const disconnect = vi.fn()
+			vi.stubGlobal(
+				'ResizeObserver',
+				class {
+					constructor(callback: () => void) {
+						onResize = callback
+					}
+					observe() {}
+					disconnect = disconnect
+				},
+			)
+			const scroller = document.createElement('div')
+			scroller.id = 'catalog-scroll'
+			scroller.append(document.createElement('main'))
+			let scrollLimit = 900
+			Object.defineProperty(scroller, 'scrollTo', {
+				value: ({ top }: ScrollToOptions) => {
+					scroller.scrollTop = Math.min(top ?? 0, scrollLimit)
+				},
+			})
+			document.body.append(scroller)
+			const { result } = renderHook(() => {
+				const [activeView, setActiveView] = useState<AppView>('more')
+				return useCatalogNavigation({
+					activeView,
+					setActiveView,
+					collapsedCategories: [],
+					toggleCategory: vi.fn(),
+					closeDrawer: vi.fn(),
+				})
+			})
+
+			scroller.scrollTop = 720
+			act(() => result.current.selectView('settings'))
+			scrollLimit = 0
+			act(() => result.current.goBack())
+			expect(scroller.scrollTop).toBe(0)
+			if (userScrolled) window.dispatchEvent(new Event('wheel'))
+			scrollLimit = 900
+			act(() => onResize())
+			expect(scroller.scrollTop).toBe(expected)
+			expect(disconnect).toHaveBeenCalledOnce()
+		},
+	)
+
+	it('walks actual page visits backwards without recording duplicate or back visits', () => {
+		const { result } = renderHook(() => {
+			const [activeView, setActiveView] = useState<AppView>('all')
+			const navigation = useCatalogNavigation({
+				activeView,
+				setActiveView,
+				collapsedCategories: [],
+				toggleCategory: vi.fn(),
+				closeDrawer: vi.fn(),
+			})
+			return { activeView, ...navigation }
+		})
+
+		expect(result.current.canGoBack).toBe(false)
+		act(() => {
+			result.current.selectView('more')
+			result.current.selectView('more')
+			result.current.selectView('settings')
+		})
+		expect(result.current.activeView).toBe('settings')
+		expect(result.current.canGoBack).toBe(true)
+
+		act(() => result.current.returnTo('more'))
+		expect(result.current.activeView).toBe('more')
+		act(() => result.current.selectView('catalog_health'))
+		act(() => result.current.goBack())
+		expect(result.current.activeView).toBe('more')
+		act(() => result.current.goBack())
+		expect(result.current.activeView).toBe('all')
+		expect(result.current.canGoBack).toBe(false)
+	})
+
 	it('uses smooth scrolling when selecting another category in All Apps', () => {
 		const scroller = document.createElement('div')
 		scroller.id = 'catalog-scroll'

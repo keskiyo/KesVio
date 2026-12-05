@@ -2,9 +2,12 @@ import { CatalogGrid } from './CatalogGrid'
 import { SearchScopeHint } from '../SearchScopeHint/SearchScopeHint'
 import { Skeleton } from './Skeleton'
 import { SearchRecovery } from './SearchRecovery'
+import { CatalogRevealContext } from '../../model/catalogRevealContext'
+import { useRevealCardFocus } from '../../model/useRevealCardFocus'
 import type { AppGridProps } from './types'
 
 export function AppGrid(props: AppGridProps) {
+	useRevealCardFocus(props.isLoading ? undefined : props.revealAppId)
 	if (props.isLoading)
 		return (
 			<section
@@ -46,12 +49,19 @@ export function AppGrid(props: AppGridProps) {
 					</div>
 				</section>
 			)}
-			<CatalogGrid
-				{...props}
-				emptySearch={
-					emptySearch ? <SearchRecovery {...props} /> : undefined
-				}
-			/>
+			<CatalogRevealContext.Provider value={props.revealAppId}>
+				<CatalogGrid
+					{...props}
+					emptySearch={
+						emptySearch ? (
+							<SearchRecovery
+								key={props.searchQuery}
+								{...props}
+							/>
+						) : undefined
+					}
+				/>
+			</CatalogRevealContext.Provider>
 			{props.hasQuery && !emptySearch && (
 				<SearchScopeHint
 					counts={props.searchScopeCounts}

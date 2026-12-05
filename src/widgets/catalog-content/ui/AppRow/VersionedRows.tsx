@@ -1,10 +1,22 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useContext, useEffect, useState } from 'react'
 import { CollapsiblePanel } from '../../../../shared/ui/CollapsiblePanel'
+import { CatalogRevealContext } from '../../model/catalogRevealContext'
 import { VersionToggle } from './RowAction'
 import type { VersionedRowsProps } from './types'
 
 export function VersionedRows({ groups, renderRow }: VersionedRowsProps) {
 	const [expanded, setExpanded] = useState<string[]>([])
+	const revealId = useContext(CatalogRevealContext)
+	const revealGroup = revealId
+		? groups.find(({ older }) => older.some(app => app.id === revealId))
+				?.primary.id
+		: undefined
+	useEffect(() => {
+		if (revealGroup)
+			setExpanded(open =>
+				open.includes(revealGroup) ? open : [...open, revealGroup],
+			)
+	}, [revealGroup])
 	const toggle = (id: string) =>
 		setExpanded(open =>
 			open.includes(id)

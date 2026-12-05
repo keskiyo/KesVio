@@ -1,5 +1,5 @@
 import { ListChecks, Plus } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { driveTriggerChoices } from '../../../../entities/scenario'
 import {
 	ScenarioCard,
@@ -21,6 +21,9 @@ export function ScenariosPage({
 	isScenarioRunning,
 	runProgress,
 	favoriteScenarioIds,
+	createRequested,
+	setupScenarioId,
+	onCreateRequestHandled,
 	onBack,
 	onCreate,
 	onRename,
@@ -33,8 +36,19 @@ export function ScenariosPage({
 	onToggleFavorite,
 }: ScenariosPageProps) {
 	const [creating, setCreating] = useState(false)
+	useEffect(() => {
+		if (!createRequested) return
+		setCreating(true)
+		onCreateRequestHandled?.()
+	}, [createRequested, onCreateRequestHandled])
 	const drives = useMemo(() => driveTriggerChoices(apps), [apps])
 	const searchRef = useRef<HTMLInputElement>(null)
+	const setupCard = useRef<HTMLElement>(null)
+	useEffect(() => {
+		if (!setupScenarioId) return
+		setupCard.current?.focus({ preventScroll: true })
+		setupCard.current?.scrollIntoView?.({ block: 'nearest' })
+	}, [setupScenarioId])
 	const filters = useScenarioFilters({ scenarios, apps, favoriteScenarioIds })
 	const runningStatus = scenarioRunStatus(runProgress ?? null)
 
@@ -92,6 +106,11 @@ export function ScenariosPage({
 						{filters.results.map(scenario => (
 							<ScenarioCard
 								key={scenario.id}
+								focusTargetRef={
+									scenario.id === setupScenarioId
+										? setupCard
+										: undefined
+								}
 								scenario={scenario}
 								apps={apps}
 								selectableApps={selectableApps}

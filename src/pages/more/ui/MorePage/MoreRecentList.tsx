@@ -30,9 +30,14 @@ export function MoreRecentList({ entries }: Props) {
 								aria-label={
 									grouped ? run.publisher! : undefined
 								}
+								className={
+									grouped
+										? 'mx-5 my-2 rounded-xl border border-(--border-neutral) bg-(--surface-inset)'
+										: undefined
+								}
 							>
 								{grouped && (
-									<p className="px-5 pt-2 pb-1 text-xs font-medium text-(--text-muted)">
+									<p className="px-3 pt-2 pb-1 text-xs font-semibold wrap-anywhere text-(--text-muted)">
 										{run.publisher}
 									</p>
 								)}

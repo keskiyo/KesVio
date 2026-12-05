@@ -1,7 +1,7 @@
 use crate::error::AppError;
 use crate::lifecycle::{
-    TrayFavorite, TrayScenario, MAX_SCENARIO_ID_CHARS, MAX_TRAY_FAVORITES, MAX_TRAY_RECENT,
-    MAX_TRAY_SCENARIOS,
+    TrayFavorite, TrayPinEntry, TrayPinKind, TrayScenario, MAX_SCENARIO_ID_CHARS,
+    MAX_TRAY_FAVORITES, MAX_TRAY_PINS, MAX_TRAY_RECENT, MAX_TRAY_SCENARIOS,
 };
 use tauri::AppHandle;
 
@@ -52,8 +52,7 @@ pub(crate) async fn set_tray_scenarios(
     app: AppHandle,
     entries: Vec<TrayScenario>,
 ) -> Result<(), AppError> {
-    crate::lifecycle::set_tray_scenarios(&app, accepted(entries));
-    Ok(())
+    crate::lifecycle::set_tray_scenarios(&app, accepted(entries)).await
 }
 
 #[tauri::command]
@@ -62,8 +61,7 @@ pub(crate) async fn set_tray_favorites(
     entries: Vec<TrayFavorite>,
     more: bool,
 ) -> Result<(), AppError> {
-    crate::lifecycle::set_tray_favorites(&app, accepted_favorites(entries), more);
-    Ok(())
+    crate::lifecycle::set_tray_favorites(&app, accepted_favorites(entries), more).await
 }
 
 #[tauri::command]
@@ -71,8 +69,7 @@ pub(crate) async fn set_tray_recent(
     app: AppHandle,
     entries: Vec<TrayFavorite>,
 ) -> Result<(), AppError> {
-    crate::lifecycle::set_tray_recent(&app, accepted_recent(entries));
-    Ok(())
+    crate::lifecycle::set_tray_recent(&app, accepted_recent(entries)).await
 }
 
 #[tauri::command]
@@ -85,6 +82,34 @@ pub(crate) async fn set_tray_running(
 }
 
 #[tauri::command]
+pub(crate) async fn set_tray_pins(
+    app: AppHandle,
+    entries: Vec<TrayPinEntry>,
+) -> Result<(), AppError> {
+    crate::lifecycle::set_tray_pins(&app, accepted_pins(entries)).await
+}
+
+fn accepted_pins(entries: Vec<TrayPinEntry>) -> Vec<TrayPinEntry> {
+    let mut ids = std::collections::HashSet::new();
+    entries
+        .into_iter()
+        .take(MAX_TRAY_PINS)
+        .filter_map(|mut entry| {
+            entry.id = entry.id.filter(|id| {
+                usable_id(id)
+                    && (entry.kind != TrayPinKind::App || crate::commands::is_valid_catalog_id(id))
+            });
+            if let Some(id) = &entry.id {
+                if !ids.insert((entry.kind, id.clone())) {
+                    return None;
+                }
+            }
+            Some(entry)
+        })
+        .collect()
+}
+
+#[tauri::command]
 pub(crate) async fn set_tray_scan_state(app: AppHandle, busy: bool) -> Result<(), AppError> {
     crate::lifecycle::set_tray_scan_state(&app, busy);
     Ok(())
@@ -93,6 +118,11 @@ pub(crate) async fn set_tray_scan_state(app: AppHandle, busy: bool) -> Result<()
 #[tauri::command]
 pub(crate) fn take_tray_search_intent(app: AppHandle) -> bool {
     crate::lifecycle::take_tray_search_intent(&app)
+}
+
+#[tauri::command]
+pub(crate) fn take_tray_view_intent(app: AppHandle) -> Option<crate::lifecycle::TrayView> {
+    crate::lifecycle::take_tray_view_intent(&app)
 }
 
 #[cfg(test)]
@@ -112,6 +142,25 @@ mod tests {
             id: id.into(),
             label: id.into(),
         }
+    }
+
+    #[test]
+    fn pins_preserve_unavailable_slots_and_never_admit_more_than_three() {
+        let pin = |kind, id: &str| TrayPinEntry {
+            kind,
+            id: Some(id.into()),
+            label: id.into(),
+        };
+        let entries = accepted_pins(vec![
+            pin(TrayPinKind::App, "path:c:\\tools\\editor.exe"),
+            pin(TrayPinKind::App, "   "),
+            pin(TrayPinKind::Scenario, "custom:work"),
+            pin(TrayPinKind::Scenario, "custom:play"),
+        ]);
+        assert_eq!(entries.len(), 3);
+        assert!(entries[0].id.is_some());
+        assert_eq!(entries[1].id, None);
+        assert_eq!(entries[2].id.as_deref(), Some("custom:work"));
     }
 
     #[test]

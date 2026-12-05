@@ -33,14 +33,14 @@
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Catalog empty                          | Use **Scan for apps**; the first complete scan is explicit.                                                                                                 |
 | Duplicate or stale entries             | Refresh; then use **Settings → Catalog → Reset catalog cache**.                                                                                             |
-| Missing application                    | Run **Force full scan**, or add its folder under **Application discovery** when it lives outside a fixed drive.                                             |
+| Missing application                    | Select **Find missing app → Check now**, or add a folder under **Application discovery** when it lives outside a fixed drive.                               |
 | Old version or icon                    | Refresh; clear the icon cache if needed. Visible icons are rebuilt without losing preferences.                                                              |
 | Global shortcut fails                  | Windows or another process already owns the combination (most Win+letter ones, such as Win+Q); the Show KesVio row reports it — add Shift or Alt.           |
 | Uninstall unavailable                  | Windows has no registered uninstaller for the entry, so there is nothing to open.                                                                           |
 | Catalog stays on placeholders          | The event connection failed; use **Retry** in the notice. Refresh and launch keep working without it.                                                       |
 | A panel closes by itself               | That dialog failed to render; the failure is in the application log and the catalog is unaffected.                                                          |
 | Search finds nothing here              | Check the counts under the results; a match may live in Tools, Hidden or Installers & docs.                                                                 |
-| Update/download failure                | Press **Retry update** under the KesVio name, or **Open release** in the error toast to download the installer.                                             |
+| Update/download failure                | Use **Retry update** in the sidebar or compact title bar. **Open release** in the toast takes you to the release assets.                                    |
 | SmartScreen warning                    | Expected for the unsigned NSIS installer; verify the release source and updater signature.                                                                  |
 | Window opens off-screen                | Geometry that no longer fits a connected monitor is discarded; delete `window-state.json` to reset.                                                         |
 | A scan never finishes                  | Check the newest log under `%LOCALAPPDATA%\keskiyo.kesvio\logs`, or `KesVioData\logs` beside a portable executable; `Scan stalled …` names the item.        |
@@ -59,8 +59,10 @@ Start with [Search](search.md) for query variants, scopes, and ranking. If the q
 ## Application is missing
 
 Search for the app and follow any matches in **Tools**, **Hidden**, or
-**Installers & docs**. When nothing matches, **Find missing app** opens actions
-for Catalog Health and the scan folder settings.
+**Installers & docs**. When nothing matches, select **Find missing app →
+Check now** to refresh the catalog and rerun the same search. The result tells
+you if the check was incomplete. The same section opens Catalog Health and
+the scan folder settings.
 
 Check the source and last scan under **More → Catalog Health**. Use [Catalog](catalog.md) for scan modes, retention, retries, exclusions, and removable volumes. If the record exists but is hidden, auxiliary, or an artifact, use [Classification](classification.md).
 

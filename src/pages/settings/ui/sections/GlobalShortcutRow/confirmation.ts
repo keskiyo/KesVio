@@ -11,8 +11,13 @@ export function describeChange(
 	const use = knownUse(candidate)
 	const outcomes: ChangeRow[] = [
 		{ tone: 'gain', keys, text: 'will open KesVio from anywhere' },
-		{ tone: 'freed', keys: current, text: 'will stop opening KesVio' },
 	]
+	if (keys !== current)
+		outcomes.push({
+			tone: 'freed',
+			keys: current,
+			text: 'will stop opening KesVio',
+		})
 	const loss: ChangeRow | null =
 		use?.kind === 'risky' ? { tone: 'loss', keys, text: use.effect } : null
 	return {

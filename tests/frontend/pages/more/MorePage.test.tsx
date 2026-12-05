@@ -44,6 +44,7 @@ function runControl(
 		runningId: null,
 		isScenarioRunning: false,
 		onRun: vi.fn(),
+		onSetup: vi.fn(),
 		onViewAll: vi.fn(),
 		...value,
 	}
@@ -351,6 +352,39 @@ describe('MorePage', () => {
 					}),
 				).queryByLabelText(/^First seen in catalog /),
 			).not.toBeInTheDocument()
+	})
+
+	it('uses local calendar labels on previews and keeps their full first-seen date', () => {
+		vi.useFakeTimers({ toFake: ['Date'] })
+		try {
+			vi.setSystemTime(new Date(2026, 11, 5, 0, 10))
+			renderPage(vi.fn(), {
+				...emptyPreview,
+				auxiliary: [
+					previewEntry(
+						app({ id: 'one', name: 'One' }),
+						new Date(2026, 11, 5, 0, 5).getTime(),
+					),
+					previewEntry(
+						app({ id: 'two', name: 'Two' }),
+						new Date(2026, 11, 4, 23, 55).getTime(),
+					),
+				],
+			})
+			const today = screen.getByLabelText(
+				'First seen in catalog 05.12.2026',
+			)
+			expect(today).toHaveTextContent('Today')
+			expect(today).toHaveAttribute(
+				'title',
+				'First seen in catalog 05.12.2026',
+			)
+			expect(
+				screen.getByLabelText('First seen in catalog 04.12.2026'),
+			).toHaveTextContent('Yesterday')
+		} finally {
+			vi.useRealTimers()
+		}
 	})
 
 	it('opens the scenarios page and previews the scenarios by name', async () => {

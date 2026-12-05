@@ -15,19 +15,13 @@ export interface ScenarioRunControl {
 	runningId: string | null
 	isScenarioRunning: boolean
 	onRun(id: string): void
-	onViewAll(): void
-}
-
-export interface ScenarioPreviewControl {
-	runningId: string | null
-	isScenarioRunning: boolean
-	onRun(id: string): void
+	onSetup(id: string): void
 	onViewAll(): void
 }
 
 export type MorePreview =
 	| { kind: 'apps'; items: MorePreviewItem[] }
-	| ({ kind: 'scenarios'; items: ScenarioSummary[] } & ScenarioPreviewControl)
+	| ({ kind: 'scenarios'; items: ScenarioSummary[] } & ScenarioRunControl)
 
 export interface MoreDestination {
 	view: AppView
@@ -74,4 +68,5 @@ export interface MoreScenarioRowProps {
 	running: boolean
 	isScenarioRunning: boolean
 	onRun(id: string): void
+	onSetup(id: string): void
 }

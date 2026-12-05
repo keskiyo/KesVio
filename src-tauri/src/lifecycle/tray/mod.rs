@@ -1,8 +1,10 @@
 mod menu;
+mod menu_sync;
 mod model;
 mod scan;
 mod search;
 mod tooltip;
+mod view;
 
 #[cfg(test)]
 pub(crate) use scan::FORCE_SCAN_EVENT;
@@ -10,12 +12,16 @@ pub(crate) use search::request as request_search;
 pub(crate) use search::take_intent as take_search_intent;
 #[cfg(test)]
 pub(crate) use search::SEARCH_EVENT;
+#[cfg(test)]
+pub(crate) use view::VIEW_EVENT;
+pub(crate) use view::{take_intent as take_view_intent, TrayView};
 
 pub(crate) use model::{
-    TrayFavorite, TrayScenario, MAX_SCENARIO_ID_CHARS, MAX_TRAY_FAVORITES, MAX_TRAY_RECENT,
-    MAX_TRAY_SCENARIOS,
+    TrayFavorite, TrayPinEntry, TrayPinKind, TrayScenario, MAX_SCENARIO_ID_CHARS,
+    MAX_TRAY_FAVORITES, MAX_TRAY_PINS, MAX_TRAY_RECENT, MAX_TRAY_SCENARIOS,
 };
 
+use crate::error::AppError;
 use menu::{build_menu, sanitize_label, tray_action, TrayAction};
 use model::{TrayModel, TrayModelState};
 use serde::Serialize;
@@ -43,56 +49,34 @@ struct TrayAppLaunch {
     id: String,
 }
 
-fn rebuild(app: &AppHandle, model: TrayModel) {
-    let handle = app.clone();
-    if let Err(error) = app.run_on_main_thread(move || {
-        let Some(tray) = handle.tray_by_id(TRAY_ID) else {
-            return;
-        };
-        let scan_item = match scan::create_item(&handle) {
-            Ok(item) => item,
-            Err(error) => {
-                log::error!("Could not build tray scan item: {error}");
-                return;
-            }
-        };
-        match build_menu(&handle, &model, &scan_item) {
-            Ok(menu) => {
-                if let Err(error) = tray.set_menu(Some(menu)) {
-                    log::error!("Could not update the tray menu: {error}");
-                } else {
-                    scan::remember_item(&handle, scan_item);
-                }
-            }
-            Err(error) => log::error!("Could not build the tray menu: {error}"),
-        }
-    }) {
-        log::error!("Could not reach the main thread for the tray menu: {error}");
-    }
+pub(crate) async fn apply_scenarios(
+    app: &AppHandle,
+    scenarios: Vec<TrayScenario>,
+) -> Result<(), AppError> {
+    menu_sync::update(app, move |model| model.scenarios = scenarios).await
 }
 
-fn update_model(app: &AppHandle, change: impl FnOnce(&mut TrayModel)) {
-    let Some(model) = app.try_state::<TrayModelState>() else {
-        return;
-    };
-    if let Some(changed) = model.update(change) {
-        rebuild(app, changed);
-    }
-}
-
-pub(crate) fn apply_scenarios(app: &AppHandle, scenarios: Vec<TrayScenario>) {
-    update_model(app, |model| model.scenarios = scenarios);
-}
-
-pub(crate) fn apply_favorites(app: &AppHandle, favorites: Vec<TrayFavorite>, more: bool) {
-    update_model(app, |model| {
+pub(crate) async fn apply_favorites(
+    app: &AppHandle,
+    favorites: Vec<TrayFavorite>,
+    more: bool,
+) -> Result<(), AppError> {
+    menu_sync::update(app, move |model| {
         model.favorites = favorites;
         model.more_favorites = more;
-    });
+    })
+    .await
 }
 
-pub(crate) fn apply_recent(app: &AppHandle, recent: Vec<TrayFavorite>) {
-    update_model(app, |model| model.recent = recent);
+pub(crate) async fn apply_recent(
+    app: &AppHandle,
+    recent: Vec<TrayFavorite>,
+) -> Result<(), AppError> {
+    menu_sync::update(app, move |model| model.recent = recent).await
+}
+
+pub(crate) async fn apply_pins(app: &AppHandle, pins: Vec<TrayPinEntry>) -> Result<(), AppError> {
+    menu_sync::update(app, move |model| model.pins = pins).await
 }
 
 pub(crate) fn apply_scan_state(app: &AppHandle, busy: bool) {
@@ -117,6 +101,7 @@ fn show_and_emit(app: &AppHandle, event: &str) {
 pub(crate) fn setup_tray(app: &AppHandle, state: Arc<LifecycleState>) -> tauri::Result<()> {
     app.manage(TrayModelState::default());
     app.manage(search::TraySearchIntent::default());
+    app.manage(view::TrayViewIntent::default());
     app.manage(tooltip::TrayTooltip::default());
     let scan_item = scan::create_item(app)?;
     let menu = build_menu(app, &TrayModel::default(), &scan_item)?;
@@ -128,6 +113,7 @@ pub(crate) fn setup_tray(app: &AppHandle, state: Arc<LifecycleState>) -> tauri::
         .on_menu_event(move |app, event| match tray_action(event.id().as_ref()) {
             Some(TrayAction::Open) => show_main_window(app),
             Some(TrayAction::Search) => search::request(app),
+            Some(TrayAction::View(target)) => view::request(app, target),
             Some(TrayAction::ForceFullScan) => scan::request(app),
             Some(TrayAction::ShowFavorites) => show_and_emit(app, SHOW_FAVORITES_EVENT),
             Some(TrayAction::Quit) => {

@@ -20,6 +20,9 @@ export interface ScenariosPageProps {
 	isScenarioRunning: boolean
 	runProgress?: ScenarioRunProgress | null
 	favoriteScenarioIds: string[]
+	createRequested?: boolean
+	setupScenarioId?: string | null
+	onCreateRequestHandled?(): void
 	onBack(): void
 	onCreate(
 		name: string,

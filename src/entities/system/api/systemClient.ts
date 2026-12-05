@@ -1,5 +1,9 @@
 import { open } from '@tauri-apps/plugin-dialog'
-import type { SystemClient, WindowBackdrop } from '../model/system.types'
+import type {
+	SystemClient,
+	TrayView,
+	WindowBackdrop,
+} from '../model/system.types'
 import { observeScanSettings } from './observeScanSettings'
 import {
 	invokeIfTauri,
@@ -50,6 +54,7 @@ export const tauriSystemClient: SystemClient = observeScanSettings({
 	setTrayFavorites: (entries, more) =>
 		invokeIfTauri('set_tray_favorites', { entries, more }),
 	setTrayRecent: entries => invokeIfTauri('set_tray_recent', { entries }),
+	setTrayPins: entries => invokeIfTauri('set_tray_pins', { entries }),
 	onTrayLaunchApp: handler =>
 		listenIfTauri<{ id: string }>('tray://launch-app', payload =>
 			handler(payload.id),
@@ -61,6 +66,11 @@ export const tauriSystemClient: SystemClient = observeScanSettings({
 		isTauriRuntime()
 			? invokeTauri<boolean>('take_tray_search_intent')
 			: Promise.resolve(false),
+	onTrayView: handler => listenIfTauri<null>('tray://view', handler),
+	takeTrayViewIntent: () =>
+		isTauriRuntime()
+			? invokeTauri<TrayView | null>('take_tray_view_intent')
+			: Promise.resolve(null),
 	onVolumesArrived: handler =>
 		listenIfTauri<{ volumeIds: unknown }>('volumes://arrived', payload =>
 			handler(

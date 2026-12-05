@@ -12,7 +12,7 @@ export function UnclassifiedRow({
 	const selectId = `unclassified-category-${app.id}`
 	return (
 		<li className="rounded-xl border border-white/85 bg-white/50 p-3">
-			<p className="truncate text-sm font-medium text-slate-700">
+			<p className="text-sm font-medium wrap-anywhere text-slate-700">
 				{app.name}
 			</p>
 			<dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-xs leading-5 text-slate-600">

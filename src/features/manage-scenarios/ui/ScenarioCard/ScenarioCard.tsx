@@ -12,6 +12,7 @@ import { ScenarioListRow } from '../ScenarioListRow'
 import { ScenarioCardHeader } from './ScenarioCardHeader'
 
 export function ScenarioCard({
+	focusTargetRef,
 	scenario,
 	apps,
 	selectableApps,
@@ -45,8 +46,10 @@ export function ScenarioCard({
 
 	return (
 		<section
+			ref={focusTargetRef}
+			tabIndex={focusTargetRef ? -1 : undefined}
 			aria-label={scenario.name}
-			className="flex flex-col gap-3 rounded-2xl border border-(--border-neutral) bg-(--surface-panel) p-4 shadow-(--shadow-summary)"
+			className="flex flex-col gap-3 rounded-2xl border border-(--border-neutral) bg-(--surface-panel) p-4 shadow-(--shadow-summary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent-strong)"
 		>
 			<ScenarioCardHeader
 				scenario={scenario}

@@ -6,6 +6,8 @@ import {
 	scrollBehavior,
 	useCategoryScrollAlignment,
 } from './useCategoryScrollAlignment'
+import { restoreViewScroll } from './restoreViewScroll'
+import { useViewHistory } from './useViewHistory'
 
 interface CatalogNavigationOptions {
 	collapsedCategories: AppCategory[]
@@ -27,42 +29,64 @@ export function useCatalogNavigation({
 	const alignment = useCategoryScrollAlignment(isCatalogReady)
 	const shownView = useRef(activeView)
 	const { alignTo, cancel, isPending } = alignment
+	const history = useViewHistory(activeView, setActiveView)
+	const { visit, back, returnTo, canGoBack, restore } = history
 
 	useLayoutEffect(() => {
 		if (shownView.current === activeView) return
 		shownView.current = activeView
+		const previous = restore.current
+		restore.current = null
 		if (isPending) return
-		document
-			.getElementById('catalog-scroll')
-			?.scrollTo({ top: 0, behavior: 'auto' })
-	}, [activeView, isPending])
+		const scroller = document.getElementById('catalog-scroll')
+		if (scroller)
+			return restoreViewScroll(
+				scroller,
+				previous && previous.view === activeView ? previous.top : 0,
+			)
+	}, [activeView, isPending, restore])
 
 	const selectView = useCallback(
 		(view: AppView) => {
 			cancel()
-			setActiveView(view)
+			visit(view)
 			closeDrawer()
 		},
-		[cancel, closeDrawer, setActiveView],
+		[cancel, closeDrawer, visit],
+	)
+
+	const goBack = useCallback(() => {
+		cancel()
+		back()
+		closeDrawer()
+	}, [back, cancel, closeDrawer])
+
+	const returnToView = useCallback(
+		(view: AppView) => {
+			cancel()
+			returnTo(view)
+			closeDrawer()
+		},
+		[cancel, closeDrawer, returnTo],
 	)
 
 	const goHome = useCallback(() => {
 		cancel()
-		setActiveView('all')
+		visit('all')
 		closeDrawer()
 		const scroller = document.getElementById('catalog-scroll')
 		;(scroller ?? window).scrollTo({ top: 0, behavior: scrollBehavior() })
-	}, [cancel, closeDrawer, setActiveView])
+	}, [cancel, closeDrawer, visit])
 
 	const selectCategory = useCallback(
 		(category: AppCategory) => {
 			cancel()
 			if (category === INSTALLERS_DOCS_CATEGORY) {
-				setActiveView('installers_docs')
+				visit('installers_docs')
 				closeDrawer()
 				return
 			}
-			setActiveView('all')
+			visit('all')
 			if (collapsedCategories.includes(category)) toggleCategory(category)
 			closeDrawer()
 			alignTo(category, activeView === 'all')
@@ -73,10 +97,17 @@ export function useCatalogNavigation({
 			closeDrawer,
 			activeView,
 			collapsedCategories,
-			setActiveView,
+			visit,
 			toggleCategory,
 		],
 	)
 
-	return { selectView, goHome, selectCategory }
+	return {
+		selectView,
+		goHome,
+		selectCategory,
+		canGoBack,
+		goBack,
+		returnTo: returnToView,
+	}
 }

@@ -15,6 +15,9 @@ interface DialogOptions {
 export function useCatalogDialogs({ systemClient, onLaunch }: DialogOptions) {
 	const [paletteOpen, setPaletteOpen] = useState(false)
 	const [scenariosOpen, setScenariosOpen] = useState(false)
+	const [scenarioCreationRequested, setScenarioCreationRequested] =
+		useState(false)
+	const [trayPinsOpen, setTrayPinsOpen] = useState(false)
 	const [filterEditor, setFilterEditor] =
 		useState<SavedFilterEditorState>(null)
 	const appInfo = useAppInfoDialog()
@@ -35,6 +38,7 @@ export function useCatalogDialogs({ systemClient, onLaunch }: DialogOptions) {
 		installerLaunch,
 		palette: {
 			open: paletteOpen,
+			show: useCallback(() => setPaletteOpen(true), []),
 			toggle: useCallback(() => setPaletteOpen(value => !value), []),
 			close: useCallback(() => setPaletteOpen(false), []),
 		},
@@ -43,6 +47,20 @@ export function useCatalogDialogs({ systemClient, onLaunch }: DialogOptions) {
 			toggle: useCallback(() => setScenariosOpen(value => !value), []),
 			show: useCallback(() => setScenariosOpen(true), []),
 			close: useCallback(() => setScenariosOpen(false), []),
+			creationRequested: scenarioCreationRequested,
+			requestCreation: useCallback(() => {
+				setScenariosOpen(false)
+				setScenarioCreationRequested(true)
+			}, []),
+			clearCreationRequest: useCallback(
+				() => setScenarioCreationRequested(false),
+				[],
+			),
+		},
+		trayPins: {
+			open: trayPinsOpen,
+			show: useCallback(() => setTrayPinsOpen(true), []),
+			close: useCallback(() => setTrayPinsOpen(false), []),
 		},
 		savedFilterEditor: {
 			state: filterEditor,

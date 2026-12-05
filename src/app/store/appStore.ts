@@ -17,11 +17,12 @@ import { createScenarioPolicyActions } from './actions/scenarioPolicyActions'
 import { createTransaction } from './transaction'
 import { createUndoActions } from './actions/undoActions'
 import { readPreferences } from './preferences'
-import type { AppPreferencesV24 } from './preferences'
+import type { AppPreferencesV25 } from './preferences'
 import type { AppsClient } from '../../entities/app'
+import { normalizeTrayPins } from '../../entities/system'
 import type { AppState } from './types'
 
-function initialState(preferences: AppPreferencesV24) {
+function initialState(preferences: AppPreferencesV25) {
 	return {
 		apps: [],
 		query: '',
@@ -52,6 +53,7 @@ function initialState(preferences: AppPreferencesV24) {
 		documentAppIdentities: preferences.documentAppIdentities,
 		scenarios: preferences.scenarios,
 		favoriteScenarioIds: preferences.favoriteScenarioIds,
+		trayPins: preferences.trayPins,
 		firstSeenAt: preferences.firstSeenAt,
 		firstSeenVolumes: preferences.firstSeenVolumes,
 		savedFilters: preferences.savedFilters,
@@ -83,6 +85,10 @@ export function createAppStore(
 		const transact = createTransaction({ set, get, persist })
 		return {
 			...initialState(preferences),
+			setTrayPins: pins => {
+				set({ trayPins: normalizeTrayPins(pins) })
+				persist()
+			},
 			...createLifecycleActions({ set, get, client }),
 			...createCatalogActions({ set, get, client, persist }),
 			...createCatalogSyncActions({ set, get, persist }),

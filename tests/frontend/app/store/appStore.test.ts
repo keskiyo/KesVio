@@ -7,6 +7,7 @@ import {
 	type ScenarioRunSummary,
 } from '../../../../src/features/run-scenario'
 import {
+	CURRENT_PREFERENCES_VERSION,
 	PREFERENCES_BACKUP_KEY,
 	PREFERENCES_KEY,
 } from '../../../../src/app/store/preferences'
@@ -218,7 +219,7 @@ describe('app store', () => {
 			importedField: 'kept',
 		})
 		expect(JSON.parse(store.getState().exportPreferences())).toMatchObject({
-			version: 24,
+			version: CURRENT_PREFERENCES_VERSION,
 			favoriteAppIds: ['code'],
 			hiddenAppIds: ['chrome'],
 			importedField: 'kept',
@@ -336,7 +337,7 @@ describe('app store', () => {
 
 	it('refuses import and restore when local preferences use a newer schema', () => {
 		const future = JSON.stringify({
-			version: 25,
+			version: 26,
 			favoriteAppIds: ['keep'],
 		})
 		const values = new Map<string, string>([
@@ -373,7 +374,7 @@ describe('app store', () => {
 	// After a downgrade the newer document is protected from being overwritten, but the store kept
 	// reporting every change as saved, so nothing warned the user that it would be gone on restart.
 	it('reports changes as unsaved while a newer document owns the preferences', () => {
-		const future = JSON.stringify({ version: 25, favoriteAppIds: ['keep'] })
+		const future = JSON.stringify({ version: 26, favoriteAppIds: ['keep'] })
 		const values = new Map<string, string>([[PREFERENCES_KEY, future]])
 		const storage = {
 			getItem: (key: string) => values.get(key) ?? null,
@@ -1471,7 +1472,7 @@ describe('app store', () => {
 
 		expect(store.getState().appLaunchStats.code?.count).toBe(2)
 		const saved = JSON.parse(storage.getItem(PREFERENCES_KEY) ?? '{}')
-		expect(saved.version).toBe(24)
+		expect(saved.version).toBe(25)
 		expect(saved.appLaunchStats.code.count).toBe(2)
 		expect(typeof saved.launchHistorySince).toBe('number')
 	})

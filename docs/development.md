@@ -98,6 +98,13 @@ release-note snapshot and the dependency notices when their inputs change.
 Keep user documentation aligned with the shipped interface; historical release
 references and third-party package versions are not application-version markers.
 
+Run `scripts/verify-release-version.ps1` with the intended tag before packaging.
+Tauri takes the installer version from `src-tauri/tauri.conf.json` and uses it
+in the filename and Windows version metadata. After bundling, compare the
+installer and application `FileVersion` and `ProductVersion` with that value.
+The [Windows integration and updates](desktop-operations.md#windows-integration-and-updates)
+section describes the setup and update screens.
+
 A passing unit suite does not replace native smoke or the reference-machine
 soak. A blocked executable leaves native verification incomplete even when its
 installer was bundled. A local build without the updater signature is not a
@@ -192,7 +199,10 @@ the startup scan of a fixture folder renders app cards, **Ctrl+F** selects the
 search field, a query makes the best-match row name the app **Enter** would open and
 **↓**/**↑** move between the field and the cards (Enter itself is not pressed,
 so no real program starts), a card's actions menu opens and closes, Settings lists the global
-shortcut, and the per-user and installed stores stay untouched. It reuses the
+shortcut, the title bar's Back button returns from More to Settings, and the header
+remains clickable when revealing the shortcut control and resizing to the minimum
+window. The per-user and installed stores stay untouched. The test blocks launch and close requests
+from the test window and fails if it attempts either. It reuses the
 native smoke isolation (`tests/e2e/workspace.mjs`): a copy of the executable in
 `%TEMP%\kesvio-e2e\<stamp>\App` beside a pre-created `KesVioData`, its own
 WebView2 profile and `LOCALAPPDATA`, the workspace removed afterwards unless
@@ -278,9 +288,10 @@ signs the NSIS bundle, verifies its detached updater signature against the
 configured public key, creates/verifies `latest.json`, then publishes the draft.
 It also publishes `KesVio_<version>_sbom.cdx.json`, a CycloneDX 1.5 inventory of
 the npm packages and crates the installer ships, written by
-`scripts/generate-sbom.ps1` from the same `npm ls --omit=dev` and `cargo tree`
-graphs as the bundled license texts (`npm sbom --omit=dev` drops react, which the
-lockfile also reaches through development tooling); `verify-release-assets.ps1`
+`scripts/generate-sbom.ps1` from `npm ls --omit=dev` and the normal Windows x64 Cargo
+graph. The bundled license inventory also covers Cargo build dependencies
+(`npm sbom --omit=dev` drops react, which the lockfile also reaches through
+development tooling). `verify-release-assets.ps1`
 refuses a release without it and `scripts/test-generate-sbom.ps1` pins its
 content in the `contracts` job. Runs for one tag are serialized by a
 `concurrency` group that never cancels a run already publishing.

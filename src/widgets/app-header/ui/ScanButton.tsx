@@ -18,7 +18,7 @@ export function ScanButton({
 			onPointerMove={scanSpotlight.onPointerMove}
 			onPointerEnter={scanSpotlight.onPointerEnter}
 			onPointerLeave={scanSpotlight.onPointerLeave}
-			className={`icon-follows-color relative grid size-11 shrink-0 place-items-center rounded-xl text-white focus-visible:outline-2 ${isRefreshing ? 'bg-red-500 hover:bg-red-400 focus-visible:outline-red-300' : 'utility-accent-button focus-visible:outline-violet-500'}`}
+			className={`icon-follows-color relative grid size-11 shrink-0 place-items-center rounded-xl focus-visible:outline-2 focus-visible:outline-(--accent) ${isRefreshing ? 'border border-(--border-neutral) bg-(--surface-raised) text-(--text-primary) hover:border-(--accent)' : 'utility-accent-button text-white'}`}
 		>
 			<SpotlightLayer size={70} />
 			{isRefreshing ? (

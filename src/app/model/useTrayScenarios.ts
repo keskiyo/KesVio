@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { type Scenario, pickTrayScenarios } from '../../entities/scenario'
 import type { SystemClient } from '../../entities/system'
+import { useTrayMenuSync } from './useTrayMenuSync'
 
 interface TrayScenarioOptions {
 	systemClient: Pick<
@@ -21,16 +22,13 @@ export function useTrayScenarios({
 	onRun,
 }: TrayScenarioOptions) {
 	const runRef = useRef(onRun)
-	const sentRef = useRef<string | null>(null)
 	runRef.current = onRun
 
-	useEffect(() => {
-		const entries = pickTrayScenarios(scenarios, favoriteScenarioIds)
-		const serialized = JSON.stringify(entries)
-		if (serialized === sentRef.current) return
-		sentRef.current = serialized
-		void systemClient.setTrayScenarios?.(entries).catch(() => {})
-	}, [favoriteScenarioIds, scenarios, systemClient])
+	const entries = useMemo(
+		() => pickTrayScenarios(scenarios, favoriteScenarioIds),
+		[favoriteScenarioIds, scenarios],
+	)
+	useTrayMenuSync(entries, systemClient.setTrayScenarios)
 
 	useEffect(() => {
 		void systemClient.setTrayRunning?.(runningName).catch(() => {})

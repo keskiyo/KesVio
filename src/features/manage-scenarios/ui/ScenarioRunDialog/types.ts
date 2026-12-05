@@ -1,4 +1,4 @@
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import type { AppInfo } from '../../../../entities/app'
 import type { Scenario } from '../../../../entities/scenario'
 import type { UnavailableScenarioApp } from '../../../../entities/scenario'
@@ -13,6 +13,7 @@ export interface ScenarioRunDialogProps {
 	runningStatus?: string
 	onRun(id: string): void
 	onToggleFavorite(id: string): void
+	onCreateScenario(): void
 	onClose(): void
 }
 
@@ -21,6 +22,9 @@ export interface ScenarioLauncherHeaderProps {
 	inputRef: RefObject<HTMLInputElement>
 	closeRef: RefObject<HTMLButtonElement>
 	filters: ScenarioFilterBarProps
+	showSearch: boolean
+	hasResults: boolean
+	action?: ReactNode
 	onQueryChange(value: string): void
 	onClose(): void
 }

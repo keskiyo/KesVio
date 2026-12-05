@@ -9,14 +9,14 @@ checked rather than trusted.
 KesVio keeps its files in a `KesVioData` folder beside the executable whenever that location accepts
 writes, and falls back to your Windows user profile when it does not.
 
-| Data                                                                                           | Location                                                         |
-| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Application catalog cache: names, executable and shortcut paths, icons, categories, your marks | `KesVioData\data\apps-cache.json`, or `%APPDATA%\keskiyo.kesvio` |
-| Window size and position                                                                       | `KesVioData\data\`, or `%APPDATA%\keskiyo.kesvio`                |
-| Global shortcut, scan folders                                                                  | `KesVioData\data\`, or `%APPDATA%\keskiyo.kesvio`                |
-| Interface preferences: card density, ordering, favorites, scenarios, saved filters, updates    | WebView2 local storage for the application                       |
-| Launch history: how often and when last you started each app through KesVio                    | WebView2 local storage for the application                       |
-| Diagnostics log                                                                                | `KesVioData\logs\`, or `%LOCALAPPDATA%\keskiyo.kesvio\logs`      |
+| Data                                                                                                   | Location                                                         |
+| ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Application catalog cache: names, executable and shortcut paths, icons, categories, your marks         | `KesVioData\data\apps-cache.json`, or `%APPDATA%\keskiyo.kesvio` |
+| Window size and position                                                                               | `KesVioData\data\`, or `%APPDATA%\keskiyo.kesvio`                |
+| Global shortcut, scan folders                                                                          | `KesVioData\data\`, or `%APPDATA%\keskiyo.kesvio`                |
+| Interface preferences: card density, ordering, favorites, scenarios, tray pins, saved filters, updates | WebView2 local storage for the application                       |
+| Launch history: how often and when last you started each app through KesVio                            | WebView2 local storage for the application                       |
+| Diagnostics log                                                                                        | `KesVioData\logs\`, or `%LOCALAPPDATA%\keskiyo.kesvio\logs`      |
 
 The catalog describes software installed on the machine, and the launch history says which of it
 you use. Both are ordinary personal data in the sense that they say something about you, which is
@@ -29,7 +29,7 @@ local records. A removable-drive scan offer does not upload information. After y
 folder, KesVio saves it in application discovery settings and starts scanning.
 
 Uninstalling always removes the application, its Startup shortcut, its registry state and the
-diagnostics logs. Your catalog and preferences are removed only if you tick **Delete application
+diagnostics logs. Your catalog and preferences are removed only if you tick **Delete the application
 data** in the uninstaller.
 
 ## What leaves the machine
@@ -49,8 +49,7 @@ Three things, all of them visible in the interface before they happen:
   replaced by placeholders, but application names remain and the replacement is best-effort, so
   read it before sharing.
 
-Automatic update checks can be turned off in **Settings → Updates & links**. With them off, KesVio
-makes no network request at all until you check manually.
+Use **Check for updates automatically** in **Settings → Updates & links** to turn off automatic checks. **Check updates** remains available for manual checks.
 
 ## What KesVio does not do
 

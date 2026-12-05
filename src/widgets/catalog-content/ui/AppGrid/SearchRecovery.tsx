@@ -1,10 +1,11 @@
 import { SearchX } from 'lucide-react'
 import { assessCatalogHealth } from '../../../../entities/app'
+import { useMissingAppCheck } from '../../model/useMissingAppCheck'
 import { SearchScopeHint } from '../SearchScopeHint/SearchScopeHint'
 import type { AppGridProps } from './types'
 
 const RECOVERY_ACTION =
-	'inline-flex min-h-9 items-center rounded-lg px-2 py-1 text-sm text-(--accent-strong) underline-offset-4 hover:bg-(--surface-raised) hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent-strong)'
+	'inline-flex min-h-9 items-center rounded-lg px-2 py-1 text-sm text-(--accent-strong) underline-offset-4 enabled:hover:bg-(--surface-raised) enabled:hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent-strong) disabled:opacity-50'
 
 export function SearchRecovery({
 	activeView,
@@ -12,6 +13,7 @@ export function SearchRecovery({
 	onSelectView,
 	onClearFilter,
 	onConfigureFolders,
+	onCheckMissingApp,
 	diagnostics,
 	isRefreshing,
 }: Pick<
@@ -21,6 +23,7 @@ export function SearchRecovery({
 	| 'onSelectView'
 	| 'onClearFilter'
 	| 'onConfigureFolders'
+	| 'onCheckMissingApp'
 	| 'diagnostics'
 	| 'isRefreshing'
 >) {
@@ -28,6 +31,7 @@ export function SearchRecovery({
 		diagnostics ?? null,
 		isRefreshing ?? false,
 	)
+	const check = useMissingAppCheck(onCheckMissingApp, isRefreshing ?? false)
 	return (
 		<section
 			aria-label="No apps found"
@@ -69,6 +73,18 @@ export function SearchRecovery({
 								results.
 							</p>
 							<div className="mt-2 flex flex-wrap gap-1">
+								{onCheckMissingApp && (
+									<button
+										type="button"
+										disabled={isRefreshing || check.pending}
+										onClick={() => void check.run()}
+										className={RECOVERY_ACTION}
+									>
+										{check.pending
+											? 'Checking…'
+											: 'Check now'}
+									</button>
+								)}
 								<button
 									type="button"
 									className={RECOVERY_ACTION}
@@ -88,6 +104,14 @@ export function SearchRecovery({
 									</button>
 								)}
 							</div>
+							{onCheckMissingApp && (
+								<p
+									role="status"
+									className="text-(--text-muted)"
+								>
+									{check.message}
+								</p>
+							)}
 						</details>
 					)
 				}

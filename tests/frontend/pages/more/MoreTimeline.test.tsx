@@ -52,6 +52,7 @@ function renderRecent(recentApps: Entry[]) {
 				runningId: null,
 				isScenarioRunning: false,
 				onRun: vi.fn(),
+				onSetup: vi.fn(),
 				onViewAll: vi.fn(),
 			}}
 			onSelectView={vi.fn()}
@@ -139,6 +140,27 @@ describe('More recent timeline', () => {
 		expect(
 			within(recent).getByText('Player').closest('li'),
 		).toHaveTextContent('Other')
+	})
+
+	it('visually bounds the 7-Zip publisher group before unrelated rows', () => {
+		const now = Date.now()
+		const recent = renderRecent([
+			entry('7-Zip', now, 'Igor Pavlov'),
+			entry('7-Zip File Manager', now, 'Igor Pavlov'),
+			entry('Автоматические субтитры', now, 'Microsoft Corporation'),
+			entry('Архивация Windows', now, 'MicrosoftWindows'),
+			entry('Ассистент', now, 'ООО «САФИБ»'),
+		])
+		const sevenZip = within(recent).getByRole('group', {
+			name: 'Igor Pavlov',
+		})
+		expect(sevenZip).toHaveClass('bg-(--surface-inset)')
+		expect(within(sevenZip).getAllByRole('listitem')).toHaveLength(2)
+		expect(sevenZip.nextElementSibling).toHaveTextContent(
+			'Автоматические субтитры',
+		)
+		expect(recent).toHaveTextContent('MicrosoftWindows')
+		expect(recent).toHaveTextContent('ООО «САФИБ»')
 	})
 
 	it('retains artifact labels and does not group publishers across dates', () => {

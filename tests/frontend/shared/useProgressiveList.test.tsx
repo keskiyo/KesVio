@@ -47,6 +47,15 @@ describe('useProgressiveList', () => {
 		expect(view.result.current.hasMore).toBe(false)
 	})
 
+	it('includes a requested app outside the first batch without mounting its predecessors', () => {
+		const { result } = renderHook(() => useProgressiveList(list(200), 170))
+
+		expect(result.current.visible).toHaveLength(49)
+		expect(result.current.visible).toContain('app-170')
+		expect(result.current.visible).not.toContain('app-169')
+		expect(result.current.remaining).toBe(151)
+	})
+
 	// A narrowed search used to leave the revealed count where scrolling had pushed it, so
 	// clearing the query mounted hundreds of cards at once instead of the first batch.
 	it('drops back to one batch when the list shrinks', () => {

@@ -150,9 +150,11 @@ pub fn run() {
             commands::tray::set_tray_scenarios,
             commands::tray::set_tray_favorites,
             commands::tray::set_tray_recent,
+            commands::tray::set_tray_pins,
             commands::tray::set_tray_running,
             commands::tray::set_tray_scan_state,
             commands::tray::take_tray_search_intent,
+            commands::tray::take_tray_view_intent,
             commands::window::get_window_backdrop
         ])
         .run(tauri::generate_context!())

@@ -20,7 +20,7 @@ function ids(entries: { id: string }[]): string[] {
 }
 
 describe('pickTrayScenarios', () => {
-	it('orders favorites by their last run without including recent nonfavorites', () => {
+	it('keeps favorites in their chosen order after launching a scenario', () => {
 		const entries = pickTrayScenarios(
 			[
 				scenario({ id: 'old', lastRunAt: 1_000 }),
@@ -31,7 +31,7 @@ describe('pickTrayScenarios', () => {
 			['old', 'new', 'never'],
 		)
 
-		expect(ids(entries)).toEqual(['new', 'old', 'never'])
+		expect(ids(entries)).toEqual(['old', 'new', 'never'])
 	})
 
 	it('leaves slots empty instead of filling them with nonfavorites', () => {

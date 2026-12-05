@@ -1,4 +1,5 @@
 import { normalizeLaunchStats } from '../../../entities/app'
+import { normalizeTrayPins } from '../../../entities/system'
 import {
 	normalizeDefinitions,
 	normalizeDensity,
@@ -10,7 +11,8 @@ import {
 } from './preferencesFields'
 import { normalizeScenarios } from './preferencesScenarios'
 import {
-	type AppPreferencesV24,
+	type AppPreferencesV25,
+	CURRENT_PREFERENCES_VERSION,
 	DEFAULT_PREFERENCES,
 	type LegacyCanonicalPreferences,
 } from './preferencesSchema'
@@ -35,6 +37,7 @@ const KNOWN_PREFERENCE_FIELDS = new Set([
 	'documentAppIdentities',
 	'scenarios',
 	'favoriteScenarioIds',
+	'trayPins',
 	'firstSeenAt',
 	'firstSeenVolumes',
 	'savedFilters',
@@ -84,7 +87,7 @@ function readLegacy(
 	}
 }
 
-export function normalizePreferences(value: unknown): AppPreferencesV24 {
+export function normalizePreferences(value: unknown): AppPreferencesV25 {
 	if (!value || typeof value !== 'object')
 		return structuredClone(DEFAULT_PREFERENCES)
 	const raw = value as Record<string, unknown>
@@ -119,7 +122,7 @@ export function normalizePreferences(value: unknown): AppPreferencesV24 {
 		),
 	)
 	return {
-		version: 24,
+		version: CURRENT_PREFERENCES_VERSION,
 		catalogDensity: normalizeDensity(raw.catalogDensity),
 		categories,
 		categoryOrder,
@@ -158,6 +161,7 @@ export function normalizePreferences(value: unknown): AppPreferencesV24 {
 		favoriteScenarioIds: uniqueStrings(raw.favoriteScenarioIds).filter(id =>
 			scenarios.some(scenario => scenario.id === id),
 		),
+		trayPins: version >= 25 ? normalizeTrayPins(raw.trayPins) : [],
 		firstSeenAt,
 		firstSeenVolumes: hasFirstSeenVolumes
 			? normalizeVolumeMap(raw.firstSeenVolumes, firstSeenAt)

@@ -8,6 +8,9 @@ export function ScenarioLauncherHeader({
 	inputRef,
 	closeRef,
 	filters,
+	showSearch,
+	hasResults,
+	action,
 	onQueryChange,
 	onClose,
 }: ScenarioLauncherHeaderProps) {
@@ -18,6 +21,7 @@ export function ScenarioLauncherHeader({
 				<h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-(--text-primary)">
 					{DIALOG_LABEL}
 				</h2>
+				{action}
 				<button
 					ref={closeRef}
 					type="button"
@@ -28,22 +32,28 @@ export function ScenarioLauncherHeader({
 					<X size={16} aria-hidden="true" />
 				</button>
 			</div>
-			<div className="flex items-center gap-3 border-t border-(--border-neutral) px-4">
-				<Search size={18} aria-hidden="true" />
-				<input
-					ref={inputRef}
-					type="search"
-					value={query}
-					onChange={event => onQueryChange(event.target.value)}
-					placeholder="Search scenarios and their apps…"
-					aria-controls={LIST_ID}
-					aria-label={SEARCH_LABEL}
-					className="h-12 w-full bg-transparent text-sm text-(--text-primary) outline-none placeholder:text-(--text-subtle)"
-				/>
-			</div>
-			<div className="border-t border-(--border-neutral) px-4 py-2.5">
-				<ScenarioFilterBar {...filters} />
-			</div>
+			{showSearch && (
+				<>
+					<div className="flex items-center gap-3 border-t border-(--border-neutral) px-4">
+						<Search size={18} aria-hidden="true" />
+						<input
+							ref={inputRef}
+							type="search"
+							value={query}
+							onChange={event =>
+								onQueryChange(event.target.value)
+							}
+							placeholder="Search scenarios and their apps…"
+							aria-controls={hasResults ? LIST_ID : undefined}
+							aria-label={SEARCH_LABEL}
+							className="h-12 w-full bg-transparent text-sm text-(--text-primary) outline-none placeholder:text-(--text-subtle)"
+						/>
+					</div>
+					<div className="border-t border-(--border-neutral) px-4 py-2.5">
+						<ScenarioFilterBar {...filters} />
+					</div>
+				</>
+			)}
 		</div>
 	)
 }

@@ -1,6 +1,6 @@
 export { normalizePreferences } from './preferences/preferencesNormalize'
 export {
-	type AppPreferencesV24,
+	type AppPreferencesV25,
 	CURRENT_PREFERENCES_VERSION,
 	DEFAULT_PREFERENCES,
 	type LegacyCanonicalPreferences,

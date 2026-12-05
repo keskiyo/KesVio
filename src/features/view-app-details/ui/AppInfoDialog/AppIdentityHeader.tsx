@@ -29,7 +29,7 @@ export function AppIdentityHeader({
 			</span>
 			<div className="min-w-0 flex-1 pt-0.5">
 				<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-					<h2 className="truncate text-xl font-semibold tracking-tight text-(--text-primary) sm:text-2xl">
+					<h2 className="max-w-full min-w-0 text-xl font-semibold tracking-tight wrap-anywhere text-(--text-primary) sm:text-2xl">
 						{app.name}
 					</h2>
 					{details?.signature === 'verified' && (
@@ -40,16 +40,16 @@ export function AppIdentityHeader({
 						/>
 					)}
 				</div>
-				<p className="mt-1 line-clamp-2 text-sm leading-6 text-(--text-muted)">
+				<p className="mt-1 text-sm leading-6 wrap-anywhere text-(--text-muted)">
 					{app.description?.trim() || 'No description available'}
 				</p>
 				<div className="mt-3 flex flex-wrap gap-2 text-sm">
 					{app.version && (
-						<span className="rounded-lg border border-(--border-neutral) bg-(--surface-inset) px-2.5 py-1 text-(--text-muted)">
+						<span className="max-w-full rounded-lg border border-(--border-neutral) bg-(--surface-inset) px-2.5 py-1 wrap-anywhere text-(--text-muted)">
 							v{displayVersion(app.version)}
 						</span>
 					)}
-					<span className="rounded-lg border border-(--border-neutral) bg-[color-mix(in_oklab,var(--accent)_15%,var(--surface-raised))] px-2.5 py-1 text-(--accent-strong)">
+					<span className="max-w-full rounded-lg border border-(--border-neutral) bg-[color-mix(in_oklab,var(--accent)_15%,var(--surface-raised))] px-2.5 py-1 wrap-anywhere text-(--accent-strong)">
 						{categoryLabel(categories, app.category)}
 					</span>
 				</div>

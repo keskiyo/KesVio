@@ -23,17 +23,24 @@ pub(super) fn apply(app: &AppHandle, change: impl FnOnce(&mut TooltipParts)) {
     let Some(state) = app.try_state::<TrayTooltip>() else {
         return;
     };
-    let tooltip = {
+    {
         let mut parts = state
             .0
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         change(&mut parts);
-        text(&parts)
-    };
+    }
     let handle = app.clone();
     if let Err(error) = app.run_on_main_thread(move || {
         if let Some(tray) = handle.tray_by_id(TRAY_ID) {
+            let tooltip = {
+                let state = handle.state::<TrayTooltip>();
+                let parts = state
+                    .0
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                text(&parts)
+            };
             if let Err(error) = tray.set_tooltip(Some(&tooltip)) {
                 log::error!("Could not update the tray tooltip: {error}");
             }
@@ -73,5 +80,14 @@ mod tests {
             text(&parts(Some("Gaming"), Some("Win+Shift+Q"))),
             "KesVio — running Gaming"
         );
+    }
+
+    #[test]
+    fn stopping_a_scenario_shows_the_shortcut_changed_while_it_ran() {
+        let mut current = parts(Some("Gaming"), Some("Win+Shift+Q"));
+        current.shortcut = Some("Win+Shift+J".to_owned());
+        assert_eq!(text(&current), "KesVio — running Gaming");
+        current.running = None;
+        assert_eq!(text(&current), "KesVio — Win+Shift+J");
     }
 }

@@ -1,3 +1,4 @@
+import type { Ref } from 'react'
 import type { AppInfo, CloseRiskBadge } from '../../entities/app'
 import type { CategoryDefinition } from '../../entities/category'
 import type {
@@ -44,6 +45,7 @@ export interface UnavailableScenarioAppTileProps {
 }
 
 export interface ScenarioCardProps {
+	focusTargetRef?: Ref<HTMLElement>
 	onSetForceClose?(id: string, forceClose: boolean): boolean
 	drives?: DriveTriggerChoice[]
 	onSetDriveTrigger?(id: string, volumeId: string | null): boolean

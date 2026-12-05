@@ -1,13 +1,14 @@
-import { Suspense, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { INSTALLERS_DOCS_CATEGORY, isCatalogView } from '../../entities/app'
 import { CatalogPage } from '../../pages/catalog'
-import { MorePage } from '../../pages/more'
 import { withDriveAvailability } from '../../entities/category'
 import type { AppViewsProps } from '../types'
 import { useDiscoveryNavigation } from '../model/useDiscoveryNavigation'
+import { useCatalogReveal } from '../model/useCatalogReveal'
 import {
 	BackupRestorePage,
 	CatalogHealthPage,
+	MorePage,
 	ScenariosPage,
 	SettingsPage,
 } from './lazyPages'
@@ -29,8 +30,20 @@ export function AppViews({
 	fileActions,
 }: AppViewsProps) {
 	const [scanPromptDismissed, setScanPromptDismissed] = useState(false)
+	const [setupScenarioId, setSetupScenarioId] = useState<string | null>(null)
+	const { creationRequested, clearCreationRequest } = dialogs.scenarioLauncher
+	useEffect(() => {
+		if (state.activeView === 'scenarios') return
+		clearCreationRequest()
+		setSetupScenarioId(null)
+	}, [state.activeView, clearCreationRequest])
 	const { focusDiscovery, clearDiscoveryFocus, configureFolders } =
 		useDiscoveryNavigation(() => navigation.selectView('settings'))
+	const { reveal, revealAppId } = useCatalogReveal(
+		state,
+		catalog,
+		navigation.selectView,
+	)
 	const moveCategories = useMemo(
 		() => withDriveAvailability(state.categories, state.apps),
 		[state.apps, state.categories],
@@ -58,6 +71,10 @@ export function AppViews({
 							runningId: scenarioRunner.runningId,
 							isScenarioRunning: scenarioRunner.isRunning,
 							onRun: scenarioRunner.runById,
+							onSetup: id => {
+								setSetupScenarioId(id)
+								navigation.selectView('scenarios')
+							},
 							onViewAll: dialogs.scenarioLauncher.show,
 						}}
 						onSelectView={navigation.selectView}
@@ -73,8 +90,11 @@ export function AppViews({
 						isScenarioRunning={scenarioRunner.isRunning}
 						runProgress={scenarioRunner.progress}
 						favoriteScenarioIds={state.favoriteScenarioIds}
-						onBack={() => navigation.selectView('more')}
+						onBack={() => navigation.returnTo('more')}
 						onCreate={state.createScenario}
+						createRequested={creationRequested}
+						setupScenarioId={setupScenarioId}
+						onCreateRequestHandled={clearCreationRequest}
 						onRename={state.renameScenario}
 						onSetForceClose={state.setScenarioForceClose}
 						onSetDriveTrigger={state.setScenarioDriveTrigger}
@@ -95,6 +115,7 @@ export function AppViews({
 							)
 							if (app) dialogs.appInfo.open(app)
 						}}
+						onRevealChangedApp={reveal}
 						diagnostics={state.catalogDiagnostics}
 						isRefreshing={state.isRefreshing}
 						onRefresh={onRefreshCatalog}
@@ -102,7 +123,7 @@ export function AppViews({
 							systemClient.previewDiagnosticsLog
 						}
 						onExportDiagnostics={systemClient.exportDiagnosticsLog}
-						onBack={() => navigation.selectView('more')}
+						onBack={() => navigation.returnTo('more')}
 					/>
 				)}
 				{state.activeView === 'backup_restore' && (
@@ -113,7 +134,7 @@ export function AppViews({
 						onImport={state.importPreferences}
 						hasLocalBackup={state.hasPreferencesBackup}
 						onRestore={state.restorePreferencesBackup}
-						onBack={() => navigation.selectView('more')}
+						onBack={() => navigation.returnTo('more')}
 					/>
 				)}
 				{state.activeView === 'settings' && (
@@ -152,6 +173,7 @@ export function AppViews({
 							installedApps: catalog.primaryApps,
 							isLoading: state.isLoading,
 							hasQuery: deferredQuery.trim().length > 0,
+							searchQuery: state.query,
 							bestMatch,
 							diagnostics: state.catalogDiagnostics,
 							isRefreshing: state.isRefreshing,
@@ -159,10 +181,12 @@ export function AppViews({
 							searchScopeCounts: catalog.searchScopeCounts,
 							onSelectView: navigation.selectView,
 							onConfigureFolders: configureFolders,
+							onCheckMissingApp: state.refresh,
+							revealAppId,
 							onClearFilter: state.activeSavedFilterId
 								? () => state.selectSavedFilter(null)
 								: undefined,
-							onBack: () => navigation.selectView('more'),
+							onBack: () => navigation.returnTo('more'),
 							categoryOrder: state.categoryOrder,
 							categories: moveCategories,
 							collapsedCategories: state.collapsedCategories,

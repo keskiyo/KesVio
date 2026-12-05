@@ -49,6 +49,12 @@ function inPage(script) {
 }
 
 async function openNavigationItem(label) {
+	await (
+		await browser.$('.drawer-shell.is-closing')
+	).waitForExist({
+		reverse: true,
+		timeout: 5_000,
+	})
 	const direct = await inPage(
 		`return [...document.querySelectorAll('button')].some(b => b.textContent.trim() === ${JSON.stringify(label)} && b.offsetParent !== null)`,
 	)
@@ -57,6 +63,12 @@ async function openNavigationItem(label) {
 	const item = await browser.$(`//button[normalize-space()="${label}"]`)
 	await item.waitForDisplayed({ timeout: 10_000 })
 	await item.click()
+	await (
+		await browser.$('.drawer-shell.is-closing')
+	).waitForExist({
+		reverse: true,
+		timeout: 5_000,
+	})
 }
 
 describe('KesVio desktop smoke', () => {
@@ -95,6 +107,28 @@ describe('KesVio desktop smoke', () => {
 			capabilities: {
 				'tauri:options': { application: workspace.executable },
 			},
+		})
+		await browser.waitUntil(
+			async () => (await browser.getTitle()) === 'KesVio',
+			{
+				timeout: 10_000,
+				timeoutMsg: 'the KesVio document did not load',
+			},
+		)
+		await browser.execute(() => {
+			const runtime = window.__TAURI_INTERNALS__
+			const invoke = runtime.invoke.bind(runtime)
+			const blocked = ['launch_app', 'launch_app_elevated', 'close_apps']
+			window.__kesvioSmokeBlockedCommands = []
+			runtime.invoke = (command, ...args) => {
+				if (blocked.includes(command)) {
+					window.__kesvioSmokeBlockedCommands.push(command)
+					return Promise.reject(
+						new Error('Unexpected app operation in smoke test'),
+					)
+				}
+				return invoke(command, ...args)
+			}
 		})
 	})
 
@@ -153,7 +187,7 @@ describe('KesVio desktop smoke', () => {
 	})
 
 	it('selects the search field on Ctrl+F', async () => {
-		await (await browser.$('body')).click()
+		await browser.execute(() => document.activeElement?.blur())
 		await browser.keys(['Control', 'f'])
 		await browser.waitUntil(
 			async () =>
@@ -227,8 +261,85 @@ describe('KesVio desktop smoke', () => {
 		assert.match(await binding.getText(), /\w\+\w/)
 	})
 
+	it('returns from More to Settings with the header Back button', async () => {
+		await openNavigationItem('Settings')
+		await (
+			await browser.$('h1=Settings')
+		).waitForDisplayed({
+			timeout: 10_000,
+		})
+		await openNavigationItem('More')
+		await (
+			await browser.$('h1=More')
+		).waitForDisplayed({
+			timeout: 10_000,
+		})
+		const back = await browser.$('button[aria-label="Go back"]')
+		await back.waitForEnabled({ timeout: 5_000 })
+		await back.click()
+		await (
+			await browser.$('h1=Settings')
+		).waitForDisplayed({
+			timeout: 10_000,
+		})
+	})
+
+	it('keeps the window chrome visible when revealing a control in compact Settings', async () => {
+		const original = await browser.getWindowSize()
+		try {
+			const shortcut = 'button[aria-label^="Change global shortcut"]'
+			await (await browser.$(shortcut)).waitForEnabled({ timeout: 5_000 })
+			await browser.execute(selector => {
+				document.querySelector('#catalog-scroll').scrollTop = 0
+				document.querySelector(selector).scrollIntoView()
+			}, shortcut)
+			const viewport = await browser.execute(() => ({
+				width: innerWidth,
+				height: innerHeight,
+			}))
+			await browser.setWindowSize(
+				Math.ceil((446 * original.width) / viewport.width),
+				Math.ceil((529 * original.height) / viewport.height),
+			)
+			await browser.waitUntil(
+				() => inPage('return innerWidth <= 470 && innerHeight <= 565'),
+				{ timeout: 5_000, timeoutMsg: 'WebView2 did not resize' },
+			)
+			const position = await browser.execute(() => {
+				const menu = document.querySelector(
+					'[aria-label="Open navigation"]',
+				)
+				const rect = menu.getBoundingClientRect()
+				const hit = document.elementFromPoint(
+					rect.x + rect.width / 2,
+					rect.y + rect.height / 2,
+				)
+				return {
+					contentScrolled:
+						document.querySelector('#catalog-scroll').scrollTop > 0,
+					windowScroll: window.scrollY,
+					menuClickable: menu.contains(hit),
+				}
+			})
+			assert.deepEqual(position, {
+				contentScrolled: true,
+				windowScroll: 0,
+				menuClickable: true,
+			})
+		} finally {
+			await browser.setWindowSize(original.width, original.height)
+		}
+	})
+
 	it('leaves the per-user and installed stores untouched', () => {
 		for (const [folder, stamp] of baseline)
 			assert.equal(folderStamp(folder), stamp, `${folder} was written`)
+	})
+
+	it('never attempts to launch or close a catalog application', async () => {
+		assert.deepEqual(
+			await inPage('return window.__kesvioSmokeBlockedCommands'),
+			[],
+		)
 	})
 })

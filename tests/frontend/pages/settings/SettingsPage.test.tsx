@@ -453,7 +453,7 @@ describe('SettingsPage', () => {
 
 		expect(
 			screen.getByText(
-				'Hold the modifiers and press a key, e.g. Win+Shift+J. Most Win+letter shortcuts belong to Windows and never reach KesVio. Esc cancels.',
+				'Hold the modifiers and press a key, e.g. Win+Shift+J. Windows intercepts most Win+letter shortcuts. Esc cancels. Backspace offers to reset.',
 			),
 		).toBeVisible()
 		expect(
@@ -641,52 +641,83 @@ describe('SettingsPage', () => {
 		expect(setGlobalShortcut).not.toHaveBeenCalled()
 	})
 
-	it('cancels capture and restores the default shortcut', async () => {
-		const setGlobalShortcut = vi.fn().mockResolvedValue({
-			available: true,
-			label: 'Win+Shift+Q',
-			error: null,
-		})
-		const client = {
-			...systemClient(),
-			getSettings: vi.fn().mockResolvedValue({
-				...settings,
-				shortcut: {
-					available: true,
-					label: 'Ctrl+Alt+P',
-					error: null,
-				},
-			}),
-			setGlobalShortcut,
-		}
-		render(
-			<SettingsPage
-				density="comfortable"
-				onSetDensity={vi.fn()}
-				client={client}
-				updater={updaterState()}
-			/>,
-		)
+	it.each(['Backspace', 'button'])(
+		'confirms reset from %s before saving',
+		async trigger => {
+			const setGlobalShortcut = vi.fn().mockResolvedValue({
+				available: true,
+				label: 'Win+Shift+Q',
+				error: null,
+			})
+			const client = {
+				...systemClient(),
+				getSettings: vi.fn().mockResolvedValue({
+					...settings,
+					shortcut: {
+						available: true,
+						label: 'Ctrl+Alt+P',
+						error: null,
+					},
+				}),
+				setGlobalShortcut,
+			}
+			render(
+				<SettingsPage
+					density="comfortable"
+					onSetDensity={vi.fn()}
+					client={client}
+					updater={updaterState()}
+				/>,
+			)
 
-		const shortcut = await screen.findByRole('button', {
-			name: 'Change global shortcut, currently Ctrl+Alt+P',
-		})
-		await userEvent.click(shortcut)
-		fireEvent.keyDown(shortcut, { key: 'Escape', code: 'Escape' })
-		expect(setGlobalShortcut).not.toHaveBeenCalled()
+			const shortcut = await screen.findByRole('button', {
+				name: 'Change global shortcut, currently Ctrl+Alt+P',
+			})
+			await userEvent.click(shortcut)
+			fireEvent.keyDown(shortcut, { key: 'Escape', code: 'Escape' })
+			expect(setGlobalShortcut).not.toHaveBeenCalled()
 
-		await userEvent.click(
-			screen.getByRole('button', { name: 'Restore default shortcut' }),
-		)
+			async function requestReset() {
+				if (trigger === 'Backspace') {
+					await userEvent.click(shortcut)
+					fireEvent.keyDown(shortcut, {
+						key: 'Backspace',
+						code: 'Backspace',
+					})
+				} else {
+					await userEvent.click(
+						screen.getByRole('button', {
+							name: 'Restore default shortcut',
+						}),
+					)
+				}
+				return within(
+					await screen.findByRole('alertdialog', {
+						name: 'Confirm shortcut',
+					}),
+				)
+			}
 
-		expect(setGlobalShortcut).toHaveBeenCalledWith({
-			win: true,
-			ctrl: false,
-			alt: false,
-			shift: true,
-			key: 'KeyQ',
-		})
-	})
+			const first = await requestReset()
+			expect(setGlobalShortcut).not.toHaveBeenCalled()
+			await userEvent.click(first.getByRole('button', { name: 'Cancel' }))
+			expect(setGlobalShortcut).not.toHaveBeenCalled()
+			expect(shortcut).toBeVisible()
+
+			const second = await requestReset()
+			await userEvent.click(
+				second.getByRole('button', { name: 'Use Win+Shift+Q' }),
+			)
+
+			expect(setGlobalShortcut).toHaveBeenCalledWith({
+				win: true,
+				ctrl: false,
+				alt: false,
+				shift: true,
+				key: 'KeyQ',
+			})
+		},
+	)
 
 	it('opens the Windows installed apps settings page', async () => {
 		const client = systemClient()
@@ -780,7 +811,7 @@ describe('SettingsPage', () => {
 		await screen.findByText('Win+Shift+Q')
 
 		for (const description of [
-			'Works from anywhere in Windows.',
+			'Works from anywhere in Windows. Hover over the tray icon to see the shortcut.',
 			'Open Windows Settings.',
 		]) {
 			expect(screen.getByText(description)).toBeInTheDocument()
