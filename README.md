@@ -1,10 +1,30 @@
-# KesVio
+<p align="center">
+  <img src="src-tauri/icons/128x128@2x.png" width="80" height="80" alt="KesVio logo">
+</p>
 
-**Find the app you want without remembering where you installed it.**
+<h1 align="center">KesVio</h1>
 
-KesVio puts desktop programs, Microsoft Store apps, Steam games, and portable apps into one searchable catalog. Press **Win+Shift+Q** (the default shortcut), type `firefox`, and press **Enter** to open the best match.
+<p align="center">
+  <strong>A catalog and launcher for the apps already on your PC.</strong><br>
+  Search desktop programs, Microsoft Store apps, Steam games, and portable apps from one window.
+</p>
 
-**[Download for Windows x64](https://github.com/keskiyo/KesVio/releases/latest)** · Windows 10 and 11
+<p align="center">
+  <a href="https://github.com/keskiyo/KesVio/releases/latest"><img src="https://img.shields.io/badge/Download_for_Windows_x64-7057BF?style=for-the-badge" alt="Download for Windows x64"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/keskiyo/KesVio/releases/latest"><img src="https://img.shields.io/github/v/release/keskiyo/KesVio?style=flat-square&amp;label=release&amp;color=7057BF" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=flat-square" alt="Windows 10 and 11">
+  <a href="https://github.com/keskiyo/KesVio/actions/workflows/verify.yml"><img src="https://github.com/keskiyo/KesVio/actions/workflows/verify.yml/badge.svg?branch=master" alt="CI Verify"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/keskiyo/KesVio?style=flat-square" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/keskiyo/KesVio/releases">Changelog</a> ·
+  <a href="Documentation.md">Documentation</a> ·
+  <a href="PRIVACY.md">Privacy</a>
+</p>
 
 ![KesVio catalog with developer tools, browsers, and media apps](.github/images/catalog.png)
 
@@ -17,16 +37,22 @@ Setup downloads Microsoft Edge WebView2 if it is missing. Once installed, the ca
 
 To update an installed copy, use the update button beside the version or open **Settings → Updates & links → Check updates**.
 
-## Use KesVio
+## Open an app from the keyboard
 
-- **Find an app by what you remember.** Search by name, publisher, or path. Short names like `cmd` and `vscode` work even when they differ from the displayed app name.
-- **Keep everyday apps close.** Star apps for Favorites, pin up to three apps or scenarios in the tray, or save a Scenario to launch a set together.
-- **Keep portable apps in your catalog.** For tracked drives, your categories and favorites follow the drive when its letter changes. You can still browse its saved entries while it is disconnected.
-- **Track down missing apps.** **Find missing app → Check now** refreshes the catalog without clearing your search. In **Catalog Health**, **Show in catalog** takes you from a scan change to the matching card.
+Press **Win+Shift+Q** to open KesVio from anywhere in Windows. Type `firefox`, `vscode`, or `cmd` and press **Enter** to open the best match. You can change the global shortcut in Settings.
 
 Press **Ctrl+K** inside KesVio or select **Quick launch…** in the tray to search apps and scenarios from the same panel.
 
-<img src=".github/images/quick-launch.png" width="460" alt="Quick launch finds Firefox, Private Browsing, and a matching scenario">
+<p align="center">
+  <img src=".github/images/quick-launch.png" width="400" alt="Quick launch shows Firefox, Firefox Private Browsing, and a matching scenario">
+</p>
+
+## Organize your apps
+
+- **Favorites and tray pins.** Star the apps you use most. Pin up to three apps or scenarios for one-click access from the tray.
+- **Scenarios.** Open your browser and editor together. A scenario can also request a graceful close for apps you no longer need.
+- **Portable drives.** Browse saved entries while a tracked drive is disconnected. Your categories and favorites follow the drive if its letter changes.
+- **Missing apps.** **Find missing app → Check now** refreshes the catalog and keeps your query. In **Catalog Health**, **Show in catalog** opens the matching card from a scan change.
 
 Your catalog stays on your PC. No account or telemetry. [Privacy](PRIVACY.md) · [Security](SECURITY.md)
 
