@@ -34,7 +34,8 @@ function AppRowComponent({
 		setMenuOpen(false)
 		const trigger = manageRef.current
 		trigger?.focus()
-		keepFocusNearRemovedItem(trigger?.closest('article'))
+		const row = trigger?.closest('article')
+		keepFocusNearRemovedItem(row, row?.closest('.app-version-group'))
 	}, [])
 	const artifact = isCatalogArtifact(app)
 	const offline =
@@ -123,7 +124,7 @@ function AppRowComponent({
 					)}
 				</span>
 			</button>
-			<span className="relative z-2 mr-2 flex items-center gap-1.5 self-center">
+			<span className="app-row-actions relative z-2 mr-2 flex items-center gap-1.5 self-center">
 				{actions}
 				<button
 					type="button"

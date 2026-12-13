@@ -1,29 +1,20 @@
 import { useEffect, useRef } from 'react'
-import type { AppView } from '../../entities/app'
 import type { SystemClient } from '../../entities/system'
 
 interface TraySearchOptions {
 	systemClient: Pick<SystemClient, 'onTraySearch' | 'takeTraySearchIntent'>
-	isCatalogView: boolean
 	onSearch(): void
-	selectView(view: AppView): void
 }
 
-export function useTraySearch({
-	systemClient,
-	isCatalogView,
-	onSearch,
-	selectView,
-}: TraySearchOptions) {
-	const latest = useRef({ isCatalogView, onSearch, selectView })
-	latest.current = { isCatalogView, onSearch, selectView }
+export function useTraySearch({ systemClient, onSearch }: TraySearchOptions) {
+	const latest = useRef(onSearch)
+	latest.current = onSearch
 
 	useEffect(() => {
 		let active = true
 		let stop: (() => void) | undefined
 		const search = () => {
-			if (!latest.current.isCatalogView) latest.current.selectView('all')
-			latest.current.onSearch()
+			latest.current()
 			void systemClient.takeTraySearchIntent?.().catch(() => {})
 		}
 		void systemClient

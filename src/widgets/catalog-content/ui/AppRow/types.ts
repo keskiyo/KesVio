@@ -35,9 +35,18 @@ export interface VersionedRowsProps {
 	renderRow(app: AppInfo, versionToggle: ReactNode): ReactNode
 }
 
+export interface VersionGroupProps extends Pick<
+	VersionedRowsProps,
+	'renderRow'
+> {
+	group: AppVersionGroup
+	revealId?: string
+}
+
 export interface VersionToggleProps {
 	appName: string
 	olderCount: number
 	expanded: boolean
-	onToggle(): void
+	panelId: string
+	onToggle(button: HTMLButtonElement): void
 }

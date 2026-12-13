@@ -1,4 +1,4 @@
-import { ChevronRight, LoaderCircle, Play } from 'lucide-react'
+import { ChevronRight, LoaderCircle, Play, Settings2 } from 'lucide-react'
 import { resolveScenarioApps } from '../../../../entities/scenario'
 import { CollapsiblePanel } from '../../../../shared/ui/CollapsiblePanel'
 import { FavoriteStar } from '../../../../shared/ui/FavoriteStar'
@@ -13,6 +13,7 @@ export function FavoriteScenarioCard({
 	isScenarioRunning,
 	onToggle,
 	onRun,
+	onSetup,
 	onToggleFavorite,
 }: FavoriteScenarioCardProps) {
 	const panelId = `favorite-scenario-${scenario.id}`
@@ -98,6 +99,15 @@ export function FavoriteScenarioCard({
 						apps={close.apps}
 						unavailable={close.unavailable}
 					/>
+					<button
+						type="button"
+						aria-label={`Configure ${scenario.name}`}
+						onClick={() => onSetup(scenario.id)}
+						className="flex min-h-9 w-fit items-center gap-2 rounded-lg px-2 text-sm text-(--text-primary) hover:bg-(--surface-panel) focus-visible:outline-2 focus-visible:outline-(--accent-strong)"
+					>
+						<Settings2 size={15} aria-hidden="true" />
+						Configure
+					</button>
 				</div>
 			</CollapsiblePanel>
 		</li>

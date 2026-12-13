@@ -12,6 +12,7 @@ export function AppShellChrome({
 	update,
 	installedVersion,
 	onGoBack,
+	onGoHome,
 	systemClient,
 	onDismissStaleCopy,
 }: AppShellChromeProps) {
@@ -21,6 +22,7 @@ export function AppShellChrome({
 				update={update}
 				installedVersion={installedVersion}
 				onGoBack={onGoBack}
+				onGoHome={onGoHome}
 			/>
 			{staleCopy && (
 				<StaleCopyBanner

@@ -25,36 +25,22 @@ function Harness(props: Parameters<typeof useTraySearch>[0]) {
 }
 
 describe('useTraySearch', () => {
-	it('focuses the search field for a tray click and switches to the catalog when needed', async () => {
+	it('forwards tray clicks to the shared search action', async () => {
 		const systemClient = client()
 		const onSearch = vi.fn()
-		const selectView = vi.fn()
+
 		const { rerender } = render(
-			<Harness
-				systemClient={systemClient}
-				isCatalogView={false}
-				onSearch={onSearch}
-				selectView={selectView}
-			/>,
+			<Harness systemClient={systemClient} onSearch={onSearch} />,
 		)
 		await waitFor(() =>
 			expect(systemClient.onTraySearch).toHaveBeenCalledOnce(),
 		)
 
 		act(() => systemClient.searchFromTray())
-		expect(selectView).toHaveBeenCalledWith('all')
 		expect(onSearch).toHaveBeenCalledTimes(1)
 
-		rerender(
-			<Harness
-				systemClient={systemClient}
-				isCatalogView
-				onSearch={onSearch}
-				selectView={selectView}
-			/>,
-		)
+		rerender(<Harness systemClient={systemClient} onSearch={onSearch} />)
 		act(() => systemClient.searchFromTray())
-		expect(selectView).toHaveBeenCalledTimes(1)
 		expect(onSearch).toHaveBeenCalledTimes(2)
 	})
 
@@ -63,14 +49,7 @@ describe('useTraySearch', () => {
 	it('honours a search intent raised before the listener existed, exactly once', async () => {
 		const systemClient = client(true)
 		const onSearch = vi.fn()
-		render(
-			<Harness
-				systemClient={systemClient}
-				isCatalogView
-				onSearch={onSearch}
-				selectView={vi.fn()}
-			/>,
-		)
+		render(<Harness systemClient={systemClient} onSearch={onSearch} />)
 
 		await waitFor(() => expect(onSearch).toHaveBeenCalledTimes(1))
 		await act(async () => {})
@@ -81,12 +60,7 @@ describe('useTraySearch', () => {
 		const systemClient = client()
 		const onSearch = vi.fn()
 		const { unmount } = render(
-			<Harness
-				systemClient={systemClient}
-				isCatalogView
-				onSearch={onSearch}
-				selectView={vi.fn()}
-			/>,
+			<Harness systemClient={systemClient} onSearch={onSearch} />,
 		)
 		await waitFor(() =>
 			expect(systemClient.onTraySearch).toHaveBeenCalledOnce(),

@@ -1,7 +1,6 @@
 import { Filter, Trash2 } from 'lucide-react'
-import type { SavedFilter } from '../../../../entities/app'
-import { DANGER_ICON_BUTTON } from '../../../../shared/ui/buttonVariants'
-import { navigationItemClass } from './data'
+import type { SavedFilter } from '../../../entities/app'
+import { DANGER_ICON_BUTTON } from '../../../shared/ui/buttonVariants'
 
 interface SavedFilterRowProps {
 	filter: SavedFilter
@@ -24,7 +23,7 @@ export function SavedFilterRow({
 				aria-pressed={active}
 				title={filter.name}
 				onClick={onSelect}
-				className={`${navigationItemClass(active)} min-w-0 flex-1`}
+				className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 text-sm text-(--text-secondary) hover:bg-(--surface-raised) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent-strong) aria-pressed:bg-(--utility-accent) aria-pressed:text-white"
 			>
 				<Filter className="shrink-0" size={17} aria-hidden="true" />
 				<span className="min-w-0 truncate text-left">

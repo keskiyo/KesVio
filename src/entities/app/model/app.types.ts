@@ -83,6 +83,7 @@ export interface FolderSize {
 
 export type AppView =
 	| 'all'
+	| `category:${AppCategory}`
 	| 'favorites'
 	| 'more'
 	| 'scenarios'

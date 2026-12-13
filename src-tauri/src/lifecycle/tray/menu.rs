@@ -6,11 +6,10 @@ use tauri::AppHandle;
 mod labels;
 mod sections;
 pub(super) use labels::sanitize_label;
-use sections::{favorites_submenu, pinned_rows, recent_rows, scenarios_submenu};
+use sections::{favorites_submenu, pinned_rows, scenarios_submenu};
 
 const SCENARIO_PREFIX: &str = "scenario:";
 const FAVORITE_PREFIX: &str = "favorite:";
-const RECENT_PREFIX: &str = "recent:";
 const PIN_APP_PREFIX: &str = "pin-app:";
 const PIN_SCENARIO_PREFIX: &str = "pin-scenario:";
 pub(super) const SEARCH_ID: &str = "search";
@@ -22,8 +21,6 @@ pub(super) const SHOW_FAVORITES_ID: &str = "show-favorites";
 pub(super) const OPEN_LABEL: &str = "Open KesVio";
 pub(super) const SEARCH_LABEL: &str = "Search";
 pub(super) const FAVORITES_LABEL: &str = "Favorite apps";
-pub(super) const RECENT_LABEL: &str = "Recent";
-const RECENT_HEADER_ID: &str = "recent-header";
 pub(super) const SHOW_ALL_FAVORITES_LABEL: &str = "Show all favorites…";
 pub(super) const SCENARIOS_LABEL: &str = "Scenarios";
 pub(super) const QUIT_LABEL: &str = "Quit";
@@ -60,7 +57,6 @@ pub(super) fn tray_action(id: &str) -> Option<TrayAction> {
             }
             let app = id
                 .strip_prefix(FAVORITE_PREFIX)
-                .or_else(|| id.strip_prefix(RECENT_PREFIX))
                 .or_else(|| id.strip_prefix(PIN_APP_PREFIX))?;
             usable_id(app).map(|id| TrayAction::LaunchApp(id.to_owned()))
         }
@@ -107,11 +103,6 @@ pub(super) fn build_menu(
         owned.push(Box::new(favorites_submenu(app, model)?));
     }
     owned.push(Box::new(scenarios_submenu(app, &model.scenarios)?));
-    let recent = recent_rows(app, model)?;
-    if !recent.is_empty() {
-        owned.push(Box::new(PredefinedMenuItem::separator(app)?));
-        owned.extend(recent);
-    }
     owned.push(Box::new(PredefinedMenuItem::separator(app)?));
     let catalog_health = MenuItem::with_id(
         app,

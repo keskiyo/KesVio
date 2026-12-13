@@ -16,7 +16,11 @@ export function RowAction({
 			type="button"
 			aria-label={accessibleLabel}
 			onClick={event => {
-				keepFocusNearRemovedItem(event.currentTarget.closest('article'))
+				const row = event.currentTarget.closest('article')
+				keepFocusNearRemovedItem(
+					row,
+					row?.closest('.app-version-group'),
+				)
 				onClick()
 			}}
 			className={`${ROW_ACTION} border-(--accent)/55 bg-(--utility-accent) text-(--text-primary) hover:bg-(--utility-accent-hover)`}
@@ -31,22 +35,24 @@ export function VersionToggle({
 	appName,
 	olderCount,
 	expanded,
+	panelId,
 	onToggle,
 }: VersionToggleProps) {
 	const noun = olderCount === 1 ? 'version' : 'versions'
 	return (
 		<button
 			type="button"
+			aria-controls={panelId}
 			aria-expanded={expanded}
 			aria-label={`${expanded ? 'Hide' : 'Show'} ${olderCount} older ${noun} of ${appName}`}
-			onClick={onToggle}
+			onClick={event => onToggle(event.currentTarget)}
 			className={`${ROW_ACTION} border-(--border-neutral) bg-(--surface-inset) text-(--text-muted) hover:text-(--text-primary)`}
 		>
 			+{olderCount}
 			<ChevronDown
 				size={14}
 				aria-hidden="true"
-				className={`transition-transform motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`}
+				className={`transition-transform duration-(--version-disclosure-duration) ease-(--motion-ease-out) motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`}
 			/>
 		</button>
 	)

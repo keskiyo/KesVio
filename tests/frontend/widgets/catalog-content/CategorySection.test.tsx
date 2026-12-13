@@ -1,8 +1,12 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { CategorySection } from '../../../../src/widgets/catalog-content/ui/CategorySection/CategorySection'
 import type { CategorySectionProps } from '../../../../src/widgets/catalog-content/ui/CategorySection/types'
+
+vi.mock('../../../../src/features/launch-app', () => ({
+	useIsLaunching: () => false,
+}))
 
 function props(
 	overrides: Partial<CategorySectionProps> = {},
@@ -45,6 +49,79 @@ function props(
 }
 
 describe('CategorySection', () => {
+	it('shows two measured rows and offers the full category only when tiles remain', async () => {
+		const apps = Array.from({ length: 7 }, (_, index) => ({
+			id: `app-${index}`,
+			name: `Test app ${index}`,
+			path: `C:\\App${index}.exe`,
+			category: 'custom:work',
+			iconBase64: null,
+			launchKind: 'executable' as const,
+			sourceKind: 'registry' as const,
+			platformKind: null,
+			description: null,
+			version: null,
+			publisher: null,
+			installLocation: null,
+			canUninstall: false,
+		}))
+		let tracks = '104px 104px 104px'
+		let resize = () => {}
+		const getStyle = window.getComputedStyle.bind(window)
+		const style = vi
+			.spyOn(window, 'getComputedStyle')
+			.mockImplementation(node => {
+				const computed = getStyle(node)
+				if (node.classList.contains('app-card-grid'))
+					Object.defineProperty(computed, 'gridTemplateColumns', {
+						value: tracks,
+					})
+				return computed
+			})
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				constructor(measure: () => void) {
+					resize = measure
+				}
+				observe() {}
+				disconnect() {}
+			},
+		)
+		const onViewAll = vi.fn()
+		try {
+			render(<CategorySection {...props({ apps, onViewAll })} />)
+			expect(
+				screen.getAllByRole('button', { name: /^Launch Test app/ }),
+			).toHaveLength(6)
+			await userEvent.click(
+				screen.getByRole('button', { name: 'View all Work apps' }),
+			)
+			expect(onViewAll).toHaveBeenCalledOnce()
+
+			tracks = '84px 84px 84px 84px'
+			act(() => resize())
+			expect(
+				screen.getAllByRole('button', { name: /^Launch Test app/ }),
+			).toHaveLength(7)
+			expect(
+				screen.queryByRole('button', { name: 'View all Work apps' }),
+			).toBeNull()
+
+			tracks = '128px 128px'
+			act(() => resize())
+			expect(
+				screen.getAllByRole('button', { name: /^Launch Test app/ }),
+			).toHaveLength(4)
+			expect(
+				screen.getByRole('button', { name: 'View all Work apps' }),
+			).toBeInTheDocument()
+		} finally {
+			style.mockRestore()
+			vi.unstubAllGlobals()
+		}
+	})
+
 	it('reveals deletion through the same hover and focus styling as Edit', () => {
 		render(<CategorySection {...props()} />)
 		expect(

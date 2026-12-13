@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { AppNavigation } from '../../../../src/widgets/sidebar-navigation/ui/AppNavigation/AppNavigation'
-import type { AppView, SavedFilter } from '../../../../src/entities/app'
+import type { AppView } from '../../../../src/entities/app'
 import type {
 	AppCategory,
 	CategoryDefinition,
@@ -29,20 +29,6 @@ function renderNavigation(activeView: AppView) {
 			onReorderCategory={vi.fn()}
 		/>,
 	)
-}
-
-function savedFilter(index: number): SavedFilter {
-	return {
-		id: `filter:${index}`,
-		name: `Filter ${index}`,
-		criteria: {
-			sources: [],
-			publishers: [],
-			availability: [],
-			addedWithinDays: null,
-			unusedForDays: null,
-		},
-	}
 }
 
 describe('AppNavigation', () => {
@@ -219,189 +205,6 @@ describe('AppNavigation', () => {
 		expect(onSelectCategory).toHaveBeenCalledTimes(1)
 	})
 
-	// Saved filters are few and are what the user reaches for; categories can run past the fold,
-	// so the filters sit above them instead of after the last category.
-	it('lists saved filters before the categories', () => {
-		render(
-			<AppNavigation
-				categoryOrder={['games', 'ai', 'other']}
-				categories={categories}
-				counts={new Map<AppCategory, number>([['games', 1]])}
-				activeView="all"
-				appCount={1}
-				favoriteCount={0}
-				savedFilters={{
-					filters: [
-						{
-							id: 'filter:work',
-							name: 'Work',
-							criteria: {
-								sources: [],
-								publishers: [],
-								availability: [],
-								addedWithinDays: null,
-								unusedForDays: null,
-							},
-						},
-					],
-					activeId: null,
-					onSelect: vi.fn(),
-					onCreate: vi.fn(),
-					onDelete: vi.fn(),
-				}}
-				onSelectView={vi.fn()}
-				onSelectCategory={vi.fn()}
-				onCreateCategory={() => ({ ok: true, id: 'custom' })}
-				onReorderCategory={vi.fn()}
-			/>,
-		)
-
-		const work = screen.getByRole('button', { name: 'Work' })
-		const games = screen.getByRole('button', { name: 'Games' })
-		const settings = screen.getByRole('button', { name: 'Settings' })
-		expect(
-			settings.compareDocumentPosition(work) &
-				Node.DOCUMENT_POSITION_FOLLOWING,
-		).toBeTruthy()
-		expect(
-			work.compareDocumentPosition(games) &
-				Node.DOCUMENT_POSITION_FOLLOWING,
-		).toBeTruthy()
-	})
-
-	it('presents an active saved filter as an applied preset, not a page', () => {
-		render(
-			<AppNavigation
-				categoryOrder={[]}
-				categories={categories}
-				counts={new Map()}
-				activeView="all"
-				appCount={1}
-				favoriteCount={0}
-				savedFilters={{
-					filters: [savedFilter(1)],
-					activeId: 'filter:1',
-					onSelect: vi.fn(),
-					onCreate: vi.fn(),
-					onDelete: vi.fn(),
-				}}
-				onSelectView={vi.fn()}
-				onSelectCategory={vi.fn()}
-				onCreateCategory={() => ({ ok: true, id: 'custom' })}
-				onReorderCategory={vi.fn()}
-			/>,
-		)
-
-		expect(screen.getByText('Saved filters')).toBeVisible()
-		const filter = screen.getByRole('button', {
-			name: 'Filter 1, applied',
-		})
-		expect(filter).toHaveAttribute('aria-pressed', 'true')
-		expect(filter).not.toHaveAttribute('aria-current')
-		expect(filter).toHaveClass(
-			'border-(--accent)',
-			'bg-(--utility-accent)',
-			'shadow-(--shadow-active-navigation)',
-		)
-		expect(filter).not.toHaveTextContent('Applied')
-	})
-
-	it('keeps categories close by collapsing a long saved-filter list', async () => {
-		render(
-			<AppNavigation
-				categoryOrder={[]}
-				categories={categories}
-				counts={new Map()}
-				activeView="all"
-				appCount={1}
-				favoriteCount={0}
-				savedFilters={{
-					filters: Array.from({ length: 7 }, (_, index) =>
-						savedFilter(index + 1),
-					),
-					activeId: null,
-					onSelect: vi.fn(),
-					onCreate: vi.fn(),
-					onDelete: vi.fn(),
-				}}
-				onSelectView={vi.fn()}
-				onSelectCategory={vi.fn()}
-				onCreateCategory={() => ({ ok: true, id: 'custom' })}
-				onReorderCategory={vi.fn()}
-			/>,
-		)
-
-		expect(screen.getByRole('button', { name: 'Filter 6' })).toBeVisible()
-		expect(
-			screen.queryByRole('button', { name: 'Filter 7' }),
-		).not.toBeInTheDocument()
-
-		await userEvent.click(
-			screen.getByRole('button', { name: 'Show all 7 saved filters' }),
-		)
-		expect(screen.getByRole('button', { name: 'Filter 7' })).toBeVisible()
-
-		await userEvent.click(
-			screen.getByRole('button', { name: 'Show fewer saved filters' }),
-		)
-		expect(
-			screen.queryByRole('button', { name: 'Filter 7' }),
-		).not.toBeInTheDocument()
-	})
-
-	it('deletes a saved filter from its row without selecting it', async () => {
-		const onSelect = vi.fn()
-		const onDelete = vi.fn()
-		render(
-			<AppNavigation
-				categoryOrder={[]}
-				categories={categories}
-				counts={new Map()}
-				activeView="all"
-				appCount={1}
-				favoriteCount={0}
-				savedFilters={{
-					filters: [
-						{
-							id: 'filter:work',
-							name: 'Work',
-							criteria: {
-								sources: [],
-								publishers: [],
-								availability: [],
-								addedWithinDays: null,
-								unusedForDays: null,
-							},
-						},
-					],
-					activeId: 'filter:work',
-					onSelect,
-					onCreate: vi.fn(),
-					onDelete,
-				}}
-				onSelectView={vi.fn()}
-				onSelectCategory={vi.fn()}
-				onCreateCategory={() => ({ ok: true, id: 'custom' })}
-				onReorderCategory={vi.fn()}
-			/>,
-		)
-
-		await userEvent.click(
-			screen.getByRole('button', { name: 'Delete Work filter' }),
-		)
-		expect(
-			screen.getByRole('alertdialog', { name: 'Delete Work filter' }),
-		).toBeInTheDocument()
-		expect(onDelete).not.toHaveBeenCalled()
-		expect(onSelect).not.toHaveBeenCalled()
-
-		await userEvent.click(
-			screen.getByRole('button', { name: 'Delete filter' }),
-		)
-		expect(onDelete).toHaveBeenCalledWith('filter:work')
-		expect(onSelect).not.toHaveBeenCalled()
-	})
-
 	it('replaces the utility rows with a More entry above Settings', async () => {
 		const onSelectView = vi.fn()
 		render(
@@ -429,7 +232,7 @@ describe('AppNavigation', () => {
 
 		const more = screen.getByRole('button', { name: 'More' })
 		const settings = screen.getByRole('button', { name: 'Settings' })
-		expect(more.querySelector('svg.lucide-wand-sparkles')).not.toBeNull()
+		expect(more.querySelector('svg.lucide-ellipsis')).not.toBeNull()
 		expect(
 			more.compareDocumentPosition(settings) &
 				Node.DOCUMENT_POSITION_FOLLOWING,

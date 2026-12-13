@@ -1,4 +1,10 @@
-import { render, screen, within } from '@testing-library/react'
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { AuxiliaryGrid } from '../../../../src/widgets/catalog-content/ui/AuxiliaryGrid/AuxiliaryGrid'
@@ -54,7 +60,7 @@ function props(
 		favoriteAppIds: [],
 		categories: [development],
 		categoryOrder: ['development'] as AppCategory[],
-		onBack: vi.fn(),
+
 		onLaunch: vi.fn().mockResolvedValue(undefined),
 		onMoveApp: vi.fn(),
 		onInfo: vi.fn(),
@@ -80,7 +86,7 @@ describe('AuxiliaryGrid', () => {
 		).not.toBeInTheDocument()
 	})
 
-	it('titles the view, counts its tools and returns to More', async () => {
+	it('titles the view and counts its tools', () => {
 		const view = props()
 		render(<AuxiliaryGrid {...view} />)
 
@@ -89,10 +95,9 @@ describe('AuxiliaryGrid', () => {
 		expect(region).toHaveTextContent(
 			'Helper executables discovered by KesVio.',
 		)
-		await userEvent.click(
-			screen.getByRole('button', { name: 'Back to More' }),
-		)
-		expect(view.onBack).toHaveBeenCalled()
+		expect(
+			screen.queryByRole('button', { name: 'Back to More' }),
+		).not.toBeInTheDocument()
 	})
 
 	// The title used to sit at the left edge while the list was a narrow centered column, so the
@@ -104,7 +109,7 @@ describe('AuxiliaryGrid', () => {
 		const row = screen.getAllByRole('article')[0]
 		expect(region).toHaveClass('max-w-[80rem]')
 		expect(region).toContainElement(row ?? null)
-		expect(row?.parentElement).toHaveClass(
+		expect(row?.parentElement?.parentElement).toHaveClass(
 			'grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))]',
 		)
 	})
@@ -181,52 +186,110 @@ describe('AuxiliaryGrid', () => {
 		expect(launchNames()).toEqual(['Launch Uninstall Chat'])
 	})
 
-	it('folds older versions of one tool behind a toggle', async () => {
+	it('expands one contiguous version branch and returns focus on close', async () => {
+		const user = userEvent.setup()
 		render(
 			<AuxiliaryGrid
 				{...props([
-					tool('bun-old', 'Bun', 'Oven', { version: '1.3.11' }),
-					tool('bun-new', 'Bun', 'Oven', { version: '1.3.14' }),
+					tool('bun-11', 'Bun 1.3.11', 'Oven', { version: '1.3.11' }),
+					tool('bun-12', 'Bun 1.3.12', 'Oven', { version: '1.3.12' }),
+					tool('bun-14', 'Bun 1.3.14', 'Oven', { version: '1.3.14' }),
+					tool('deno-1', 'Deno 1.0', 'Deno Land', { version: '1.0' }),
+					tool('deno-2', 'Deno 2.0', 'Deno Land', { version: '2.0' }),
 				])}
 			/>,
 		)
 
-		expect(screen.getAllByRole('article')).toHaveLength(1)
-		expect(screen.getByRole('article')).toHaveTextContent('1.3.14')
 		const toggle = screen.getByRole('button', {
-			name: 'Show 1 older version of Bun',
+			name: 'Show 2 older versions of Bun 1.3.14',
 		})
-		await userEvent.click(toggle)
+		const controlled = document.getElementById(
+			toggle.getAttribute('aria-controls') ?? '',
+		)
+		const parent = toggle.closest('article')?.parentElement
+		expect(controlled).not.toBeNull()
+		expect(parent).toContainElement(controlled)
+		expect(launchNames()).toEqual(['Launch Bun 1.3.14', 'Launch Deno 2.0'])
 
-		expect(screen.getAllByRole('article')).toHaveLength(2)
+		toggle.focus()
+		await user.keyboard('{Enter}')
+		expect(toggle).toHaveAttribute('aria-expanded', 'true')
+		expect(within(controlled!).getAllByRole('article')).toHaveLength(2)
+		expect(launchNames()).toEqual([
+			'Launch Bun 1.3.14',
+			'Launch Bun 1.3.12',
+			'Launch Bun 1.3.11',
+			'Launch Deno 2.0',
+		])
+
+		within(controlled!)
+			.getByRole('button', { name: 'Launch Bun 1.3.11' })
+			.focus()
+		fireEvent.click(toggle)
+		expect(toggle).toHaveFocus()
 		expect(
-			screen.getByRole('button', { name: 'Hide 1 older version of Bun' }),
-		).toHaveAttribute('aria-expanded', 'true')
+			within(controlled!).queryByRole('article'),
+		).not.toBeInTheDocument()
+		expect(controlled!.querySelector('[inert]')).toBeInTheDocument()
+		await user.keyboard('{Enter}')
+		expect(within(controlled!).getAllByRole('article')).toHaveLength(2)
 	})
 
-	it('keeps the way back when no tool matches the search', async () => {
+	it('uses the older tool for App info and Restore and keeps focus after removal', async () => {
+		const user = userEvent.setup()
+		const older = tool('bun-11', 'Bun 1.3.11', 'Oven', {
+			version: '1.3.11',
+		})
+		const primary = tool('bun-14', 'Bun 1.3.14', 'Oven', {
+			version: '1.3.14',
+		})
+		const view = props([older, primary])
+		const { rerender } = render(<AuxiliaryGrid {...view} />)
+		await user.click(
+			screen.getByRole('button', {
+				name: 'Show 1 older version of Bun 1.3.14',
+			}),
+		)
+		await user.click(
+			screen.getByRole('button', { name: 'Manage Bun 1.3.11' }),
+		)
+		await user.keyboard('{Enter}')
+		expect(view.onInfo).toHaveBeenCalledWith(older)
+
+		view.onPromote.mockImplementation(() =>
+			rerender(<AuxiliaryGrid {...view} apps={[primary]} />),
+		)
+		screen
+			.getByRole('button', { name: 'Restore Bun 1.3.11 to catalog' })
+			.focus()
+		await user.keyboard('{Enter}')
+		expect(view.onPromote).toHaveBeenCalledWith(older.id)
+		await waitFor(() =>
+			expect(
+				screen.getByRole('button', { name: 'Launch Bun 1.3.14' }),
+			).toHaveFocus(),
+		)
+	})
+
+	it('explains when no tool matches the search', () => {
 		const view = props([])
 		render(<AuxiliaryGrid {...view} hasQuery />)
 
 		expect(screen.getByText('No matching auxiliary tools')).toBeVisible()
-		await userEvent.click(
-			screen.getByRole('button', { name: 'Back to More' }),
-		)
-		expect(view.onBack).toHaveBeenCalled()
+		expect(
+			screen.queryByRole('button', { name: 'Back to More' }),
+		).not.toBeInTheDocument()
 	})
 
-	it('explains an empty catalog of tools and offers the way back', async () => {
+	it('explains an empty catalog of tools', () => {
 		const view = props([])
 		render(<AuxiliaryGrid {...view} />)
 
 		expect(
 			screen.getByRole('heading', { name: 'No auxiliary tools found' }),
 		).toBeVisible()
-		const backButtons = screen.getAllByRole('button', {
-			name: 'Back to More',
-		})
-		expect(backButtons).toHaveLength(2)
-		await userEvent.click(backButtons[1]!)
-		expect(view.onBack).toHaveBeenCalledOnce()
+		expect(
+			screen.queryByRole('button', { name: 'Back to More' }),
+		).not.toBeInTheDocument()
 	})
 })

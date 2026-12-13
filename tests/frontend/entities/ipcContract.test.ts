@@ -363,7 +363,7 @@ describe('IPC wire contract', () => {
 			expect(contract.events['tray://view']).toBeNull()
 			expect(contract.events).not.toHaveProperty('tray://catalog-status')
 			expect(contract.commands.set_tray_favorites).toBeNull()
-			expect(contract.commands.set_tray_recent).toBeNull()
+			expect(contract.commands).not.toHaveProperty('set_tray_recent')
 			expect(contract.commands.set_tray_pins).toBeNull()
 			expect(contract.commands.take_tray_search_intent).toBe(false)
 			expect(contract.commands.take_tray_view_intent).toBe('quickLaunch')

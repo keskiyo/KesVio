@@ -27,7 +27,6 @@ export interface CatalogViewHeaderProps {
 	noun?: string
 	secondaryCount?: { count: number; noun: string }
 	description?: string
-	back?: { label: string; onBack(): void }
 	action?: ReactNode
 }
 
@@ -35,7 +34,6 @@ export interface ViewEmptyStateProps {
 	icon: LucideIcon
 	title: string
 	description: string
-	back?: { label: string; onBack(): void }
 }
 
 export interface AuxiliaryGridProps {
@@ -45,7 +43,6 @@ export interface AuxiliaryGridProps {
 	favoriteAppIds: string[]
 	categories: CategoryDefinition[]
 	categoryOrder: AppCategory[]
-	onBack(): void
 	onLaunch(app: AppInfo): Promise<void>
 	onMoveApp(id: string, category: AppCategory): void
 	onInfo(app: AppInfo): void
@@ -79,6 +76,7 @@ export interface FavoriteScenariosPanel {
 	runningId: string | null
 	isScenarioRunning: boolean
 	onRun(id: string): void
+	onSetup(id: string): void
 	onToggleFavorite(id: string): void
 }
 
@@ -87,7 +85,6 @@ export interface FavoritesGridProps extends CatalogGridProps {
 }
 
 export interface HiddenGridProps extends CatalogGridProps {
-	onBack(): void
 	onRestoreAll(ids: string[]): void
 }
 
@@ -97,6 +94,6 @@ export interface CategoryHeaderProps {
 	appCount: number
 	driveOffline?: boolean
 	collapsed: boolean
-	onToggle(): void
+	onToggle?(): void
 	onEdit(): void
 }

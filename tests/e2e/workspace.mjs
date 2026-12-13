@@ -23,9 +23,11 @@ export const defaults = {
 	),
 }
 
+export const alphaFixtureFolder = 'Alpha ' + 'LongPortableAppName'.repeat(5)
+
 const FIXTURES = [
-	['Alpha', 'notepad.exe'],
-	['Beta', 'charmap.exe'],
+	[alphaFixtureFolder, 'app.exe', 'notepad.exe'],
+	['Beta', 'Beta.exe', 'charmap.exe'],
 ]
 
 export function otherKesVioProcesses() {
@@ -54,12 +56,12 @@ export function prepareWorkspace(application) {
 	mkdirSync(join(appDirectory, 'KesVioData', 'logs'), { recursive: true })
 	const executable = join(appDirectory, basename(application))
 	copyFileSync(application, executable)
-	for (const [folder, source] of FIXTURES) {
+	for (const [folder, name, source] of FIXTURES) {
 		const target = join(fixtureDirectory, folder)
 		mkdirSync(target, { recursive: true })
 		copyFileSync(
 			join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', source),
-			join(target, `${folder}.exe`),
+			join(target, name),
 		)
 	}
 	writeFileSync(

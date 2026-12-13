@@ -1,5 +1,7 @@
-import { useMemo } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import {
+	categoryView,
+	categoryViewId,
 	groupAppsByCategory,
 	sortFavoritesFirst,
 } from '../../../../entities/app'
@@ -8,6 +10,21 @@ import { CategorySection } from '../CategorySection/CategorySection'
 import type { AppGridProps } from './types'
 
 export function CategoryList(props: AppGridProps) {
+	const selectedCategory = categoryViewId(props.activeView)
+	const overview = props.activeView === 'all' && !props.hasQuery
+	const list = useRef<HTMLDivElement>(null)
+	const categoryFromPreview = useRef<string | null>(null)
+	useLayoutEffect(() => {
+		if (
+			selectedCategory === null ||
+			categoryFromPreview.current !== selectedCategory
+		)
+			return
+		categoryFromPreview.current = null
+		list.current
+			?.querySelector<HTMLElement>('h2')
+			?.focus({ preventScroll: true })
+	}, [selectedCategory])
 	const groups = useMemo(() => groupAppsByCategory(props.apps), [props.apps])
 	const favoriteIds = useMemo(
 		() => new Set(props.favoriteAppIds),
@@ -15,21 +32,33 @@ export function CategoryList(props: AppGridProps) {
 	)
 	const visibleCategories = useMemo(
 		() =>
-			props.categoryOrder.filter(category => {
-				if (groups.has(category)) return true
-				if (props.hasQuery) return false
-				const definition = props.categories.find(
-					item => item.id === category,
-				)
-				return (
-					definition !== undefined &&
-					staysVisibleWhenEmpty(definition)
-				)
-			}),
-		[groups, props.categoryOrder, props.categories, props.hasQuery],
+			selectedCategory !== null
+				? [selectedCategory]
+				: props.categoryOrder.filter(category => {
+						if (groups.has(category)) return true
+						if (props.hasQuery) return false
+						const definition = props.categories.find(
+							item => item.id === category,
+						)
+						return (
+							definition !== undefined &&
+							staysVisibleWhenEmpty(definition)
+						)
+					}),
+		[
+			groups,
+			props.categoryOrder,
+			props.categories,
+			props.hasQuery,
+			selectedCategory,
+		],
 	)
 	return (
-		<div aria-label="Applications by category" className="space-y-5">
+		<div
+			ref={list}
+			aria-label="Applications by category"
+			className="space-y-5"
+		>
 			{visibleCategories.map(category => {
 				const definition = props.categories.find(
 					item => item.id === category,
@@ -40,7 +69,10 @@ export function CategoryList(props: AppGridProps) {
 						key={category}
 						category={category}
 						definition={definition}
-						groupPublishers={props.activeView === 'all'}
+						groupPublishers={
+							props.activeView === 'all' ||
+							selectedCategory !== null
+						}
 						categories={props.categories}
 						categoryOrder={props.categoryOrder}
 						apps={sortFavoritesFirst(
@@ -49,10 +81,24 @@ export function CategoryList(props: AppGridProps) {
 						)}
 						favoriteIds={favoriteIds}
 						collapsed={
-							!props.hasQuery &&
+							overview &&
 							props.collapsedCategories.includes(category)
 						}
-						onToggle={() => props.onToggleCategory(category)}
+						onToggle={
+							selectedCategory === null
+								? () => props.onToggleCategory(category)
+								: undefined
+						}
+						onViewAll={
+							overview
+								? () => {
+										categoryFromPreview.current = category
+										props.onSelectView(
+											categoryView(category),
+										)
+									}
+								: undefined
+						}
 						onToggleFavorite={props.onToggleFavorite}
 						onLaunch={props.onLaunch}
 						onMoveApp={props.onMoveApp}

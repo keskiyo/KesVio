@@ -41,14 +41,14 @@ function hidden(
 	}
 }
 
-function props(apps: AppInfo[], onBack = vi.fn()) {
+function props(apps: AppInfo[]) {
 	return {
 		apps,
 		hasQuery: false,
 		favoriteAppIds: [],
 		categories: [utilities],
 		categoryOrder: ['utilities'] as AppCategory[],
-		onBack,
+
 		onToggleFavorite: vi.fn(),
 		onLaunch: vi.fn().mockResolvedValue(undefined),
 		onMoveApp: vi.fn(),
@@ -173,19 +173,8 @@ describe('HiddenGrid', () => {
 			expect(button.parentElement?.closest('button')).toBeNull()
 	})
 
-	it('returns to More from the title row', async () => {
-		const onBack = vi.fn()
-		render(<HiddenGrid {...props([hidden('a', 'Alpha')], onBack)} />)
-
-		await userEvent.click(
-			screen.getByRole('button', { name: 'Back to More' }),
-		)
-		expect(onBack).toHaveBeenCalled()
-	})
-
-	it('shows an empty state with a way back while nothing is hidden', async () => {
-		const onBack = vi.fn()
-		render(<HiddenGrid {...props([], onBack)} />)
+	it('shows an empty state while nothing is hidden', () => {
+		render(<HiddenGrid {...props([])} />)
 
 		expect(
 			screen.getByRole('heading', { name: 'Nothing is hidden' }),
@@ -199,12 +188,9 @@ describe('HiddenGrid', () => {
 			screen.getByRole('region', { name: 'Hidden' }),
 		).toHaveTextContent('0 apps')
 		expect(screen.queryByRole('article')).not.toBeInTheDocument()
-		const backButtons = screen.getAllByRole('button', {
-			name: 'Back to More',
-		})
-		expect(backButtons).toHaveLength(2)
-		await userEvent.click(backButtons[1]!)
-		expect(onBack).toHaveBeenCalledOnce()
+		expect(
+			screen.queryByRole('button', { name: 'Back to More' }),
+		).not.toBeInTheDocument()
 	})
 
 	it('tells a fruitless search apart from an empty view', () => {
@@ -212,8 +198,8 @@ describe('HiddenGrid', () => {
 
 		expect(screen.getByText('No matching hidden apps')).toBeVisible()
 		expect(
-			screen.getAllByRole('button', { name: 'Back to More' }),
-		).toHaveLength(1)
+			screen.queryByRole('button', { name: 'Back to More' }),
+		).not.toBeInTheDocument()
 	})
 
 	// One click on Restore all used to empty the page at once; it asks first, in the same

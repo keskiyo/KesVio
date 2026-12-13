@@ -44,6 +44,57 @@ describe('overlay layout stability', () => {
 		expect(stylesheet).not.toContain('#catalog-scroll::-webkit-scrollbar')
 	})
 
+	it('uses viewport CSS to release the sidebar width before navigation updates', () => {
+		const style = document.createElement('style')
+		style.textContent = readStylesheet('src/app/styles/surfaces.css')
+		document.head.append(style)
+		try {
+			const rules = [...style.sheet.cssRules]
+			const desktop = rules.find(
+				rule => rule.conditionText === '(min-width: 1024px)',
+			)
+			const property = (rules, selector, name) =>
+				[...rules]
+					.find(rule => rule.selectorText === selector)
+					?.style.getPropertyValue(name)
+
+			expect(appSource).toMatch(/className="[^"]*\bcatalog-layout\b/)
+			expect(
+				property(rules, '.catalog-layout', 'grid-template-columns'),
+			).toBe('minmax(0, 1fr)')
+			expect(
+				property(rules, '.catalog-layout > .app-sidebar', 'display'),
+			).toBe('none')
+			expect(
+				property(rules, '.catalog-canvas', 'grid-column-start'),
+			).toBe('1')
+			expect(desktop).toBeDefined()
+			expect(
+				property(
+					desktop.cssRules,
+					'.catalog-layout',
+					'grid-template-columns',
+				),
+			).toBe('auto minmax(0, 1fr)')
+			expect(
+				property(
+					desktop.cssRules,
+					'.catalog-layout > .app-sidebar',
+					'display',
+				),
+			).toBe('flex')
+			expect(
+				property(
+					desktop.cssRules,
+					'.catalog-canvas',
+					'grid-column-start',
+				),
+			).toBe('2')
+		} finally {
+			style.remove()
+		}
+	})
+
 	it('draws the desktop sidebar and the header from one chrome material and one divider', () => {
 		const rule = selector =>
 			[...stylesheet.matchAll(/([^{}]+)\{([^}]*)\}/g)].find(
@@ -58,9 +109,6 @@ describe('overlay layout stability', () => {
 		)
 		expect(rule('.app-sidebar')).toContain(
 			'border-right: 1px solid var(--shell-divider)',
-		)
-		expect(rule('.app-sidebar-brand')).toContain(
-			'border-bottom: 1px solid var(--shell-divider)',
 		)
 		expect(stylesheet).not.toMatch(/\.app-panel\s*\{/)
 	})

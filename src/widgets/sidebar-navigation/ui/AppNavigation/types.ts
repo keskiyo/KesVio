@@ -6,13 +6,11 @@ import type {
 } from '../../../../entities/category'
 import type { useNavigationCategoryDrag } from '../../model/useNavigationCategoryDrag'
 
-export type {
-	AppNavigationProps,
-	SavedFiltersNavigation as SavedFilterListProps,
-} from '../../types'
+export type { AppNavigationProps } from '../../types'
 
 export interface SortableCategoryListProps {
 	categories: AppCategory[]
+	activeCategory: AppCategory | null
 	counts: Map<AppCategory, number>
 	accents: Map<AppCategory, CategoryDefinition>
 	labels: Map<AppCategory, string>

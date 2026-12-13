@@ -32,7 +32,6 @@ export interface AppGridProps {
 	onCheckMissingApp?(): Promise<CatalogDiagnostics | null>
 	onClearFilter?(): void
 	onConfigureFolders?(): void
-	onBack(): void
 	onToggleCategory(category: AppCategory): void
 	onToggleFavorite(id: string): void
 	onMoveApp(id: string, category: AppCategory): void

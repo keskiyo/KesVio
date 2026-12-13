@@ -15,10 +15,11 @@ export function ScanButton({
 			type="button"
 			onClick={() => void (isRefreshing ? onCancelScan() : onRefresh())}
 			aria-label={isRefreshing ? 'Cancel scan' : 'Scan for apps'}
+			data-scanning={isRefreshing}
 			onPointerMove={scanSpotlight.onPointerMove}
 			onPointerEnter={scanSpotlight.onPointerEnter}
 			onPointerLeave={scanSpotlight.onPointerLeave}
-			className={`icon-follows-color relative grid size-11 shrink-0 place-items-center rounded-xl focus-visible:outline-2 focus-visible:outline-(--accent) ${isRefreshing ? 'border border-(--border-neutral) bg-(--surface-raised) text-(--text-primary) hover:border-(--accent)' : 'utility-accent-button text-white'}`}
+			className="toolbar-icon-button icon-follows-color relative"
 		>
 			<SpotlightLayer size={70} />
 			{isRefreshing ? (

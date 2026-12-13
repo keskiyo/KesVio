@@ -1,4 +1,4 @@
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import type { ScanProgress } from '../../entities/app'
 
 export interface ActiveFilterChip {
@@ -15,6 +15,7 @@ export interface HeaderProps {
 	isRefreshing: boolean
 	scanProgress: ScanProgress | null
 	activeFilter?: ActiveFilterChip | null
+	filterControl?: ReactNode
 	menuButtonRef: RefObject<HTMLButtonElement>
 	searchInputRef?: RefObject<HTMLInputElement>
 	onOpenNavigation(): void

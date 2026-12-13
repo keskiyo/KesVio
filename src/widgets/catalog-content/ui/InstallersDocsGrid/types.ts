@@ -14,7 +14,6 @@ export interface InstallersDocsGridProps {
 	emptySearch?: ReactNode
 	categories: CategoryDefinition[]
 	categoryOrder: AppCategory[]
-	onBack(): void
 	onLaunch(app: AppInfo): Promise<void>
 	onMoveApp(id: string, category: AppCategory): void
 	onInfo(app: AppInfo): void
@@ -27,7 +26,7 @@ export interface InstallersDocsGridProps {
 
 export interface ArtifactSectionProps extends Omit<
 	InstallersDocsGridProps,
-	'apps' | 'installedApps' | 'hasQuery' | 'emptySearch' | 'onBack'
+	'apps' | 'installedApps' | 'hasQuery' | 'emptySearch'
 > {
 	icon: LucideIcon
 	title: string

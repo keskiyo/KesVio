@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useLayoutEffect, useRef } from 'react'
 import type { AppView } from '../../entities/app'
 
 interface SearchAccessOptions {
@@ -13,11 +13,32 @@ export function useSearchAccess({
 	selectView,
 }: SearchAccessOptions) {
 	const searchInputRef = useRef<HTMLInputElement>(null)
-	const focus = useCallback(() => searchInputRef.current?.focus(), [])
-	const select = useCallback(() => {
-		searchInputRef.current?.focus()
-		searchInputRef.current?.select()
+	const pendingFocus = useRef<'focus' | 'select' | null>(null)
+	const activate = useCallback((mode: 'focus' | 'select') => {
+		const input = searchInputRef.current
+		if (!input) return
+		input.focus({ preventScroll: true })
+		if (mode === 'select') input.select()
 	}, [])
+	useLayoutEffect(() => {
+		if (!isCatalogView || !pendingFocus.current) return
+		const mode = pendingFocus.current
+		pendingFocus.current = null
+		activate(mode)
+	}, [activate, isCatalogView])
+	const requestFocus = useCallback(
+		(mode: 'focus' | 'select') => {
+			if (isCatalogView) {
+				activate(mode)
+				return
+			}
+			pendingFocus.current = mode
+			selectView('all')
+		},
+		[activate, isCatalogView, selectView],
+	)
+	const focus = useCallback(() => requestFocus('focus'), [requestFocus])
+	const select = useCallback(() => requestFocus('select'), [requestFocus])
 	const changeQuery = useCallback(
 		(value: string) => {
 			setQuery(value)

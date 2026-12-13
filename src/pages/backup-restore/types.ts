@@ -12,10 +12,6 @@ export interface PreferencesBackupActions {
 	onRestore(): PreferenceTransferResult
 }
 
-export interface BackupRestorePageProps extends PreferencesBackupActions {
-	onBack(): void
-}
-
 export type PendingAction =
 	| { kind: 'import'; source: string; name: string }
 	| { kind: 'restore' }

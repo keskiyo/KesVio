@@ -7,6 +7,7 @@ import type { SortableCategoryListProps } from './types'
 
 export function SortableCategoryList({
 	categories,
+	activeCategory,
 	counts,
 	accents,
 	labels,
@@ -38,6 +39,7 @@ export function SortableCategoryList({
 							category={category}
 							count={counts.get(category) ?? 0}
 							label={labels.get(category) ?? category}
+							active={activeCategory === category}
 							accent={accents.get(category)?.accent}
 							disconnected={accents.get(category)?.disconnected}
 							isDragPreviewActive={

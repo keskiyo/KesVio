@@ -2,6 +2,7 @@ import { useDeferredValue, useMemo } from 'react'
 import {
 	type AppLaunchStats,
 	type AppView,
+	categoryView,
 	type CategorizedAppsState,
 	filterVisibleApps,
 	isCatalogArtifact,
@@ -173,19 +174,16 @@ export function useCatalogView(state: CatalogViewState) {
 		paletteSuggestions,
 		searchScopeCounts,
 		visibleHydrationIds,
-		resolveCatalogTarget(
-			id: string,
-		): { app: (typeof categorizedApps)[number]; view: AppView } | null {
+		resolveCatalogTarget(id: string): AppView | null {
 			const app = categorizedApps.find(entry => entry.id === id)
 			if (!app) return null
-			const view = isHidden(app)
+			return isHidden(app)
 				? 'hidden'
 				: isCatalogArtifact(app)
 					? 'installers_docs'
 					: app.visibilityClass === 'auxiliary'
 						? 'auxiliary'
-						: 'all'
-			return { app, view }
+						: categoryView(app.category)
 		},
 	}
 }

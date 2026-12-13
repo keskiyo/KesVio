@@ -19,7 +19,7 @@ import {
 
 import { AppShellChrome } from './layout/AppShellChrome'
 import { AppToaster } from './layout/AppToaster'
-import { Header } from '../widgets/app-header'
+import { Header, UtilityHeader } from '../widgets/app-header'
 import { useAppFeedback } from './model/useAppFeedback'
 import { useActivityStatus } from './model/useActivityStatus'
 import { useAppDerivations } from './model/useAppDerivations'
@@ -37,7 +37,6 @@ import { useSearchAccess } from './model/useSearchAccess'
 import { useShortcutNotice } from './model/useShortcutNotice'
 import { useTrayCatalogScan } from './model/useTrayCatalogScan'
 import { useTrayFavorites } from './model/useTrayFavorites'
-import { useTrayRecent } from './model/useTrayRecent'
 import { useTrayPins } from './model/useTrayPins'
 import { useTraySearch } from './model/useTraySearch'
 import { useTrayView } from './model/useTrayView'
@@ -48,9 +47,18 @@ import { useDriveScanOffers } from './model/useDriveScanOffers'
 import { useGlobalShortcuts } from './model/useGlobalShortcuts'
 import { useKeyboardLaunch } from './model/useKeyboardLaunch'
 import { useStaleCopy } from '../features/stale-copy'
+import { SavedFilters } from '../features/manage-filters'
 import { useUpdater } from '../features/update-app'
 import { AppStoreProvider } from './store/storeContext'
 import type { AppProps } from './types'
+
+const utilityTitles: Readonly<Record<string, string>> = {
+	more: 'More',
+	settings: 'Settings',
+	scenarios: 'Scenarios',
+	catalog_health: 'Catalog Health',
+	backup_restore: 'Backup & Restore',
+}
 
 export function App({ store, systemClient, appsClient }: AppProps) {
 	const state = useStore(store)
@@ -83,11 +91,12 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 	const menuButtonRef = useRef<HTMLButtonElement>(null)
 	const navigation = useCatalogNavigation({
 		collapsedCategories: state.collapsedCategories,
+		categoryOrder: state.categoryOrder,
 		activeView,
 		setActiveView: state.setActiveView,
 		toggleCategory: state.toggleCategory,
 		closeDrawer: drawer.close,
-		isCatalogReady: !isLoading && activeView === 'all',
+		isCatalogReady: !isLoading && isCatalogView(activeView),
 	})
 	const selectView = navigation.selectView
 	const openCatalogHealth = useCallback(
@@ -131,8 +140,9 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 		hydrateVisibleIcons,
 	})
 
+	const catalogActive = isCatalogView(activeView)
 	const search = useSearchAccess({
-		isCatalogView: isCatalogView(activeView),
+		isCatalogView: catalogActive,
 		setQuery: state.setQuery,
 		selectView: navigation.selectView,
 	})
@@ -194,18 +204,9 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 		onLaunch: feedback.launch,
 		selectView: navigation.selectView,
 	})
-	useTrayRecent({
-		systemClient,
-		apps: state.apps,
-		appLaunchStats: state.appLaunchStats,
-		hiddenAppIds: state.hiddenAppIds,
-		hiddenAppIdentities: state.hiddenAppIdentities,
-	})
 	useTraySearch({
 		systemClient,
-		isCatalogView: isCatalogView(activeView),
 		onSearch: search.select,
-		selectView: navigation.selectView,
 	})
 	useTrayPins(systemClient, state.trayPins, primaryApps, state.scenarios)
 	useTrayView(
@@ -254,52 +255,92 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 					activityLabel={activity.label}
 					preferencesPersisted={preferencesPersisted}
 					staleCopy={staleCopy}
-					update={desktopNavigation ? null : identity.update}
-					installedVersion={
-						desktopNavigation ? null : identity.version
-					}
+					update={identity.update}
+					installedVersion={identity.version}
 					onGoBack={
 						navigation.canGoBack ? navigation.goBack : undefined
 					}
+					onGoHome={navigation.goHome}
 					systemClient={systemClient}
 					onDismissStaleCopy={dismissStaleCopy}
 				/>
-				<div
-					className={`grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] ${desktopNavigation ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-1'}`}
-				>
+				<div className="catalog-layout grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)]">
 					{desktopNavigation && (
 						<AppSidebar
 							{...navigationProps}
-							identity={identity}
-							onGoHome={navigation.goHome}
+							onOpenQuickLaunch={dialogs.palette.show}
 						/>
 					)}
 					<div className="catalog-canvas row-span-2 grid min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-subgrid overflow-hidden">
-						<Header
-							primaryAppCount={navigationProps.appCount}
-							auxiliaryToolCount={counts.auxiliaryCount}
-							visibleCount={filteredApps.length}
-							query={state.query}
-							isRefreshing={state.isRefreshing}
-							scanProgress={state.scanProgress}
-							activeFilter={activeFilterChip}
-							onQueryChange={value => {
-								if (catalogScrollRef.current?.scrollTop)
-									catalogScrollRef.current.scrollTo({
-										top: 0,
-										behavior: 'instant',
-									})
-								search.changeQuery(value)
-							}}
-							onRefresh={feedback.refresh}
-							onCancelScan={state.cancelScan}
-							menuButtonRef={menuButtonRef}
-							searchInputRef={search.searchInputRef}
-							onOpenNavigation={drawer.onOpen}
-							showMenu={!desktopNavigation}
-							searchLaunch={keyboard.searchLaunch}
-							onScrollToTop={scrolled ? scrollToTop : undefined}
-						/>
+						{catalogActive || desktopNavigation ? (
+							<Header
+								primaryAppCount={navigationProps.appCount}
+								auxiliaryToolCount={counts.auxiliaryCount}
+								visibleCount={filteredApps.length}
+								query={catalogActive ? state.query : ''}
+								isRefreshing={state.isRefreshing}
+								scanProgress={state.scanProgress}
+								activeFilter={
+									catalogActive ? activeFilterChip : undefined
+								}
+								filterControl={
+									catalogActive && (
+										<SavedFilters
+											filters={state.savedFilters}
+											activeId={state.activeSavedFilterId}
+											onSelect={id => {
+												state.selectSavedFilter(id)
+												navigation.selectView('all')
+											}}
+											onCreate={
+												dialogs.savedFilterEditor.create
+											}
+											onDelete={state.deleteSavedFilter}
+										/>
+									)
+								}
+								onQueryChange={value => {
+									if (
+										catalogActive &&
+										catalogScrollRef.current?.scrollTop
+									)
+										catalogScrollRef.current.scrollTo({
+											top: 0,
+											behavior: 'instant',
+										})
+									search.changeQuery(value)
+								}}
+								onRefresh={feedback.refresh}
+								onCancelScan={state.cancelScan}
+								menuButtonRef={menuButtonRef}
+								searchInputRef={search.searchInputRef}
+								onOpenNavigation={drawer.onOpen}
+								showMenu={!desktopNavigation}
+								searchLaunch={
+									catalogActive
+										? keyboard.searchLaunch
+										: undefined
+								}
+								onScrollToTop={
+									scrolled ? scrollToTop : undefined
+								}
+							/>
+						) : (
+							<UtilityHeader
+								title={utilityTitles[activeView]}
+								menuButtonRef={menuButtonRef}
+								showMenu={!desktopNavigation}
+								onOpenNavigation={drawer.onOpen}
+								onSearch={search.select}
+								isRefreshing={state.isRefreshing}
+								scanProgress={state.scanProgress}
+								onRefresh={feedback.refresh}
+								onCancelScan={state.cancelScan}
+								onScrollToTop={
+									scrolled ? scrollToTop : undefined
+								}
+							/>
+						)}
 						<div
 							ref={catalogScrollRef}
 							id="catalog-scroll"

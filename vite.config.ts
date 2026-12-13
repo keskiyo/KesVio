@@ -7,6 +7,7 @@ export default defineConfig({
 	clearScreen: false,
 	test: {
 		environment: 'jsdom',
+		execArgv: ['--no-experimental-webstorage'],
 		setupFiles: './tests/frontend/setup.ts',
 		// Reported, not enforced. A coverage percentage is not evidence that the critical paths
 		// are covered, and a threshold rewards tests written to move the number — the gate that

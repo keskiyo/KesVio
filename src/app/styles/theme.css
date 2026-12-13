@@ -161,6 +161,19 @@
 		0 0 22px oklch(0.64 0.12 292 / 0.28);
 }
 
+@media (min-width: 1024px) {
+	.theme-graphite-surface .catalog-toolbar .search-input {
+		background: var(--surface-inset) !important;
+		border-color: var(--border-neutral) !important;
+		box-shadow: none;
+	}
+
+	.theme-graphite-surface .catalog-toolbar .search-input:focus {
+		border-color: var(--accent-strong) !important;
+		outline: 1px solid var(--accent-strong);
+	}
+}
+
 .theme-graphite-surface .app-card-glass {
 	border-color: oklch(0.62 0.018 274 / 0.34) !important;
 }

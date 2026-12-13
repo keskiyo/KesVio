@@ -1,17 +1,28 @@
 const FOCUSABLE =
 	'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
 
-export function keepFocusNearRemovedItem(item: Element | null | undefined) {
+export function keepFocusNearRemovedItem(
+	item: Element | null | undefined,
+	group?: Element | null,
+) {
 	if (!item) return
-	const neighbours = [item.nextElementSibling, item.previousElementSibling]
+	const neighbours = [
+		item.nextElementSibling,
+		item.previousElementSibling,
+		group,
+		group?.nextElementSibling,
+		group?.previousElementSibling,
+	]
 	setTimeout(() => {
 		if (item.isConnected) return
 		const active = document.activeElement
 		if (active && active !== document.body) return
 		for (const neighbour of neighbours) {
 			const target = neighbour?.isConnected
-				? neighbour.querySelector<HTMLElement>(FOCUSABLE)
-				: null
+				? Array.from(
+						neighbour.querySelectorAll<HTMLElement>(FOCUSABLE),
+					).find(isRendered)
+				: undefined
 			if (target) {
 				target.focus({ preventScroll: true })
 				return

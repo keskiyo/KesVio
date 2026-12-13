@@ -20,7 +20,6 @@ function hiddenNamesSummary(names: string[]): string {
 export function HiddenGrid(props: HiddenGridProps) {
 	const [confirmingRestoreAll, setConfirmingRestoreAll] = useState(false)
 	const apps = sortFavoritesFirst(props.apps, props.favoriteAppIds)
-	const back = { label: 'Back to More', onBack: props.onBack }
 	return (
 		<section aria-labelledby="hidden-title" className={APP_ROW_PAGE}>
 			<CatalogViewHeader
@@ -29,7 +28,6 @@ export function HiddenGrid(props: HiddenGridProps) {
 				titleId="hidden-title"
 				count={apps.length}
 				description="Applications removed from your main catalog."
-				back={back}
 			/>
 			{apps.length > 1 && (
 				<div className="mb-3 grid sm:flex">
@@ -99,7 +97,6 @@ export function HiddenGrid(props: HiddenGridProps) {
 						icon={EyeOff}
 						title="Nothing is hidden"
 						description="All applications are currently visible in your catalog."
-						back={back}
 					/>
 				)))
 			)}

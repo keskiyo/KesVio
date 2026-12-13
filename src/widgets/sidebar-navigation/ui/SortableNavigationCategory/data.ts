@@ -6,7 +6,7 @@ import type {
 type CategoryAccent = CustomCategoryAccent | 'slate' | 'neutral'
 
 export const navigationCategoryRowClass =
-	'navigation-category-row relative flex w-full items-center rounded-lg border border-(--border-neutral) border-l-2 bg-(--surface-panel) px-3 py-2 text-left text-sm text-(--text-primary)'
+	'navigation-category-row relative flex min-h-8 w-full items-center rounded-md border-l-2 px-2.5 py-1 text-left text-sm text-(--text-primary)'
 
 export const navigationCategoryCountClass =
 	'navigation-category-count ml-auto shrink-0 rounded-md border px-1.5 py-0.5 text-xs'

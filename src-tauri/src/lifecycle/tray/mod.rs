@@ -18,7 +18,7 @@ pub(crate) use view::{take_intent as take_view_intent, TrayView};
 
 pub(crate) use model::{
     TrayFavorite, TrayPinEntry, TrayPinKind, TrayScenario, MAX_SCENARIO_ID_CHARS,
-    MAX_TRAY_FAVORITES, MAX_TRAY_PINS, MAX_TRAY_RECENT, MAX_TRAY_SCENARIOS,
+    MAX_TRAY_FAVORITES, MAX_TRAY_PINS, MAX_TRAY_SCENARIOS,
 };
 
 use crate::error::AppError;
@@ -66,13 +66,6 @@ pub(crate) async fn apply_favorites(
         model.more_favorites = more;
     })
     .await
-}
-
-pub(crate) async fn apply_recent(
-    app: &AppHandle,
-    recent: Vec<TrayFavorite>,
-) -> Result<(), AppError> {
-    menu_sync::update(app, move |model| model.recent = recent).await
 }
 
 pub(crate) async fn apply_pins(app: &AppHandle, pins: Vec<TrayPinEntry>) -> Result<(), AppError> {

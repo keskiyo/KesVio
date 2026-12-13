@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { InstallersDocsGrid } from '../../../../src/widgets/catalog-content/ui/InstallersDocsGrid/InstallersDocsGrid'
 import type { AppInfo } from '../../../../src/entities/app'
@@ -37,7 +36,7 @@ const callbacks = {
 			builtIn: true,
 		},
 	],
-	onBack: vi.fn(),
+
 	onLaunch: vi.fn().mockResolvedValue(undefined),
 	onMoveApp: vi.fn(),
 	onInfo: vi.fn(),
@@ -96,12 +95,11 @@ describe('InstallersDocsGrid', () => {
 		expect(screen.getByText('No matching installers or docs')).toBeVisible()
 	})
 
-	it('keeps the title and the way back while the view is empty', async () => {
-		const onBack = vi.fn()
+	it('keeps the title while the view is empty', () => {
 		render(
 			<InstallersDocsGrid
 				{...callbacks}
-				onBack={onBack}
+
 				apps={[]}
 				hasQuery={false}
 			/>,
@@ -118,11 +116,8 @@ describe('InstallersDocsGrid', () => {
 		expect(
 			screen.getByRole('region', { name: 'Installers & Docs' }),
 		).toHaveTextContent('0 items')
-		const backButtons = screen.getAllByRole('button', {
-			name: 'Back to More',
-		})
-		expect(backButtons).toHaveLength(2)
-		await userEvent.click(backButtons[1]!)
-		expect(onBack).toHaveBeenCalledOnce()
+		expect(
+			screen.queryByRole('button', { name: 'Back to More' }),
+		).not.toBeInTheDocument()
 	})
 })

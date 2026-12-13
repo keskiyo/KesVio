@@ -53,7 +53,6 @@ export const tauriSystemClient: SystemClient = observeScanSettings({
 		),
 	setTrayFavorites: (entries, more) =>
 		invokeIfTauri('set_tray_favorites', { entries, more }),
-	setTrayRecent: entries => invokeIfTauri('set_tray_recent', { entries }),
 	setTrayPins: entries => invokeIfTauri('set_tray_pins', { entries }),
 	onTrayLaunchApp: handler =>
 		listenIfTauri<{ id: string }>('tray://launch-app', payload =>

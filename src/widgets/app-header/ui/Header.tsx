@@ -1,8 +1,9 @@
-import { ArrowUp, Menu } from 'lucide-react'
+import { Menu } from 'lucide-react'
 import { useRef } from 'react'
 import { FilterChip } from './FilterChip'
 import { ScanButton } from './ScanButton'
 import { SearchField } from './SearchField'
+import { TopButton } from './TopButton'
 import { countLabel } from '../../../shared/lib/countLabel'
 import type { HeaderProps } from '../types'
 
@@ -48,6 +49,7 @@ export function Header({
 	isRefreshing,
 	scanProgress,
 	activeFilter,
+	filterControl,
 	menuButtonRef,
 	searchInputRef,
 	onOpenNavigation,
@@ -75,69 +77,53 @@ export function Header({
 	})
 	return (
 		<header className="app-header-glass sticky top-0 z-300">
-			<div className="mx-auto flex w-full max-w-375 items-start gap-3 px-5 pt-4.75 pb-4 sm:px-8">
+			<div className="catalog-toolbar mx-auto grid w-full max-w-375 items-center gap-x-3 gap-y-1 px-5 py-2 sm:px-8">
 				{showMenu && (
 					<button
 						ref={menuButtonRef}
 						type="button"
 						aria-label="Open navigation"
 						onClick={onOpenNavigation}
-						className="grid size-11 shrink-0 place-items-center rounded-xl border border-white/85 bg-white/65 text-slate-600 shadow-sm hover:border-violet-400/35 hover:text-violet-700 focus-visible:outline-2 focus-visible:outline-violet-500"
+						className="toolbar-icon-button"
 					>
 						<Menu size={19} aria-hidden="true" />
 					</button>
 				)}
-				<div className="flex min-w-0 flex-1 items-start gap-3">
-					<div className="min-w-0 flex-1">
-						<SearchField
-							query={query}
-							searchRef={searchRef}
-							onQueryChange={onQueryChange}
-							searchLaunch={searchLaunch}
-						/>
-						<div className="app-header-status mt-1.5 flex min-w-0 items-center gap-2 px-1">
-							<p
-								role="status"
-								aria-live="polite"
-								aria-atomic="true"
-								className={`max-w-[70%] min-w-0 truncate text-xs ${isRefreshing ? 'text-violet-700' : 'text-(--text-muted)'}`}
-							>
-								{status}
-								{enterTarget && (
-									<span className="sr-only">{` · Enter opens ${enterTarget}`}</span>
-								)}
-							</p>
-							{activeFilter && (
-								<FilterChip filter={activeFilter} />
-							)}
-							{onScrollToTop && (
-								<button
-									type="button"
-									onClick={event => {
-										if (event.detail === 0)
-											searchRef.current?.focus({
-												preventScroll: true,
-											})
-										onScrollToTop()
-									}}
-									aria-label="Back to top"
-									className="group ml-auto inline-flex shrink-0 items-center gap-1 rounded-md border border-(--border-neutral) px-2 py-0.5 text-xs text-(--text-muted) transition-colors hover:border-(--accent) hover:text-(--text-primary) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)"
-								>
-									<ArrowUp
-										size={14}
-										aria-hidden="true"
-										className="motion-safe:transition-transform motion-safe:group-hover:-translate-y-0.5"
-									/>
-									Top
-								</button>
-							)}
-						</div>
-					</div>
+				<div className="catalog-toolbar-search min-w-0">
+					<SearchField
+						query={query}
+						searchRef={searchRef}
+						onQueryChange={onQueryChange}
+						searchLaunch={searchLaunch}
+					/>
+				</div>
+				<div className="catalog-toolbar-scan">
 					<ScanButton
 						isRefreshing={isRefreshing}
 						onRefresh={onRefresh}
 						onCancelScan={onCancelScan}
 					/>
+				</div>
+				<div className="app-header-status flex min-w-0 items-center gap-2 px-1">
+					<p
+						role="status"
+						aria-live="polite"
+						aria-atomic="true"
+						className={`max-w-[70%] min-w-0 truncate text-xs ${isRefreshing ? 'text-violet-700' : 'text-(--text-muted)'}`}
+					>
+						{status}
+						{enterTarget && (
+							<span className="sr-only">{` · Enter opens ${enterTarget}`}</span>
+						)}
+					</p>
+					{filterControl}
+					{activeFilter && <FilterChip filter={activeFilter} />}
+					{onScrollToTop && (
+						<TopButton
+							focusTarget={searchRef}
+							onScrollToTop={onScrollToTop}
+						/>
+					)}
 				</div>
 			</div>
 		</header>

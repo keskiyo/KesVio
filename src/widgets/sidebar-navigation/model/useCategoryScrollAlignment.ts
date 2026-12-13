@@ -11,6 +11,12 @@ interface CategoryScrollRequest {
 	smooth: boolean
 }
 
+function categorySection(category: AppCategory) {
+	return [...document.querySelectorAll<HTMLElement>('[data-category]')].find(
+		section => section.dataset.category === category,
+	)
+}
+
 export function scrollBehavior(): ScrollBehavior {
 	return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 		? 'auto'
@@ -25,11 +31,10 @@ export function useCategoryScrollAlignment(isCatalogReady: boolean) {
 		if (!pending || !isCatalogReady) return
 		const scroller = document.getElementById('catalog-scroll')
 		if (!scroller) {
-			document
-				.querySelector<HTMLElement>(
-					`[data-category="${pending.category}"]`,
-				)
-				?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })
+			categorySection(pending.category)?.scrollIntoView({
+				behavior: scrollBehavior(),
+				block: 'start',
+			})
 			setPending(null)
 			return
 		}
@@ -74,9 +79,7 @@ export function useCategoryScrollAlignment(isCatalogReady: boolean) {
 		}
 		const align = () => {
 			if (cancelled) return
-			const target = document.querySelector<HTMLElement>(
-				`[data-category="${pending.category}"]`,
-			)
+			const target = categorySection(pending.category)
 			if (!target) {
 				if (corrections >= MAX_CATEGORY_SCROLL_CORRECTIONS) {
 					setPending(null)

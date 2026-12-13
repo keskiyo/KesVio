@@ -76,6 +76,10 @@
 	padding: var(--app-card-padding-block) var(--app-card-padding-inline);
 }
 
+.app-card-tile.app-card-glass::before {
+	content: none;
+}
+
 .app-card-icon {
 	width: var(--app-card-icon-tile);
 	height: var(--app-card-icon-tile);

@@ -1,9 +1,8 @@
 use super::super::model::{TrayModel, TrayPinEntry, TrayPinKind, TrayScenario};
-use super::labels::{favorite_labels, menu_label, sanitize_label};
+use super::labels::{favorite_labels, menu_label, pin_label};
 use super::{
     ALL_SCENARIOS_ID, FAVORITES_LABEL, FAVORITE_PREFIX, PIN_APP_PREFIX, PIN_SCENARIO_PREFIX,
-    RECENT_HEADER_ID, RECENT_LABEL, RECENT_PREFIX, SCENARIOS_LABEL, SCENARIO_PREFIX,
-    SHOW_ALL_FAVORITES_LABEL, SHOW_FAVORITES_ID,
+    SCENARIOS_LABEL, SCENARIO_PREFIX, SHOW_ALL_FAVORITES_LABEL, SHOW_FAVORITES_ID,
 };
 use tauri::menu::{IsMenuItem, MenuItem, Submenu};
 use tauri::AppHandle;
@@ -43,42 +42,6 @@ pub(super) fn favorites_submenu(
     Submenu::with_items(app, FAVORITES_LABEL, true, &references)
 }
 
-pub(super) fn recent_rows(
-    app: &AppHandle,
-    model: &TrayModel,
-) -> tauri::Result<Vec<Box<dyn IsMenuItem<tauri::Wry>>>> {
-    let recent = model
-        .recent
-        .iter()
-        .filter(|entry| {
-            !model.pins.iter().any(|pin| {
-                pin.kind == TrayPinKind::App && pin.id.as_deref() == Some(entry.id.as_str())
-            })
-        })
-        .cloned()
-        .collect::<Vec<_>>();
-    if recent.is_empty() {
-        return Ok(Vec::new());
-    }
-    let mut rows: Vec<Box<dyn IsMenuItem<tauri::Wry>>> = vec![Box::new(MenuItem::with_id(
-        app,
-        RECENT_HEADER_ID,
-        RECENT_LABEL,
-        false,
-        None::<&str>,
-    )?)];
-    for (entry, label) in recent.iter().zip(favorite_labels(&recent)) {
-        rows.push(Box::new(MenuItem::with_id(
-            app,
-            format!("{RECENT_PREFIX}{}", entry.id),
-            label,
-            true,
-            None::<&str>,
-        )?));
-    }
-    Ok(rows)
-}
-
 pub(super) fn pinned_rows(
     app: &AppHandle,
     pins: &[TrayPinEntry],
@@ -90,17 +53,20 @@ pub(super) fn pinned_rows(
                 TrayPinKind::App => PIN_APP_PREFIX,
                 TrayPinKind::Scenario => PIN_SCENARIO_PREFIX,
             };
-            let name = sanitize_label(&pin.label);
-            let (id, label) = if let Some(id) = &pin.id {
-                (format!("{prefix}{id}"), name)
+            let id = if let Some(id) = &pin.id {
+                format!("{prefix}{id}")
             } else {
-                (
-                    format!("unavailable-pin-{index}"),
-                    format!("{name} (Unavailable)"),
-                )
+                format!("unavailable-pin-{index}")
             };
-            MenuItem::with_id(app, id, label, pin.id.is_some(), None::<&str>)
-                .map(|item| Box::new(item) as Box<dyn IsMenuItem<tauri::Wry>>)
+            let available = pin.id.is_some();
+            MenuItem::with_id(
+                app,
+                id,
+                pin_label(&pin.label, available),
+                available,
+                None::<&str>,
+            )
+            .map(|item| Box::new(item) as Box<dyn IsMenuItem<tauri::Wry>>)
         })
         .collect()
 }

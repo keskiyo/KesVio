@@ -42,6 +42,34 @@ afterEach(() => {
 })
 
 describe('useCatalogNavigation', () => {
+	it.each<AppView>([
+		'catalog_health',
+		'backup_restore',
+		'scenarios',
+		'auxiliary',
+		'hidden',
+		'installers_docs',
+	])('goes to More from a restored %s page with no history', restoredView => {
+		const { result } = renderHook(() => {
+			const [activeView, setActiveView] = useState(restoredView)
+			return {
+				activeView,
+				...useCatalogNavigation({
+					activeView,
+					setActiveView,
+					collapsedCategories: [],
+					toggleCategory: vi.fn(),
+					closeDrawer: vi.fn(),
+				}),
+			}
+		})
+
+		expect(result.current.canGoBack).toBe(true)
+		act(() => result.current.goBack())
+		expect(result.current.activeView).toBe('more')
+		expect(result.current.canGoBack).toBe(false)
+	})
+
 	it('restores the scroll position for each previous visit', () => {
 		const scroller = document.createElement('div')
 		scroller.id = 'catalog-scroll'
@@ -67,7 +95,7 @@ describe('useCatalogNavigation', () => {
 		expect(scroller.scrollTop).toBe(0)
 		scroller.scrollTop = 312
 		act(() => result.current.selectView('catalog_health'))
-		act(() => result.current.returnTo('more'))
+		act(() => result.current.goBack())
 		expect(scroller.scrollTop).toBe(312)
 		act(() => result.current.goBack())
 		expect(scroller.scrollTop).toBe(860)
@@ -147,12 +175,41 @@ describe('useCatalogNavigation', () => {
 		expect(result.current.activeView).toBe('settings')
 		expect(result.current.canGoBack).toBe(true)
 
-		act(() => result.current.returnTo('more'))
+		act(() => result.current.goBack())
 		expect(result.current.activeView).toBe('more')
 		act(() => result.current.selectView('catalog_health'))
 		act(() => result.current.goBack())
 		expect(result.current.activeView).toBe('more')
 		act(() => result.current.goBack())
+		expect(result.current.activeView).toBe('all')
+		expect(result.current.canGoBack).toBe(false)
+	})
+
+	it('drops deleted category visits and returns to All Apps if the current category disappears', () => {
+		const { result, rerender } = renderHook(
+			({ categoryOrder }) => {
+				const [activeView, setActiveView] = useState<AppView>('all')
+				return {
+					activeView,
+					...useCatalogNavigation({
+						activeView,
+						categoryOrder,
+						collapsedCategories: [],
+						setActiveView,
+						toggleCategory: vi.fn(),
+						closeDrawer: vi.fn(),
+					}),
+				}
+			},
+			{ initialProps: { categoryOrder: ['custom:one', 'custom:two'] } },
+		)
+
+		act(() => {
+			result.current.selectView('category:custom:one')
+			result.current.selectView('category:custom:two')
+		})
+		rerender({ categoryOrder: [] })
+
 		expect(result.current.activeView).toBe('all')
 		expect(result.current.canGoBack).toBe(false)
 	})
@@ -306,7 +363,7 @@ describe('useCatalogNavigation', () => {
 
 			expect(scrollTo).not.toHaveBeenCalled()
 			rerender({ isCatalogReady: true })
-			expect(setActiveView).toHaveBeenLastCalledWith('all')
+			expect(setActiveView).toHaveBeenLastCalledWith('category:other')
 			act(() => runFrame())
 			expect(scrollTo).toHaveBeenCalledWith({
 				top: 722,
@@ -394,7 +451,7 @@ describe('useCatalogNavigation', () => {
 		)
 
 		act(() => result.current.selectCategory('other'))
-		rerender({ activeView: 'all' })
+		rerender({ activeView: 'category:other' })
 
 		expect(scrollTo).not.toHaveBeenCalledWith({ top: 0, behavior: 'auto' })
 	})

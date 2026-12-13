@@ -1,6 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { CatalogRevealContext } from '../../../../src/widgets/catalog-content/model/catalogRevealContext'
+import { useRevealCardFocus } from '../../../../src/widgets/catalog-content/model/useRevealCardFocus'
 import { InstallersDocsGrid } from '../../../../src/widgets/catalog-content/ui/InstallersDocsGrid/InstallersDocsGrid'
 import type { AppInfo } from '../../../../src/entities/app'
 
@@ -28,8 +30,8 @@ function entry(id: string, extra: Partial<AppInfo>): AppInfo {
 	}
 }
 
-function view(apps: AppInfo[], installedApps: AppInfo[] = []) {
-	const props = {
+function viewProps(apps: AppInfo[], installedApps: AppInfo[] = []) {
+	return {
 		apps,
 		installedApps,
 		hasQuery: false,
@@ -41,7 +43,7 @@ function view(apps: AppInfo[], installedApps: AppInfo[] = []) {
 				builtIn: true,
 			},
 		],
-		onBack: vi.fn(),
+
 		onLaunch: vi.fn().mockResolvedValue(undefined),
 		onMoveApp: vi.fn(),
 		onInfo: vi.fn(),
@@ -52,8 +54,24 @@ function view(apps: AppInfo[], installedApps: AppInfo[] = []) {
 		onRestore: vi.fn(),
 		onDemoteAuxiliary: vi.fn(),
 	}
+}
+
+function view(apps: AppInfo[], installedApps: AppInfo[] = []) {
+	const props = viewProps(apps, installedApps)
 	render(<InstallersDocsGrid {...props} />)
 	return props
+}
+
+function ScanReveal({
+	id,
+	...props
+}: ReturnType<typeof viewProps> & { id?: string }) {
+	useRevealCardFocus(id)
+	return (
+		<CatalogRevealContext.Provider value={id}>
+			<InstallersDocsGrid {...props} />
+		</CatalogRevealContext.Provider>
+	)
 }
 
 describe('Installers & Docs rows', () => {
@@ -126,15 +144,15 @@ describe('Installers & Docs rows', () => {
 		expect(screen.getByRole('article')).not.toHaveTextContent('is newer')
 	})
 
-	it('folds older copies of one installer behind a toggle', async () => {
-		view([
+	it('launches and opens the folder of the selected installer version', async () => {
+		const props = view([
 			entry('Shark 1', {
-				name: 'Attack Shark Software',
+				name: 'Attack Shark Software 1.0',
 				publisher: 'Shark',
 				version: '1.0',
 			}),
 			entry('Shark 2', {
-				name: 'Attack Shark Software',
+				name: 'Attack Shark Software 1.2',
 				publisher: 'Shark',
 				version: '1.2',
 			}),
@@ -143,9 +161,54 @@ describe('Installers & Docs rows', () => {
 		expect(screen.getAllByRole('article')).toHaveLength(1)
 		await userEvent.click(
 			screen.getByRole('button', {
-				name: 'Show 1 older version of Attack Shark Software',
+				name: 'Show 1 older version of Attack Shark Software 1.2',
 			}),
 		)
-		expect(screen.getAllByRole('article')).toHaveLength(2)
+		await userEvent.click(
+			screen.getByRole('button', {
+				name: 'Launch Attack Shark Software 1.0',
+			}),
+		)
+		await userEvent.click(
+			screen.getByRole('button', {
+				name: 'Open the folder of Attack Shark Software 1.0',
+			}),
+		)
+		expect(props.onLaunch).toHaveBeenCalledWith(props.apps[0])
+		expect(props.onOpenFolder).toHaveBeenCalledWith(props.apps[0])
+	})
+
+	it('reopens the correct branch and focuses the requested version for each scan reveal', async () => {
+		const props = viewProps([
+			entry('editor-1', { name: 'Editor 1.0', version: '1.0' }),
+			entry('editor-2', { name: 'Editor 2.0', version: '2.0' }),
+			entry('editor-3', { name: 'Editor 3.0', version: '3.0' }),
+			entry('reader-1', { name: 'Reader 1.0', version: '1.0' }),
+			entry('reader-2', { name: 'Reader 2.0', version: '2.0' }),
+		])
+		const { rerender } = render(<ScanReveal {...props} id="editor-1" />)
+		await waitFor(() =>
+			expect(
+				screen.getByRole('button', { name: 'Launch Editor 1.0' }),
+			).toHaveFocus(),
+		)
+		const toggle = screen.getByRole('button', {
+			name: 'Hide 2 older versions of Editor 3.0',
+		})
+		await userEvent.click(toggle)
+		expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+		rerender(<ScanReveal {...props} id="editor-2" />)
+		await waitFor(() =>
+			expect(
+				screen.getByRole('button', { name: 'Launch Editor 2.0' }),
+			).toHaveFocus(),
+		)
+		expect(toggle).toHaveAttribute('aria-expanded', 'true')
+		expect(
+			screen.getByRole('button', {
+				name: 'Show 1 older version of Reader 2.0',
+			}),
+		).toHaveAttribute('aria-expanded', 'false')
 	})
 })

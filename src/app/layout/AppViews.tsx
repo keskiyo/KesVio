@@ -51,9 +51,15 @@ export function AppViews({
 	const { catalogApps, counts, deferredQuery, filteredApps, morePreview } =
 		catalog
 	const { auxiliaryCount, hiddenCount, navigationCounts } = counts
+	const openScenarioSetup = (id: string) => {
+		setSetupScenarioId(id)
+		navigation.selectView('scenarios')
+	}
 
 	return (
-		<main className="mx-auto w-full max-w-375 px-5 pt-7 pb-12 sm:px-8">
+		<main
+			className={`mx-auto w-full max-w-375 px-5 pb-12 sm:px-8 ${state.activeView === 'more' ? 'pt-4' : 'pt-7'}`}
+		>
 			<Suspense fallback={null}>
 				{state.activeView === 'more' && (
 					<MorePage
@@ -71,10 +77,7 @@ export function AppViews({
 							runningId: scenarioRunner.runningId,
 							isScenarioRunning: scenarioRunner.isRunning,
 							onRun: scenarioRunner.runById,
-							onSetup: id => {
-								setSetupScenarioId(id)
-								navigation.selectView('scenarios')
-							},
+							onSetup: openScenarioSetup,
 							onViewAll: dialogs.scenarioLauncher.show,
 						}}
 						onSelectView={navigation.selectView}
@@ -90,7 +93,6 @@ export function AppViews({
 						isScenarioRunning={scenarioRunner.isRunning}
 						runProgress={scenarioRunner.progress}
 						favoriteScenarioIds={state.favoriteScenarioIds}
-						onBack={() => navigation.returnTo('more')}
 						onCreate={state.createScenario}
 						createRequested={creationRequested}
 						setupScenarioId={setupScenarioId}
@@ -123,7 +125,6 @@ export function AppViews({
 							systemClient.previewDiagnosticsLog
 						}
 						onExportDiagnostics={systemClient.exportDiagnosticsLog}
-						onBack={() => navigation.returnTo('more')}
 					/>
 				)}
 				{state.activeView === 'backup_restore' && (
@@ -134,7 +135,6 @@ export function AppViews({
 						onImport={state.importPreferences}
 						hasLocalBackup={state.hasPreferencesBackup}
 						onRestore={state.restorePreferencesBackup}
-						onBack={() => navigation.returnTo('more')}
 					/>
 				)}
 				{state.activeView === 'settings' && (
@@ -186,7 +186,6 @@ export function AppViews({
 							onClearFilter: state.activeSavedFilterId
 								? () => state.selectSavedFilter(null)
 								: undefined,
-							onBack: () => navigation.returnTo('more'),
 							categoryOrder: state.categoryOrder,
 							categories: moveCategories,
 							collapsedCategories: state.collapsedCategories,
@@ -197,6 +196,7 @@ export function AppViews({
 								runningId: scenarioRunner.runningId,
 								isScenarioRunning: scenarioRunner.isRunning,
 								onRun: scenarioRunner.runById,
+								onSetup: openScenarioSetup,
 								onToggleFavorite: state.toggleFavoriteScenario,
 							},
 							onToggleCategory: state.toggleCategory,

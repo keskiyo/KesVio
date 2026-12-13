@@ -5,9 +5,27 @@ export function restoreViewScroll(scroller: HTMLElement, top: number) {
 		scroller.scrollTo({ top, behavior: 'auto' })
 		return scroller.scrollTop >= top - 1
 	}
+	if (top === 0) {
+		apply()
+		return
+	}
+
+	const overflowAnchor = scroller.style.overflowAnchor
+	scroller.style.overflowAnchor = 'none'
+	let anchorFrame: number
+	anchorFrame = requestAnimationFrame(() => {
+		anchorFrame = requestAnimationFrame(() => {
+			scroller.style.overflowAnchor = overflowAnchor
+		})
+	})
+	function restoreAnchor() {
+		cancelAnimationFrame(anchorFrame)
+		scroller.style.overflowAnchor = overflowAnchor
+	}
 
 	const content = scroller.firstElementChild
-	if (apply() || !content || typeof ResizeObserver === 'undefined') return
+	if (apply() || !content || typeof ResizeObserver === 'undefined')
+		return restoreAnchor
 
 	const input = new AbortController()
 	const observer = new ResizeObserver(() => {
@@ -26,5 +44,8 @@ export function restoreViewScroll(scroller: HTMLElement, top: number) {
 	for (const event of ['pointerdown', 'wheel', 'keydown'])
 		window.addEventListener(event, stop, options)
 	observer.observe(content)
-	return stop
+	return () => {
+		stop()
+		restoreAnchor()
+	}
 }

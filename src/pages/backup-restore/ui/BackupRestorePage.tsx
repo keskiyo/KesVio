@@ -1,15 +1,12 @@
 import { DatabaseBackup } from 'lucide-react'
 import { CatalogViewHeader } from '../../../widgets/catalog-content'
 import { usePreferencesBackup } from '../model/usePreferencesBackup'
-import type { BackupRestorePageProps } from '../types'
+import type { PreferencesBackupActions } from '../types'
 import { BackupContents } from './BackupContents'
 import { ExportSettingsCard } from './ExportSettingsCard'
 import { RecoverySettingsCard } from './RecoverySettingsCard/RecoverySettingsCard'
 
-export function BackupRestorePage({
-	onBack,
-	...actions
-}: BackupRestorePageProps) {
+export function BackupRestorePage(actions: PreferencesBackupActions) {
 	const backup = usePreferencesBackup(actions)
 	return (
 		<section
@@ -21,7 +18,6 @@ export function BackupRestorePage({
 				title="Backup & Restore"
 				titleId="backup-restore-title"
 				description="Protect, move or recover your KesVio preferences."
-				back={{ label: 'Back to More', onBack }}
 			/>
 			<BackupContents />
 			<div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.2fr)]">

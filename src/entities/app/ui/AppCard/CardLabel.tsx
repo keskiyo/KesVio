@@ -13,7 +13,7 @@ export function CardLabel({
 			<span
 				title={name}
 				data-offline={(offline && showOfflineLabel) || undefined}
-				className={`app-card-name w-full font-semibold ${launching ? 'text-violet-500' : 'text-slate-700 group-hover:text-slate-900'}`}
+				className={`app-card-name w-full font-semibold ${launching ? 'text-(--accent-strong)' : 'text-(--text-primary)'}`}
 			>
 				{launching ? 'Launching…' : name}
 			</span>
@@ -25,7 +25,7 @@ export function CardLabel({
 			{!offline && !launching && version && (
 				<span
 					title={`Version ${displayVersion(version)}`}
-					className="app-card-version w-full truncate text-xs text-slate-400"
+					className="app-card-version w-full truncate text-xs text-(--text-muted)"
 				>
 					v{displayVersion(version)}
 				</span>

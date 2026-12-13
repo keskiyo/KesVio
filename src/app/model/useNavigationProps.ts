@@ -41,16 +41,6 @@ export function useNavigationProps({
 		appCount: counts.visibleCategorizedApps.length,
 		favoriteCount: counts.favoriteCount,
 		favoriteScenarioCount: derivations.favoriteScenarios.length,
-		savedFilters: {
-			filters: state.savedFilters,
-			activeId: state.activeSavedFilterId,
-			onSelect: id => {
-				state.selectSavedFilter(id)
-				navigation.selectView('all')
-			},
-			onCreate: dialogs.savedFilterEditor.create,
-			onDelete: state.deleteSavedFilter,
-		},
 		onSelectView: navigation.selectView,
 		onSelectCategory: navigation.selectCategory,
 		onReorderCategory: state.reorderCategory,

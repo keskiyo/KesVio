@@ -24,7 +24,6 @@ export function ScenariosPage({
 	createRequested,
 	setupScenarioId,
 	onCreateRequestHandled,
-	onBack,
 	onCreate,
 	onRename,
 	onSetForceClose,
@@ -60,7 +59,6 @@ export function ScenariosPage({
 				titleId="scenarios-title"
 				count={scenarios.length}
 				noun="scenario"
-				back={{ label: 'Back to More', onBack }}
 				action={
 					creating ? (
 						<ScenarioNameEditor

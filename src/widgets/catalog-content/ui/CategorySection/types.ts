@@ -15,7 +15,8 @@ export interface CategorySectionProps {
 	groupPublishers: boolean
 	collapsed: boolean
 	favoriteIds: ReadonlySet<string>
-	onToggle(): void
+	onToggle?(): void
+	onViewAll?(): void
 	onToggleFavorite(id: string): void
 	onLaunch(app: AppInfo): Promise<void>
 	onMoveApp(id: string, category: AppCategory): void

@@ -45,7 +45,7 @@ function props(scenarios: Scenario[] = [], favoriteScenarioIds: string[] = []) {
 		isScenarioRunning: false,
 		favoriteScenarioIds,
 		onToggleFavorite: vi.fn(),
-		onBack: vi.fn(),
+
 		onCreate: vi.fn().mockReturnValue({ ok: true, id: 'new' }),
 		onRename: vi.fn().mockReturnValue({ ok: true }),
 		onDelete: vi.fn(),
@@ -106,16 +106,15 @@ async function confirmPicker(picker: HTMLElement) {
 }
 
 describe('ScenariosPage', () => {
-	it('titles the view, counts scenarios and returns to More', async () => {
+	it('titles the view and counts scenarios', () => {
 		const view = props([gaming])
 		render(<ScenariosPage {...view} />)
 
 		const page = screen.getByRole('region', { name: 'Scenarios' })
 		expect(page).toHaveTextContent('1 scenario')
-		await userEvent.click(
-			screen.getByRole('button', { name: 'Back to More' }),
-		)
-		expect(view.onBack).toHaveBeenCalled()
+		expect(
+			screen.queryByRole('button', { name: 'Back to More' }),
+		).not.toBeInTheDocument()
 	})
 
 	it('leaves the launcher shortcut unadvertised over the list', () => {

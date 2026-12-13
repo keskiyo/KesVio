@@ -15,7 +15,7 @@ export function CardIcon({
 }: CardIconProps) {
 	return (
 		<span
-			className={`app-card-icon relative grid shrink-0 place-items-center rounded-xl bg-white/52 shadow-(--shadow-app-icon) ring-1 ring-inset ${TONE_RING[tone]}`}
+			className={`app-card-icon relative grid shrink-0 place-items-center rounded-xl bg-(--surface-raised) shadow-(--shadow-app-icon) ring-1 ring-inset ${TONE_RING[tone]}`}
 		>
 			<span
 				className={

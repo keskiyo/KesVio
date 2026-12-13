@@ -133,8 +133,7 @@ export function buildMoreDestinations({
 		{
 			view: 'backup_restore',
 			label: 'Backup & Restore',
-			description: 'Export, import or recover your KesVio preferences.',
-			status: 'Export · Import · Local recovery',
+			description: 'Export, import or recover preferences.',
 			icon: DatabaseBackup,
 		},
 	]

@@ -57,11 +57,11 @@ export function PublisherGroup({
 				data-launch-target=""
 				aria-label={`${label}, ${apps.length} apps`}
 				onClick={() => setOpen(true)}
-				className="app-card app-card-tile app-card-glass flex flex-col items-center justify-center gap-2 border border-white/85 px-2 text-center focus-visible:outline-2 focus-visible:outline-(--accent-strong)"
+				className="app-card app-card-tile app-card-glass app-card-face flex flex-col items-center justify-center border border-(--border-neutral) text-center focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-(--accent-strong)"
 			>
 				<span
 					aria-hidden="true"
-					className={`publisher-preview relative grid size-12 shrink-0 place-items-center rounded-xl p-1.5 ${icons.length > 1 ? 'grid-cols-2 grid-rows-2 gap-1' : ''}`}
+					className={`publisher-preview app-card-icon relative grid shrink-0 place-items-center rounded-xl p-1.5 ${icons.length > 1 ? 'grid-cols-2 grid-rows-2 gap-1' : ''}`}
 				>
 					{icons.length ? (
 						icons.map(icon => (
@@ -74,7 +74,10 @@ export function PublisherGroup({
 							/>
 						))
 					) : (
-						<AppWindow size={24} aria-hidden="true" />
+						<AppWindow
+							className="app-card-icon-image"
+							aria-hidden="true"
+						/>
 					)}
 					<span className="publisher-stack-mark" />
 				</span>

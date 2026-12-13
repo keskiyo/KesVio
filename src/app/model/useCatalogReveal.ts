@@ -25,11 +25,8 @@ export function useCatalogReveal(
 	}, [active, request])
 
 	function reveal(id: string) {
-		const target = catalog.resolveCatalogTarget(id)
-		if (!target) return
-		const { app, view } = target
-		if (view === 'all' && state.collapsedCategories.includes(app.category))
-			state.toggleCategory(app.category)
+		const view = catalog.resolveCatalogTarget(id)
+		if (!view) return
 		if (state.query) state.setQuery('')
 		if (state.activeSavedFilterId) state.selectSavedFilter(null)
 		setRequest({ id, view })

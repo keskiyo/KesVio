@@ -1,3 +1,4 @@
+import { categoryViewId } from '../../../../entities/app'
 import { AuxiliaryGrid } from '../AuxiliaryGrid/AuxiliaryGrid'
 import { FavoritesGrid } from '../FavoritesGrid/FavoritesGrid'
 import { HiddenGrid } from '../HiddenGrid'
@@ -34,7 +35,6 @@ export function CatalogGrid(props: AppGridProps & { emptySearch?: ReactNode }) {
 				apps={props.apps}
 				hasQuery={props.hasQuery}
 				emptySearch={props.emptySearch}
-				onBack={props.onBack}
 				favoriteAppIds={props.favoriteAppIds}
 				categories={props.categories}
 				categoryOrder={props.categoryOrder}
@@ -56,7 +56,6 @@ export function CatalogGrid(props: AppGridProps & { emptySearch?: ReactNode }) {
 				apps={props.apps}
 				hasQuery={props.hasQuery}
 				emptySearch={props.emptySearch}
-				onBack={props.onBack}
 				favoriteAppIds={props.favoriteAppIds}
 				categories={props.categories}
 				categoryOrder={props.categoryOrder}
@@ -71,7 +70,12 @@ export function CatalogGrid(props: AppGridProps & { emptySearch?: ReactNode }) {
 		)
 	if (props.activeView === 'installers_docs')
 		return <InstallersDocsGrid {...props} />
-	if (props.apps.length) return <CategoryList {...props} />
+	const category = categoryViewId(props.activeView)
+	if (
+		props.apps.length ||
+		(!props.hasQuery && props.categories.some(item => item.id === category))
+	)
+		return <CategoryList {...props} />
 	return props.emptySearch ?? <EmptyState hasQuery={props.hasQuery} />
 }
 import type { ReactNode } from 'react'

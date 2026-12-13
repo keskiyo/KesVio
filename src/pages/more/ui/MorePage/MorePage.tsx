@@ -1,6 +1,6 @@
-import { WandSparkles } from 'lucide-react'
 import { buildMoreDestinations, catalogHealthLine } from './data'
 import { MoreCard } from './MoreCard'
+import { MoreMaintenance } from './MoreMaintenance'
 import { MoreRecentList } from './MoreRecentList'
 import type { MorePageProps } from './types'
 
@@ -37,41 +37,29 @@ export function MorePage({
 	)
 
 	return (
-		<section aria-labelledby="more-title" className="mx-auto max-w-5xl">
-			<header className="mb-8 flex items-start gap-3">
-				<WandSparkles
-					aria-hidden="true"
-					className="mt-0.5 shrink-0"
-					size={28}
-				/>
-				<div>
-					<h1 id="more-title" className="text-2xl font-semibold">
-						More
-					</h1>
-					<p className="mt-1 text-sm text-(--text-muted)">
-						Catalog views and tools.
-					</p>
-				</div>
-			</header>
-			<div className="grid gap-3 lg:grid-cols-2">
-				{primary.map(destination => (
-					<MoreCard
-						key={destination.view}
-						destination={destination}
-						onSelect={onSelectView}
-					/>
-				))}
-			</div>
-			{recentApps.length > 0 && <MoreRecentList entries={recentApps} />}
-			<section aria-labelledby="more-maintenance-title" className="mt-8">
+		<section
+			aria-labelledby="more-title"
+			className="@container mx-auto max-w-5xl"
+		>
+			<h1
+				id="more-title"
+				className="sr-only text-xl font-semibold min-[1024px]:not-sr-only min-[1024px]:mb-4"
+			>
+				More
+			</h1>
+			<MoreMaintenance
+				destinations={maintenance}
+				onSelect={onSelectView}
+			/>
+			<section aria-labelledby="more-catalog-title">
 				<h2
-					id="more-maintenance-title"
-					className="mb-3 text-base font-semibold"
+					id="more-catalog-title"
+					className="mb-2 text-sm font-semibold"
 				>
-					Maintenance
+					Catalog
 				</h2>
-				<div className="grid gap-3 lg:grid-cols-2">
-					{maintenance.map(destination => (
+				<div className="grid divide-y divide-(--shell-divider) overflow-hidden rounded-xl border border-(--border-neutral) bg-(--surface-panel) @min-[40rem]:grid-cols-2 @min-[40rem]:items-start @min-[40rem]:gap-3 @min-[40rem]:divide-y-0 @min-[40rem]:overflow-visible @min-[40rem]:rounded-none @min-[40rem]:border-0 @min-[40rem]:bg-transparent">
+					{primary.map(destination => (
 						<MoreCard
 							key={destination.view}
 							destination={destination}
@@ -80,6 +68,7 @@ export function MorePage({
 					))}
 				</div>
 			</section>
+			{recentApps.length > 0 && <MoreRecentList entries={recentApps} />}
 		</section>
 	)
 }

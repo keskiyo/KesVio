@@ -13,6 +13,7 @@ export function SortableNavigationCategory({
 	category,
 	count,
 	label,
+	active = false,
 	accent: customAccent,
 	disconnected = false,
 	isDragPreviewActive = false,
@@ -43,6 +44,7 @@ export function SortableNavigationCategory({
 		<button
 			type="button"
 			aria-label={disconnected ? `${label}, drive not connected` : label}
+			aria-current={active ? 'page' : undefined}
 			title={`${disconnected ? 'Drive not connected. ' : ''}Click or press Enter to open, drag or press Space to reorder`}
 			onClick={() => onSelect(category)}
 			onPointerMove={spotlight.onPointerMove}
@@ -50,7 +52,7 @@ export function SortableNavigationCategory({
 			onPointerLeave={spotlight.onPointerLeave}
 			style={style}
 			data-category-accent={accent}
-			className={`${navigationCategoryRowClass} cursor-grab touch-none transition-[background-color,border-color,box-shadow,transform] hover:bg-(--surface-raised) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent-strong) active:cursor-grabbing motion-reduce:transition-none ${isDragPreviewActive ? 'opacity-0' : ''}`}
+			className={`${navigationCategoryRowClass} cursor-grab touch-none transition-[background-color,border-color,box-shadow,transform] hover:bg-(--surface-raised) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent-strong) active:cursor-grabbing aria-[current=page]:bg-(--utility-accent) motion-reduce:transition-none ${isDragPreviewActive ? 'opacity-0' : ''}`}
 			{...attributes}
 			{...listeners}
 			ref={node => {

@@ -16,7 +16,6 @@ export interface CatalogHealthPageProps {
 	onRefresh(): Promise<void>
 	onPreviewDiagnostics(): Promise<string>
 	onExportDiagnostics(): Promise<boolean>
-	onBack(): void
 }
 
 export interface CatalogHealthSummaryProps {

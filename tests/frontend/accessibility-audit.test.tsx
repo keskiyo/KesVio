@@ -141,23 +141,19 @@ describe('accessibility audit — audit-cycle flows', () => {
 		})
 	})
 
-	it('opens the filter editor from the drawer with focus on the name and returns focus to the New filter button', async () => {
+	it('opens the filter editor from Filters and returns focus to the catalog trigger', async () => {
 		renderApp()
 		await screen.findByText('Steam')
-		await userEvent.click(
-			screen.getByRole('button', { name: 'Open navigation' }),
-		)
-		const navigation = screen.getByRole('dialog', {
-			name: 'App navigation',
+		const trigger = screen.getByRole('button', { name: 'Filters' })
+		await userEvent.click(trigger)
+		const filters = screen.getByRole('dialog', {
+			name: 'Filters',
 		})
-		const create = within(navigation).getByRole('button', {
+		const create = within(filters).getByRole('button', {
 			name: 'New filter',
 		})
 		await userEvent.click(create)
 
-		// The editor opens over the drawer, which is a modal of its own. Only the topmost modal
-		// may trap Tab or answer Escape: before, Shift+Tab pulled focus into the drawer behind
-		// the editor and one Escape closed both, leaving focus on the body.
 		const dialog = await screen.findByRole('dialog', { name: 'New filter' })
 		expect(dialog).toHaveAttribute('aria-modal', 'true')
 		expect(
@@ -175,9 +171,9 @@ describe('accessibility audit — audit-cycle flows', () => {
 			screen.queryByRole('dialog', { name: 'New filter' }),
 		).not.toBeInTheDocument()
 		expect(
-			screen.getByRole('dialog', { name: 'App navigation' }),
-		).toBeInTheDocument()
-		expect(create).toHaveFocus()
+			screen.queryByRole('dialog', { name: 'Filters' }),
+		).not.toBeInTheDocument()
+		expect(trigger).toHaveFocus()
 
 		await userEvent.keyboard('{Escape}')
 		expect(

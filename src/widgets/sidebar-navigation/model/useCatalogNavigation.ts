@@ -1,16 +1,22 @@
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import type { AppView } from '../../../entities/app'
 import type { AppCategory } from '../../../entities/category'
-import { INSTALLERS_DOCS_CATEGORY } from '../../../entities/app'
+import {
+	categoryView,
+	categoryViewId,
+	INSTALLERS_DOCS_CATEGORY,
+} from '../../../entities/app'
 import {
 	scrollBehavior,
 	useCategoryScrollAlignment,
 } from './useCategoryScrollAlignment'
 import { restoreViewScroll } from './restoreViewScroll'
 import { useViewHistory } from './useViewHistory'
+import { isMoreDestination } from './isMoreDestination'
 
 interface CatalogNavigationOptions {
 	collapsedCategories: AppCategory[]
+	categoryOrder?: readonly AppCategory[]
 	activeView?: AppView
 	setActiveView(view: AppView): void
 	toggleCategory(category: AppCategory): void
@@ -20,6 +26,7 @@ interface CatalogNavigationOptions {
 
 export function useCatalogNavigation({
 	collapsedCategories,
+	categoryOrder,
 	activeView,
 	setActiveView,
 	toggleCategory,
@@ -29,8 +36,28 @@ export function useCatalogNavigation({
 	const alignment = useCategoryScrollAlignment(isCatalogReady)
 	const shownView = useRef(activeView)
 	const { alignTo, cancel, isPending } = alignment
-	const history = useViewHistory(activeView, setActiveView)
+	const isViewAvailable = useCallback(
+		(view: AppView) => {
+			const category = categoryViewId(view)
+			return (
+				category === null ||
+				!categoryOrder ||
+				categoryOrder.includes(category)
+			)
+		},
+		[categoryOrder],
+	)
+	const history = useViewHistory(activeView, setActiveView, isViewAvailable)
 	const { visit, back, returnTo, canGoBack, restore } = history
+	const backFallback =
+		activeView && isMoreDestination(activeView) ? 'more' : undefined
+
+	useLayoutEffect(() => {
+		if (activeView && !isViewAvailable(activeView)) {
+			cancel()
+			returnTo('all')
+		}
+	}, [activeView, cancel, isViewAvailable, returnTo])
 
 	useLayoutEffect(() => {
 		if (shownView.current === activeView) return
@@ -57,18 +84,9 @@ export function useCatalogNavigation({
 
 	const goBack = useCallback(() => {
 		cancel()
-		back()
+		back(backFallback)
 		closeDrawer()
-	}, [back, cancel, closeDrawer])
-
-	const returnToView = useCallback(
-		(view: AppView) => {
-			cancel()
-			returnTo(view)
-			closeDrawer()
-		},
-		[cancel, closeDrawer, returnTo],
-	)
+	}, [back, backFallback, cancel, closeDrawer])
 
 	const goHome = useCallback(() => {
 		cancel()
@@ -86,7 +104,7 @@ export function useCatalogNavigation({
 				closeDrawer()
 				return
 			}
-			visit('all')
+			visit(categoryView(category))
 			if (collapsedCategories.includes(category)) toggleCategory(category)
 			closeDrawer()
 			alignTo(category, activeView === 'all')
@@ -106,8 +124,7 @@ export function useCatalogNavigation({
 		selectView,
 		goHome,
 		selectCategory,
-		canGoBack,
+		canGoBack: canGoBack || backFallback !== undefined,
 		goBack,
-		returnTo: returnToView,
 	}
 }

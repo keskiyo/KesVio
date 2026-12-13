@@ -37,6 +37,7 @@ export interface AppShellChromeProps {
 	update?: UpdatePillProps | null
 	installedVersion?: string | null
 	onGoBack?: () => void
+	onGoHome(): void
 	systemClient: Pick<SystemClient, 'openInstalledCopy'>
 	onDismissStaleCopy: () => void
 }

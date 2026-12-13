@@ -62,7 +62,7 @@ function renderPage(overrides: Partial<CatalogHealthPageProps> = {}) {
 			.fn()
 			.mockResolvedValue('<diagnostics redacted="true" />'),
 		onExportDiagnostics: vi.fn().mockResolvedValue(true),
-		onBack: vi.fn(),
+
 		...overrides,
 	}
 	const view = render(<CatalogHealthPage {...props} />)
@@ -100,14 +100,11 @@ describe('CatalogHealthPage', () => {
 		).not.toBeInTheDocument()
 		expect(screen.queryByText(/all up to date/i)).not.toBeInTheDocument()
 	})
-	it('returns to More from a header that carries no count', async () => {
-		const { props } = renderPage()
-
-		await userEvent.click(
-			screen.getByRole('button', { name: 'Back to More' }),
-		)
-
-		expect(props.onBack).toHaveBeenCalledOnce()
+	it('shows the diagnostics title without a catalog count', () => {
+		renderPage()
+		expect(
+			screen.queryByRole('button', { name: 'Back to More' }),
+		).not.toBeInTheDocument()
 		const header = screen
 			.getByRole('heading', { name: 'Catalog Health' })
 			.closest('header')!

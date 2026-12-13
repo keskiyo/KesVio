@@ -1,11 +1,25 @@
 use super::super::model::{TrayFavorite, TrayScenario};
 
 pub(super) const MAX_LABEL_CHARS: usize = 40;
+const MAX_PIN_LABEL_CHARS: usize = 30;
+const UNAVAILABLE_SUFFIX: &str = " (Unavailable)";
 pub(super) const FALLBACK_LABEL: &str = "Scenario";
 pub(super) const FAVORITE_MARK: &str = "★ ";
 pub(super) const PLAIN_MARK: &str = "☆ ";
 
 pub(in crate::lifecycle::tray) fn sanitize_label(name: &str) -> String {
+    sanitize_label_with_limit(name, MAX_LABEL_CHARS)
+}
+
+pub(super) fn pin_label(name: &str, available: bool) -> String {
+    if available {
+        return sanitize_label_with_limit(name, MAX_PIN_LABEL_CHARS);
+    }
+    let name = sanitize_label_with_limit(name, MAX_PIN_LABEL_CHARS - UNAVAILABLE_SUFFIX.len());
+    format!("{name}{UNAVAILABLE_SUFFIX}")
+}
+
+fn sanitize_label_with_limit(name: &str, limit: usize) -> String {
     let collapsed = name
         .split_whitespace()
         .collect::<Vec<_>>()
@@ -13,11 +27,8 @@ pub(in crate::lifecycle::tray) fn sanitize_label(name: &str) -> String {
         .chars()
         .filter(|character| !character.is_control())
         .collect::<String>();
-    let trimmed = if collapsed.chars().count() > MAX_LABEL_CHARS {
-        let kept = collapsed
-            .chars()
-            .take(MAX_LABEL_CHARS - 1)
-            .collect::<String>();
+    let trimmed = if collapsed.chars().count() > limit {
+        let kept = collapsed.chars().take(limit - 1).collect::<String>();
         format!("{}…", kept.trim_end())
     } else {
         collapsed

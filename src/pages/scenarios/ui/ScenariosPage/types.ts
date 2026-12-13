@@ -23,7 +23,6 @@ export interface ScenariosPageProps {
 	createRequested?: boolean
 	setupScenarioId?: string | null
 	onCreateRequestHandled?(): void
-	onBack(): void
 	onCreate(
 		name: string,
 	): { ok: true; id: string } | { ok: false; error: string }

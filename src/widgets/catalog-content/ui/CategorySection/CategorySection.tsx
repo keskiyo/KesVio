@@ -1,18 +1,15 @@
 import { Trash2 } from 'lucide-react'
-import { useContext, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { CatalogAppCard } from '../CatalogAppCard/CatalogAppCard'
 import { CategoryNameEditor } from '../../../../features/manage-category'
 import { isDriveCategoryId } from '../../../../entities/category'
-import { useProgressiveList } from '../../../../shared/hooks/useProgressiveList'
 import { DANGER_ICON_BUTTON } from '../../../../shared/ui/buttonVariants'
 import { CollapsiblePanel } from '../../../../shared/ui/CollapsiblePanel'
 import { ConfirmDialog } from '../../../../shared/ui/ConfirmDialog'
 import { CategoryHeader } from './CategoryHeader'
-import { PublisherGroup } from './PublisherGroup'
-import { groupByPublisher } from './publisherGroups'
+import { CategoryCards } from './CategoryCards'
 import type { AppInfo } from '../../../../entities/app'
 import type { CategorySectionProps } from './types'
-import { CatalogRevealContext } from '../../model/catalogRevealContext'
 
 export function CategorySection({
 	category,
@@ -24,6 +21,7 @@ export function CategorySection({
 	collapsed,
 	favoriteIds,
 	onToggle,
+	onViewAll,
 	onToggleFavorite,
 	onLaunch,
 	onMoveApp,
@@ -47,22 +45,6 @@ export function CategorySection({
 		)
 	const [editing, setEditing] = useState(false)
 	const [deleting, setDeleting] = useState(false)
-	const items = useMemo(
-		() =>
-			groupPublishers
-				? groupByPublisher(apps)
-				: apps.map(app => ({ kind: 'app' as const, app })),
-		[apps, groupPublishers],
-	)
-	const revealId = useContext(CatalogRevealContext)
-	const revealIndex = revealId
-		? items.findIndex(item =>
-				item.kind === 'app'
-					? item.app.id === revealId
-					: item.apps.some(app => app.id === revealId),
-			)
-		: -1
-	const cards = useProgressiveList(items, revealIndex)
 	const renderApp = (app: AppInfo) => (
 		<CatalogAppCard
 			key={app.id}
@@ -123,30 +105,13 @@ export function CategorySection({
 				)}
 			</div>
 			<CollapsiblePanel open={!collapsed}>
-				<div>
-					<div className="app-card-grid">
-						{cards.visible.map(item =>
-							item.kind === 'app' ? (
-								renderApp(item.app)
-							) : (
-								<PublisherGroup
-									key={item.key}
-									publisher={item.publisher}
-									apps={item.apps}
-									revealAppId={revealId}
-									renderApp={renderApp}
-								/>
-							),
-						)}
-					</div>
-					{cards.hasMore && (
-						<div
-							ref={cards.sentinelRef}
-							aria-hidden="true"
-							className="h-1"
-						/>
-					)}
-				</div>
+				<CategoryCards
+					apps={apps}
+					label={label}
+					groupPublishers={groupPublishers}
+					onViewAll={onViewAll}
+					renderApp={renderApp}
+				/>
 			</CollapsiblePanel>
 			{deleting && (
 				<ConfirmDialog

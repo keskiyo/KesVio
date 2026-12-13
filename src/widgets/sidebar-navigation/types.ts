@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import type { AppView, SavedFilter } from '../../entities/app'
+import type { AppView } from '../../entities/app'
 import type {
 	AppCategory,
 	CategoryDefinition,
@@ -10,14 +10,6 @@ import type { UpdatePillProps } from '../../features/update-app'
 export type CreateCategoryResult =
 	{ ok: true; id: string } | { ok: false; error: string }
 
-export interface SavedFiltersNavigation {
-	filters: SavedFilter[]
-	activeId: string | null
-	onSelect(id: string | null): void
-	onCreate(): void
-	onDelete(id: string): void
-}
-
 export interface AppNavigationProps {
 	categoryOrder: AppCategory[]
 	categories: CategoryDefinition[]
@@ -26,7 +18,6 @@ export interface AppNavigationProps {
 	appCount: number
 	favoriteCount: number
 	favoriteScenarioCount?: number
-	savedFilters?: SavedFiltersNavigation
 	onSelectView(view: AppView): void
 	onSelectCategory(category: AppCategory): void
 	onCreateCategory(
@@ -44,7 +35,6 @@ export interface AppDrawerProps {
 	appCount: number
 	favoriteCount: number
 	favoriteScenarioCount?: number
-	savedFilters?: SavedFiltersNavigation
 	triggerRef: RefObject<HTMLButtonElement>
 	identity: NavigationIdentityDetails
 	onGoHome(): void
@@ -57,8 +47,7 @@ export interface AppDrawerProps {
 }
 
 export interface AppSidebarProps extends AppNavigationProps {
-	identity: NavigationIdentityDetails
-	onGoHome(): void
+	onOpenQuickLaunch(): void
 }
 
 export interface NavigationIdentityDetails {
@@ -79,6 +68,7 @@ export interface CategoryDragOverlayProps {
 }
 
 export interface SortableNavigationCategoryProps extends CategoryDragOverlayProps {
+	active?: boolean
 	isDragPreviewActive?: boolean
 	onSelect(category: AppCategory): void
 }

@@ -1,0 +1,59 @@
+.app-version-group {
+	--version-disclosure-duration: 210ms;
+	align-self: start;
+	min-inline-size: 0;
+	container: app-version-group / inline-size;
+}
+
+.app-version-branch {
+	--motion-medium: var(--version-disclosure-duration);
+}
+
+.app-version-children {
+	--version-connector-width: 14px;
+	--version-row-gap: 0.625rem;
+	display: grid;
+	gap: var(--version-row-gap);
+	padding-block-start: var(--version-row-gap);
+	padding-inline-start: 23px;
+}
+
+.app-version-children > .app-card-row {
+	animation: none;
+}
+
+.app-version-children > .app-card-row::before,
+.app-version-children > .app-card-row::after {
+	content: '';
+	position: absolute;
+	inset-inline-end: 100%;
+	inline-size: var(--version-connector-width);
+	pointer-events: none;
+}
+
+.app-version-children > .app-card-row::before {
+	inset-block: calc(-1 * var(--version-row-gap) - 2px) -2px;
+	border-inline-start: 1px solid var(--text-subtle);
+}
+
+.app-version-children > .app-card-row:last-child::before {
+	inset-block-end: 50%;
+}
+
+.app-version-children > .app-card-row::after {
+	inset-block-start: 50%;
+	border-block-start: 1px solid var(--text-subtle);
+}
+
+@container app-version-group (max-width: 23rem) {
+	.app-card-row {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.app-row-actions {
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		margin-inline-start: 0.5rem;
+		padding-block-end: 0.5rem;
+	}
+}

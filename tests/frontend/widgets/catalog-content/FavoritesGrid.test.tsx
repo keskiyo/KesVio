@@ -73,6 +73,7 @@ function props(apps: AppInfo[], scenarios: Scenario[] = []) {
 			runningId: null,
 			isScenarioRunning: false,
 			onRun: vi.fn(),
+			onSetup: vi.fn(),
 			onToggleFavorite: vi.fn(),
 		},
 		onToggleFavorite: vi.fn(),
@@ -215,6 +216,22 @@ describe('FavoritesGrid', () => {
 
 		expect(view.favoriteScenarios.onToggleFavorite).toHaveBeenCalledWith(
 			'gaming',
+		)
+	})
+
+	it('opens setup for the selected favorite scenario', async () => {
+		const view = props([], [gaming, work])
+		render(<FavoritesGrid {...view} />)
+
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Work 1 launch · 0 close' }),
+		)
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Configure Work' }),
+		)
+
+		expect(view.favoriteScenarios.onSetup).toHaveBeenCalledExactlyOnceWith(
+			'work',
 		)
 	})
 

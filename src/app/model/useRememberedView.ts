@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import type { AppView } from '../../entities/app'
+import { categoryViewId, type AppView } from '../../entities/app'
 
 const LAST_VIEW_KEY = 'kesvio.last-view'
 
-const REMEMBERED_VIEWS: Record<AppView, true> = {
+const REMEMBERED_VIEWS: Record<Exclude<AppView, `category:${string}`>, true> = {
 	all: true,
 	favorites: true,
 	more: true,
@@ -34,7 +34,10 @@ function readLastView(): AppView | null {
 
 function rememberView(view: AppView) {
 	try {
-		globalThis.localStorage?.setItem(LAST_VIEW_KEY, view)
+		globalThis.localStorage?.setItem(
+			LAST_VIEW_KEY,
+			categoryViewId(view) === null ? view : 'all',
+		)
 	} catch (ignored) {
 		void ignored
 	}

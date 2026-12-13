@@ -10,6 +10,7 @@ export function FavoriteScenarioList({
 	runningId,
 	isScenarioRunning,
 	onRun,
+	onSetup,
 	onToggleFavorite,
 }: FavoriteScenarioListProps) {
 	const [expanded, setExpanded] = useState<string[]>([])
@@ -44,6 +45,7 @@ export function FavoriteScenarioList({
 						isScenarioRunning={isScenarioRunning}
 						onToggle={toggle}
 						onRun={onRun}
+						onSetup={onSetup}
 						onToggleFavorite={onToggleFavorite}
 					/>
 				))}

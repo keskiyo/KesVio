@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../../../src/app/App'
+import { preloadSecondaryPages } from '../../../src/app/layout/lazyPages'
 import { PREFERENCES_KEY } from '../../../src/app/store/preferences'
 import { createAppStore } from '../../../src/app/store/appStore'
 import type {
@@ -148,7 +149,8 @@ function setDesktopNavigation(matches: boolean) {
 describe('App', () => {
 	it('opens and focuses the exact empty scenario selected from More', async () => {
 		const { client, store } = renderApp()
-		act(() => {
+		await act(async () => {
+			await preloadSecondaryPages()
 			store.getState().createScenario('Other setup')
 			store.getState().createScenario('Travel setup')
 			store.getState().setActiveView('more')
@@ -172,9 +174,7 @@ describe('App', () => {
 		expect(store.getState().scenarios).toHaveLength(2)
 		expect(client.launchApp).not.toHaveBeenCalled()
 		expect(client.closeApps).not.toHaveBeenCalled()
-		await userEvent.click(
-			screen.getByRole('button', { name: 'Back to More' }),
-		)
+		await userEvent.click(screen.getByRole('button', { name: 'Go back' }))
 		expect(
 			await screen.findByRole('heading', { name: 'More' }),
 		).toBeInTheDocument()
@@ -285,7 +285,7 @@ describe('App', () => {
 		expect(settings).toHaveTextContent('Settings')
 	})
 
-	it('opens All Apps and closes the drawer when a saved filter is selected', async () => {
+	it('opens All Apps and closes the filter picker when a saved filter is selected', async () => {
 		const { store } = renderApp()
 		await screen.findByText('Steam')
 		let filterId = ''
@@ -296,18 +296,14 @@ describe('App', () => {
 			if (!result.ok) throw new Error(result.error)
 			filterId = result.id
 			store.getState().selectSavedFilter(null)
-			store.getState().setActiveView('more')
+			store.getState().setActiveView('favorites')
 		})
-		expect(
-			await screen.findByRole('heading', { name: 'More' }),
-		).toBeInTheDocument()
+		expect(store.getState().activeView).toBe('favorites')
 
+		await userEvent.click(screen.getByRole('button', { name: 'Filters' }))
+		const picker = screen.getByRole('dialog', { name: 'Filters' })
 		await userEvent.click(
-			screen.getByRole('button', { name: 'Open navigation' }),
-		)
-		const drawer = screen.getByRole('dialog', { name: 'App navigation' })
-		await userEvent.click(
-			within(drawer).getByRole('button', { name: 'Work' }),
+			within(picker).getByRole('button', { name: 'Work' }),
 		)
 
 		await waitFor(() => {
@@ -315,10 +311,10 @@ describe('App', () => {
 			expect(store.getState().activeSavedFilterId).toBe(filterId)
 		})
 		expect(
-			screen.queryByRole('dialog', { name: 'App navigation' }),
+			screen.queryByRole('dialog', { name: 'Filters' }),
 		).not.toBeInTheDocument()
 		expect(
-			screen.queryByRole('heading', { name: 'More' }),
+			screen.queryByRole('heading', { name: 'Favorites' }),
 		).not.toBeInTheDocument()
 		expect(screen.getByText('Steam')).toBeVisible()
 	})
@@ -499,30 +495,32 @@ describe('App', () => {
 		)
 	})
 
-	// The brand divider and the header divider form one line across the window. A fixed height
-	// cannot keep them together, because an active saved filter grows the header by a chip row;
-	// sharing the first row of one grid through subgrid does.
-	it('shares the first shell row between the navigation brand and the catalog header', async () => {
+	it('keeps the catalog header and scrolling content aligned beside the desktop rail', async () => {
 		setDesktopNavigation(true)
 		renderApp()
 		await screen.findByRole('button', { name: 'Launch Steam' })
 		const sidebar = screen.getByRole('complementary')
 		const canvas = document.querySelector('.catalog-canvas')
 
-		// Each subgrid column also needs an explicit minmax(0, 1fr) track: its implicit auto column
-		// grows to the nowrap width of its content. A long saved-filter name widened the sidebar
-		// past 280 px and clipped its delete buttons; the status line plus the filter chip pushed
-		// the scan button off a 446 px window.
-		for (const column of [sidebar, canvas])
-			expect(column).toHaveClass(
-				'row-span-2',
-				'grid-rows-subgrid',
-				'grid-cols-[minmax(0,1fr)]',
-			)
+		expect(sidebar).toHaveClass('row-span-2')
+		expect(canvas).toHaveClass(
+			'row-span-2',
+			'grid-rows-subgrid',
+			'grid-cols-[minmax(0,1fr)]',
+		)
 		expect(canvas?.firstElementChild).toBe(screen.getByRole('banner'))
-		expect(sidebar.firstElementChild).toContainElement(
+		expect(document.querySelector('.app-titlebar')).toContainElement(
 			screen.getByRole('button', { name: 'Go to All Apps' }),
 		)
+		const launch = within(sidebar).getByRole('button', {
+			name: 'Quick launch',
+		})
+		await userEvent.click(launch)
+		expect(
+			await screen.findByRole('combobox', {
+				name: 'Quick launch search',
+			}),
+		).toHaveFocus()
 	})
 
 	it('keeps the sticky catalog header flat', async () => {
@@ -546,7 +544,7 @@ describe('App', () => {
 		expect(catalogScroll).toContainElement(catalogMain)
 	})
 
-	it('pads every view with the same page margins', async () => {
+	it('keeps catalog margins and reduces the top gap in More', async () => {
 		setDesktopNavigation(true)
 		renderApp()
 		const launch = await screen.findByRole('button', {
@@ -563,7 +561,7 @@ describe('App', () => {
 			(await screen.findByRole('heading', { name: 'More' })).closest(
 				'main',
 			),
-		).toHaveClass('px-5', 'pt-7', 'pb-12', 'sm:px-8')
+		).toHaveClass('px-5', 'pt-4', 'pb-12', 'sm:px-8')
 	})
 
 	// A merged record keeps its canonical identity but can lose its preference identity, and the
@@ -684,18 +682,27 @@ describe('App', () => {
 		expect(info).not.toHaveBeenCalled()
 	})
 
-	// The search field is part of the shell, so it accepted input on pages that never filter
-	// anything: the status line answered "0 matches" and the query silently waited for a return
-	// to the catalog.
-	it('returns to the catalog when a query is typed on another page', async () => {
-		setDesktopNavigation(true)
+	it('opens and focuses catalog search from the compact More toolbar', async () => {
+		setDesktopNavigation(false)
 		renderApp()
 		await screen.findByRole('heading', { name: 'Games' })
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Open navigation' }),
+		)
 		await userEvent.click(screen.getByRole('button', { name: /^More/ }))
 		expect(
 			await screen.findByRole('heading', { name: 'More' }),
 		).toBeInTheDocument()
 
+		expect(
+			screen.queryByRole('textbox', { name: 'Search applications' }),
+		).not.toBeInTheDocument()
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Search catalog' }),
+		)
+		expect(
+			screen.getByRole('textbox', { name: 'Search applications' }),
+		).toHaveFocus()
 		await userEvent.type(
 			screen.getByRole('textbox', { name: 'Search applications' }),
 			'steam',
@@ -705,6 +712,55 @@ describe('App', () => {
 			await screen.findByRole('button', { name: 'Launch Steam' }),
 		).toBeInTheDocument()
 	})
+
+	it('uses the same search field on desktop utility pages and returns to the previous page', async () => {
+		setDesktopNavigation(true)
+		const { store } = renderApp()
+		await screen.findByRole('heading', { name: 'Games' })
+		const search = screen.getByRole('textbox', {
+			name: 'Search applications',
+		})
+		await userEvent.click(screen.getByRole('button', { name: 'Settings' }))
+		expect(
+			screen.getByRole('textbox', { name: 'Search applications' }),
+		).toBe(search)
+		expect(
+			screen.queryByRole('button', { name: 'Search catalog' }),
+		).not.toBeInTheDocument()
+		await userEvent.type(search, 'steam')
+		expect(
+			await screen.findByRole('button', { name: 'Launch Steam' }),
+		).toBeVisible()
+		await userEvent.click(screen.getByRole('button', { name: 'Go back' }))
+		expect(store.getState().activeView).toBe('settings')
+	})
+
+	it.each([false, true])(
+		'returns to the top and restores search focus from More (desktop: %s)',
+		async desktop => {
+			setDesktopNavigation(desktop)
+			const { store } = renderApp()
+			await act(async () => {
+				await preloadSecondaryPages()
+				store.getState().setActiveView('more')
+			})
+			const scroller = document.getElementById('catalog-scroll')!
+			act(() => {
+				scroller.scrollTop = 320
+				scroller.dispatchEvent(new Event('scroll'))
+			})
+			screen.getByRole('button', { name: 'Back to top' }).focus()
+			await userEvent.keyboard('{Enter}')
+			expect(Element.prototype.scrollTo).toHaveBeenLastCalledWith({
+				top: 0,
+				behavior: expect.stringMatching(/^(instant|smooth)$/),
+			})
+			const focusTarget = desktop
+				? screen.getByRole('textbox', { name: 'Search applications' })
+				: screen.getByRole('button', { name: 'Search catalog' })
+			expect(focusTarget).toHaveFocus()
+		},
+	)
 
 	// The two tool pages under More hold no application list, so they must replace the catalog
 	// entirely and take the reader back to More, not to the last catalog view.
@@ -731,9 +787,7 @@ describe('App', () => {
 			screen.getByRole('button', { name: 'Preview redacted log' }),
 		)
 		expect(systemClient.previewDiagnosticsLog).toHaveBeenCalledOnce()
-		await userEvent.click(
-			screen.getByRole('button', { name: 'Back to More' }),
-		)
+		await userEvent.click(screen.getByRole('button', { name: 'Go back' }))
 		expect(store.getState().activeView).toBe('more')
 
 		await userEvent.click(
@@ -746,9 +800,7 @@ describe('App', () => {
 		expect(
 			screen.queryByRole('button', { name: 'Launch Steam' }),
 		).not.toBeInTheDocument()
-		await userEvent.click(
-			screen.getByRole('button', { name: 'Back to More' }),
-		)
+		await userEvent.click(screen.getByRole('button', { name: 'Go back' }))
 		expect(store.getState().activeView).toBe('more')
 	})
 
@@ -825,7 +877,51 @@ describe('App', () => {
 		expect(query).toHaveValue('rarequestnew')
 	})
 
-	it('opens the collapsed publisher group and focuses the exact same-named scan change', async () => {
+	it('opens View all through history and searches apps outside the category preview', async () => {
+		const games = Array.from({ length: 10 }, (_, index) =>
+			app({
+				id: `game-${index}`,
+				name: `Test Game ${index}`,
+				path: `C:\\Game${index}.exe`,
+				category: 'games',
+			}),
+		)
+		const { store } = renderApp({
+			getApps: vi.fn().mockResolvedValue({
+				apps: [...apps, ...games],
+				hasCache: true,
+			}),
+		})
+		const target = 'Launch Test Game 9'
+		await screen.findByRole('button', { name: 'Launch Steam' })
+		expect(screen.queryByRole('button', { name: target })).toBeNull()
+		screen.getByRole('button', { name: 'View all Games apps' }).focus()
+		await userEvent.keyboard('{Enter}')
+		expect(store.getState().activeView).toBe('category:games')
+		expect(screen.getByRole('heading', { name: 'Games' })).toHaveFocus()
+		expect(
+			await screen.findByRole('button', { name: target }),
+		).toBeInTheDocument()
+		expect(screen.queryByRole('heading', { name: 'Browsers' })).toBeNull()
+
+		await userEvent.click(screen.getByRole('button', { name: 'Go back' }))
+		expect(
+			await screen.findByRole('heading', { name: 'Browsers' }),
+		).toBeInTheDocument()
+		expect(screen.queryByRole('button', { name: target })).toBeNull()
+		await userEvent.type(
+			screen.getByRole('textbox', { name: 'Search applications' }),
+			'Test Game',
+		)
+		expect(
+			await screen.findByRole('button', { name: target }),
+		).toBeInTheDocument()
+		expect(
+			screen.queryByRole('button', { name: 'View all Games apps' }),
+		).toBeNull()
+	})
+
+	it('opens the full category and focuses the exact same-named scan change in a hidden publisher group', async () => {
 		const duplicate = app({
 			id: 'firefox-installed',
 			name: 'Firefox',
@@ -839,13 +935,24 @@ describe('App', () => {
 			path: 'D:\\FirefoxPortable.exe',
 			sourceKind: 'portable',
 		})
+		const fillers = Array.from({ length: 12 }, (_, index) =>
+			app({
+				id: `browser-${index}`,
+				name: `Browser ${index}`,
+				path: `C:\\Browser${index}.exe`,
+				category: 'browsers',
+			}),
+		)
 		const { store } = renderApp({
 			getApps: vi.fn().mockResolvedValue({
-				apps: [...apps, duplicate, target],
+				apps: [...fillers, ...apps, duplicate, target],
 				hasCache: true,
 			}),
 		})
-		await screen.findByRole('button', { name: 'Launch Google Chrome' })
+		await screen.findByRole('button', { name: 'Launch Browser 0' })
+		expect(
+			screen.queryByRole('button', { name: 'Mozilla, 2 apps' }),
+		).toBeNull()
 		act(() => {
 			store.getState().toggleCategory('browsers')
 			store.getState().createSavedFilter('Microsoft apps', {
@@ -871,6 +978,7 @@ describe('App', () => {
 			}),
 		)
 		const group = await screen.findByRole('dialog', { name: 'Mozilla' })
+		expect(screen.queryByRole('heading', { name: 'Games' })).toBeNull()
 		await waitFor(() => {
 			expect(group).toContainElement(
 				document.activeElement as HTMLElement,
@@ -1720,9 +1828,6 @@ describe('App', () => {
 		store.getState().setQuery('steam')
 		store.getState().setActiveView('favorites')
 		await userEvent.click(
-			screen.getByRole('button', { name: 'Open navigation' }),
-		)
-		await userEvent.click(
 			screen.getByRole('button', { name: 'Go to All Apps' }),
 		)
 		expect(store.getState().activeView).toBe('all')
@@ -1749,6 +1854,31 @@ describe('App', () => {
 		expect(
 			screen.queryByRole('dialog', { name: 'App navigation' }),
 		).not.toBeInTheDocument()
+	})
+
+	it('focuses the matching scenario editor when configured from Favorites', async () => {
+		const { store } = renderApp()
+		await screen.findByText('Steam')
+		act(() => {
+			const created = store.getState().createScenario('Capture')
+			if (!created.ok) throw new Error(created.error)
+			store.getState().toggleFavoriteScenario(created.id)
+			store.getState().setActiveView('favorites')
+		})
+
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Capture 0 launch · 0 close' }),
+		)
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Configure Capture' }),
+		)
+		expect(
+			await screen.findByRole('region', { name: 'Capture' }),
+		).toHaveFocus()
+		await userEvent.click(screen.getByRole('button', { name: 'Go back' }))
+		expect(
+			await screen.findByRole('region', { name: 'Favorites' }),
+		).toBeInTheDocument()
 	})
 
 	it('opens the flat Favorites view from the drawer', async () => {

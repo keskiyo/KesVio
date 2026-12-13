@@ -12,7 +12,6 @@ export function InstallersDocsGrid({
 	installedApps,
 	hasQuery,
 	emptySearch,
-	onBack,
 	...actions
 }: InstallersDocsGridProps) {
 	const installers = apps.filter(app => app.artifactKind === 'installer')
@@ -25,7 +24,6 @@ export function InstallersDocsGrid({
 			),
 		[apps, installedApps],
 	)
-	const back = { label: 'Back to More', onBack }
 	return (
 		<section
 			aria-labelledby="installers-docs-title"
@@ -38,7 +36,6 @@ export function InstallersDocsGrid({
 				count={apps.length}
 				noun="item"
 				description="Setup packages and documentation found while scanning."
-				back={back}
 			/>
 			{apps.length ? (
 				<div className="space-y-8">
@@ -74,7 +71,6 @@ export function InstallersDocsGrid({
 						icon={Box}
 						title="No installers or docs found"
 						description="Refresh the catalog to scan supported locations."
-						back={back}
 					/>
 				)))
 			)}

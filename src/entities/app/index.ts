@@ -39,7 +39,7 @@ export {
 	type SearchScopeCounts,
 } from './model/catalogSelectors'
 export { appIdentity } from './lib/appIdentity'
-export { isCatalogView } from './lib/appView'
+export { categoryView, categoryViewId, isCatalogView } from './lib/appView'
 export { deduplicateVisibleApps } from './lib/appDeduplication'
 export {
 	classificationReasonsLabel,

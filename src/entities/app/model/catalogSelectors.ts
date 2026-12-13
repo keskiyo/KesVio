@@ -1,5 +1,5 @@
 import { appIdentity } from '../lib/appIdentity'
-import { isCatalogView } from '../lib/appView'
+import { categoryViewId, isCatalogView } from '../lib/appView'
 import {
 	INSTALLERS_DOCS_CATEGORY,
 	isCatalogArtifact,
@@ -36,8 +36,10 @@ export function filterVisibleApps(
 				!isHidden(app),
 		)
 	if (activeView === 'hidden') return categorized.filter(isHidden)
+	const category = categoryViewId(activeView)
 	const visible = categorized.filter(
 		app =>
+			(category === null || app.category === category) &&
 			!isCatalogArtifact(app) &&
 			app.visibilityClass !== 'auxiliary' &&
 			!isHidden(app),

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { AppGrid } from '../../../src/widgets/catalog-content/ui/AppGrid/AppGrid'
 import { createAppStore } from '../../../src/app/store/appStore'
 import { AppStoreProvider } from '../../../src/app/store/storeContext'
-import type { AppInfo, AppsClient } from '../../../src/entities/app'
+import type { AppInfo, AppsClient, AppView } from '../../../src/entities/app'
 import type { CategoryDefinition } from '../../../src/entities/category'
 import { triggerIntersection } from '../setup'
 
@@ -55,7 +55,7 @@ const categories: CategoryDefinition[] = [
 	{ id: 'utilities', label: 'Utilities', builtIn: true },
 ]
 
-function renderGrid(size: number) {
+function renderGrid(size: number, activeView: AppView = 'all') {
 	render(
 		<AppStoreProvider store={createAppStore(emptyClient(), localStorage)}>
 			<AppGrid
@@ -63,7 +63,7 @@ function renderGrid(size: number) {
 				installedApps={[]}
 				isLoading={false}
 				hasQuery={false}
-				activeView="all"
+				activeView={activeView}
 				searchScopeCounts={{
 					all: 0,
 					auxiliary: 0,
@@ -81,9 +81,9 @@ function renderGrid(size: number) {
 					runningId: null,
 					isScenarioRunning: false,
 					onRun: vi.fn(),
+					onSetup: vi.fn(),
 					onToggleFavorite: vi.fn(),
 				}}
-				onBack={vi.fn()}
 				onToggleCategory={vi.fn()}
 				onToggleFavorite={vi.fn()}
 				onMoveApp={vi.fn()}
@@ -133,8 +133,8 @@ describe('catalog grid mounting', () => {
 		expect(mountedCards()).toBeLessThan(2000)
 	})
 
-	it('mounts the next batch when the sentinel scrolls into view', () => {
-		renderGrid(2000)
+	it('mounts the next batch when the full category sentinel scrolls into view', () => {
+		renderGrid(2000, 'category:utilities')
 		const initial = mountedCards()
 
 		act(() => {
@@ -144,8 +144,8 @@ describe('catalog grid mounting', () => {
 		expect(mountedCards()).toBeGreaterThan(initial)
 	})
 
-	it('mounts a small catalog completely and shows no sentinel', () => {
-		renderGrid(12)
+	it('mounts a small full category completely and shows no sentinel', () => {
+		renderGrid(12, 'category:utilities')
 
 		expect(mountedCards()).toBe(12)
 		act(() => {

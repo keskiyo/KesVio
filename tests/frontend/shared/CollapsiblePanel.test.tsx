@@ -45,6 +45,22 @@ describe('CollapsiblePanel', () => {
 		expect(panel).toHaveClass('grid-rows-[1fr]', 'opacity-100')
 	})
 
+	it('switches immediately without animation frames when motion is reduced', () => {
+		const frame = vi.fn()
+		vi.stubGlobal('requestAnimationFrame', frame)
+		vi.stubGlobal('matchMedia', () => ({ matches: true }))
+		render(<Example />)
+
+		const toggle = screen.getByRole('button', { name: 'Toggle details' })
+		fireEvent.click(toggle)
+		const panel = document.getElementById('details-panel')
+		expect(panel).toHaveClass('grid-rows-[1fr]')
+		expect(frame).not.toHaveBeenCalled()
+
+		fireEvent.click(toggle)
+		expect(document.getElementById('details-panel')).not.toBeInTheDocument()
+	})
+
 	it('keeps content present for the close transition and then unmounts it', () => {
 		render(<Example />)
 		expect(screen.queryByText('Details')).not.toBeInTheDocument()

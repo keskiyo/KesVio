@@ -79,7 +79,6 @@ export interface SystemClient {
 		entries: TrayFavoriteEntry[],
 		more: boolean,
 	): Promise<void>
-	setTrayRecent?(entries: TrayFavoriteEntry[]): Promise<void>
 	setTrayPins?(entries: TrayPinEntry[]): Promise<void>
 	onTrayLaunchApp?(handler: (id: string) => void): Promise<() => void>
 	onTrayShowFavorites?(handler: () => void): Promise<() => void>

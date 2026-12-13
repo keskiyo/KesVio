@@ -54,7 +54,10 @@ function renderPage(
 	onSelectView = vi.fn(),
 	preview: MorePreview = emptyPreview,
 	scenarioRun: MorePageProps['scenarioRun'] = runControl(),
-	health: Pick<MorePageProps, 'catalogDiagnostics' | 'isRefreshing'> = {
+	health: Pick<
+		MorePageProps,
+		'catalogDiagnostics' | 'isRefreshing' | 'recentApps'
+	> = {
 		catalogDiagnostics: null,
 		isRefreshing: false,
 	},
@@ -99,13 +102,15 @@ function diagnostics(
 }
 
 describe('MorePage', () => {
-	it('describes More as catalog views and tools', () => {
+	it('keeps an accessible More heading without repeating the toolbar title', () => {
 		renderPage()
 
-		expect(screen.getByText('Catalog views and tools.')).toBeInTheDocument()
+		expect(
+			screen.getByRole('heading', { name: 'More', level: 1 }),
+		).toHaveClass('sr-only')
 	})
 
-	it('lists the four catalog views first and the two tool pages last', () => {
+	it('puts both Maintenance actions before the four catalog views in keyboard order', () => {
 		renderPage()
 
 		const cards = screen
@@ -113,12 +118,12 @@ describe('MorePage', () => {
 			.map(button => button.getAttribute('aria-label'))
 			.filter(label => label !== null)
 		expect(cards).toEqual([
+			'Catalog Health',
+			'Backup & Restore',
 			'Auxiliary tools 78',
 			'Scenarios 2',
 			'Hidden 4',
 			'Installers & Docs 12',
-			'Catalog Health',
-			'Backup & Restore',
 		])
 	})
 
@@ -127,15 +132,11 @@ describe('MorePage', () => {
 
 		const health = screen.getByRole('button', { name: 'Catalog Health' })
 		const backup = screen.getByRole('button', { name: 'Backup & Restore' })
-		expect(health).toHaveTextContent(
-			'Catalog status, sources and diagnostics.',
-		)
 		expect(health).toHaveTextContent('No scan data yet.')
 		expect(health).not.toHaveTextContent(/\b0\b/)
 		expect(backup).toHaveTextContent(
-			'Export, import or recover your KesVio preferences.',
+			'Export, import or recover preferences.',
 		)
-		expect(backup).toHaveTextContent('Export · Import · Local recovery')
 		expect(backup).not.toHaveTextContent(/\b0\b/)
 
 		await userEvent.click(health)
@@ -218,15 +219,6 @@ describe('MorePage', () => {
 			/>,
 		)
 		expect(card()).toHaveTextContent('Refreshing catalog…')
-	})
-
-	it('shows the More symbol in the page header', () => {
-		renderPage()
-
-		const page = screen.getByRole('region', { name: 'More' })
-		const header = page.querySelector(':scope > header')
-		expect(header).not.toBeNull()
-		expect(header?.querySelector('svg.lucide-wand-sparkles')).not.toBeNull()
 	})
 
 	it('opens each catalog view it collects', async () => {
@@ -585,7 +577,7 @@ describe('MorePage', () => {
 		expect(screen.queryAllByRole('list')).toEqual([])
 	})
 
-	it('keeps Recently added as its own section below the six cards', () => {
+	it('keeps a short Recently added list below the catalog views', () => {
 		render(
 			<MorePage
 				auxiliaryCount={0}
@@ -608,10 +600,39 @@ describe('MorePage', () => {
 			.closest('section')!
 		expect(recent.querySelector('button')).toBeNull()
 		expect(within(recent).getByText('New tool')).toBeInTheDocument()
-		const backup = screen.getByRole('button', { name: 'Backup & Restore' })
-		expect(recent.compareDocumentPosition(backup)).toBe(
+		const installers = screen.getByRole('button', {
+			name: 'Installers & Docs 0',
+		})
+		expect(installers.compareDocumentPosition(recent)).toBe(
 			Node.DOCUMENT_POSITION_FOLLOWING,
 		)
+	})
+
+	it('previews five recent entries and toggles the full list from the keyboard', async () => {
+		const recentApps = Array.from({ length: 7 }, (_, index) =>
+			previewEntry(
+				app({ id: `recent${index}`, name: `Tool ${index + 1}` }),
+			),
+		)
+		renderPage(vi.fn(), emptyPreview, runControl(), {
+			recentApps,
+			catalogDiagnostics: null,
+			isRefreshing: false,
+		})
+		const recent = within(
+			screen.getByRole('region', { name: 'Recently added' }),
+		)
+		const toggle = recent.getByRole('button', { name: 'Show all 7' })
+		expect(recent.getAllByRole('listitem')).toHaveLength(5)
+		expect(toggle).toHaveAttribute('aria-expanded', 'false')
+		toggle.focus()
+		await userEvent.keyboard('{Enter}')
+		expect(recent.getAllByRole('listitem')).toHaveLength(7)
+		expect(toggle).toHaveAccessibleName('Show fewer')
+		expect(toggle).toHaveAttribute('aria-expanded', 'true')
+		await userEvent.keyboard(' ')
+		expect(recent.getAllByRole('listitem')).toHaveLength(5)
+		expect(toggle).toHaveFocus()
 	})
 
 	it('stays usable when a destination is empty', async () => {

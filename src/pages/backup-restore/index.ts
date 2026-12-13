@@ -1,2 +1,2 @@
 export { BackupRestorePage } from './ui/BackupRestorePage'
-export type { BackupRestorePageProps } from './types'
+export type { PreferencesBackupActions as BackupRestorePageProps } from './types'

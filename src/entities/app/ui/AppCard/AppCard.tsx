@@ -41,7 +41,7 @@ export function AppCard({
 			onPointerEnter={spotlight.onPointerEnter}
 			onPointerLeave={spotlight.onPointerLeave}
 			data-launching={launching || undefined}
-			className={`app-card app-card-tile app-card-glass cv-card group relative border border-white/85 transition-[transform,border-color,box-shadow,opacity] duration-200 ease-out focus-within:border-violet-400/45 hover:-translate-y-0.5 ${menuOpen ? 'z-100' : ''}`}
+			className={`app-card app-card-tile app-card-glass cv-card group relative border border-(--border-neutral) transition-[transform,border-color,box-shadow,opacity] duration-200 ease-out hover:-translate-y-0.5 ${menuOpen ? 'z-100' : ''}`}
 		>
 			<SpotlightLayer size={110} />
 			<button
@@ -66,11 +66,12 @@ export function AppCard({
 							? 'Launching…'
 							: app.name
 				}
-				className="app-card-face relative z-1 flex size-full flex-col items-center justify-center text-center focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-violet-500 disabled:cursor-progress"
+				className="app-card-face relative z-1 flex size-full flex-col items-center justify-center rounded-[inherit] text-center focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-(--accent-strong) disabled:cursor-progress"
 			>
 				<CardIcon
 					iconBase64={app.iconBase64}
 					launching={launching}
+					tone="neutral"
 					badge={<PlatformBadge platformKind={app.platformKind} />}
 				/>
 				<CardLabel
@@ -91,7 +92,7 @@ export function AppCard({
 					event.stopPropagation()
 					setMenuOpen(value => !value)
 				}}
-				className="app-card-action app-card-action-menu absolute z-2 grid place-items-center rounded-lg border border-white/85 bg-white/72 text-slate-500 shadow-sm transition hover:text-violet-700 focus-visible:outline-2 focus-visible:outline-violet-500"
+				className="app-card-action app-card-action-menu absolute z-2 grid place-items-center rounded-lg border border-(--border-neutral) bg-(--surface-raised) text-(--text-muted) shadow-sm transition hover:text-(--accent-strong) focus-visible:outline-2 focus-visible:outline-(--accent-strong)"
 			>
 				<EllipsisVertical size={16} aria-hidden="true" />
 			</button>

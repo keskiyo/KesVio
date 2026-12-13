@@ -18,7 +18,6 @@ export function CatalogHealthPage({
 	onRefresh,
 	onPreviewDiagnostics,
 	onExportDiagnostics,
-	onBack,
 }: CatalogHealthPageProps) {
 	const health = assessCatalogHealth(diagnostics, isRefreshing)
 	return (
@@ -31,7 +30,6 @@ export function CatalogHealthPage({
 				title="Catalog Health"
 				titleId="catalog-health-title"
 				description="Whether every source answered, what the last scan found and how long it took."
-				back={{ label: 'Back to More', onBack }}
 			/>
 			<CatalogHealthSummary
 				diagnostics={diagnostics}

@@ -11,6 +11,7 @@ interface ViewVisit {
 export function useViewHistory(
 	activeView: AppView | undefined,
 	setActiveView: (view: AppView) => void,
+	isViewAvailable: (view: AppView) => boolean,
 ) {
 	const current = useRef(activeView)
 	const entries = useRef<ViewVisit[]>([])
@@ -20,12 +21,19 @@ export function useViewHistory(
 	useLayoutEffect(() => {
 		current.current = activeView
 	}, [activeView])
+	useLayoutEffect(() => {
+		entries.current = entries.current.filter(entry =>
+			isViewAvailable(entry.view),
+		)
+		setCanGoBack(entries.current.length > 0)
+	}, [isViewAvailable])
 
 	const visit = useCallback(
 		(next: AppView) => {
+			if (!isViewAvailable(next)) return
 			const previous = current.current
 			restore.current = null
-			if (previous && previous !== next) {
+			if (previous && previous !== next && isViewAvailable(previous)) {
 				entries.current.push({
 					view: previous,
 					top:
@@ -39,19 +47,23 @@ export function useViewHistory(
 			current.current = next
 			setActiveView(next)
 		},
-		[setActiveView],
+		[isViewAvailable, setActiveView],
 	)
 
-	const back = useCallback(() => {
-		let previous = entries.current.pop()
-		while (previous && previous.view === current.current)
-			previous = entries.current.pop()
-		setCanGoBack(entries.current.length > 0)
-		if (!previous) return
-		restore.current = previous
-		current.current = previous.view
-		setActiveView(previous.view)
-	}, [setActiveView])
+	const back = useCallback(
+		(fallback?: AppView) => {
+			let previous = entries.current.pop()
+			while (previous && previous.view === current.current)
+				previous = entries.current.pop()
+			setCanGoBack(entries.current.length > 0)
+			if (!previous && fallback) previous = { view: fallback, top: 0 }
+			if (!previous) return
+			restore.current = previous
+			current.current = previous.view
+			setActiveView(previous.view)
+		},
+		[setActiveView],
+	)
 
 	const returnTo = useCallback(
 		(view: AppView) => {

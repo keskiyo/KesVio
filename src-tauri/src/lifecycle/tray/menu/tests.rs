@@ -1,5 +1,7 @@
 use super::super::model::{TrayFavorite, TrayScenario};
-use super::labels::{favorite_labels, menu_label, FALLBACK_LABEL, FAVORITE_MARK, MAX_LABEL_CHARS};
+use super::labels::{
+    favorite_labels, menu_label, pin_label, FALLBACK_LABEL, FAVORITE_MARK, MAX_LABEL_CHARS,
+};
 use super::*;
 
 #[test]
@@ -67,12 +69,8 @@ fn a_favorite_menu_id_carries_the_catalog_id_it_launches() {
 }
 
 #[test]
-fn a_recent_menu_id_launches_the_app_like_a_favorite() {
-    assert_eq!(
-        tray_action("recent:path:c:\\tools\\editor.exe"),
-        Some(TrayAction::LaunchApp("path:c:\\tools\\editor.exe".into()))
-    );
-    assert_eq!(tray_action("recent:"), None);
+fn a_retired_recent_menu_id_is_ignored() {
+    assert_eq!(tray_action("recent:path:c:\\tools\\editor.exe"), None);
 }
 
 fn favorite(label: &str) -> TrayFavorite {
@@ -158,7 +156,6 @@ fn the_tray_copy_is_pinned() {
     assert_eq!(OPEN_LABEL, "Open KesVio");
     assert_eq!(SEARCH_LABEL, "Search");
     assert_eq!(FAVORITES_LABEL, "Favorite apps");
-    assert_eq!(RECENT_LABEL, "Recent");
     assert_eq!(SHOW_ALL_FAVORITES_LABEL, "Show all favorites…");
     assert_eq!(SCENARIOS_LABEL, "Scenarios");
     assert_eq!(QUIT_LABEL, "Quit");
@@ -172,4 +169,16 @@ fn a_long_label_is_truncated_to_a_readable_menu_width() {
 
     assert_eq!(label.chars().count(), MAX_LABEL_CHARS);
     assert!(label.ends_with('…'));
+}
+
+#[test]
+fn pin_labels_stay_short_even_when_the_target_is_unavailable() {
+    let name = "Подключение к удаленному рабочему столу";
+    let available = pin_label(name, true);
+    let unavailable = pin_label(name, false);
+
+    assert_eq!(available, "Подключение к удаленному рабо…");
+    assert_eq!(unavailable, "Подключение к у… (Unavailable)");
+    assert_eq!(pin_label("Work & Play", true), "Work && Play");
+    assert_eq!(pin_label("Editor", false), "Editor (Unavailable)");
 }

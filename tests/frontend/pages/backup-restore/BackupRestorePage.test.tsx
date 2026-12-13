@@ -14,7 +14,7 @@ function renderPage(overrides: Partial<BackupRestorePageProps> = {}) {
 		onImport: vi.fn(() => ({ ok: true }) as const),
 		hasLocalBackup: vi.fn(() => true),
 		onRestore: vi.fn(() => ({ ok: true }) as const),
-		onBack: vi.fn(),
+
 		...overrides,
 	}
 	render(<BackupRestorePage {...props} />)
@@ -30,8 +30,8 @@ function backupFile(name: string, contents = '{"version":14}'): File {
 }
 
 describe('BackupRestorePage', () => {
-	it('returns to More and separates backup creation from recovery', async () => {
-		const props = renderPage()
+	it('separates backup creation from recovery', () => {
+		renderPage()
 
 		expect(
 			screen.getByRole('region', { name: 'Create backup' }),
@@ -41,11 +41,9 @@ describe('BackupRestorePage', () => {
 		})
 		expect(within(recovery).getByText('From a backup file')).toBeVisible()
 		expect(within(recovery).getByText('From local recovery')).toBeVisible()
-		await userEvent.click(
-			screen.getByRole('button', { name: 'Back to More' }),
-		)
-
-		expect(props.onBack).toHaveBeenCalledOnce()
+		expect(
+			screen.queryByRole('button', { name: 'Back to More' }),
+		).not.toBeInTheDocument()
 	})
 
 	it('disables local recovery when no valid backup is available', () => {

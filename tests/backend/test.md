@@ -22,8 +22,9 @@ src-tauri/Cargo.toml` is the count, and the script at the end prints the
   is a registered product, worth 35 points in `visibility/mod.rs`, so
   `sync/document.rs` proves it survives a cache round trip with its score intact
   and `storage/cache/` proves the cumulative cache migrations preserve supported
-  documents through schema 11 while dropping the legacy stored command
-  without touching the flag. Moving every store beside the executable added
+  documents through schema 12 while dropping the legacy stored command
+  without touching the flag. The schema 12 coverage also checks cache identity
+  stability when metadata arrives after a scan. Moving every store beside the executable added
   `paths/`, where `portable.rs` proves that a root is created and probed once and
   adopted without probing afterwards, that a debug build creates none, and that
   an occupied name is declined; `adopt.rs` proves the one-way copy never refills
@@ -104,7 +105,7 @@ src-tauri/Cargo.toml` is the count, and the script at the end prints the
   the shortcut file name, and that the state serializes as a lowercase word.
   `lifecycle/tray/menu/` proves the tray menu: every static id maps to one
   explicit action while the withdrawn status and pause ids map to nothing, a
-  `scenario:<id>`, `favorite:<id>` or `recent:<id>` menu id carries the id it runs and rejects
+  `scenario:<id>`, `favorite:<id>` or pin menu id carries the id it runs and rejects
   an empty or over-long one, two favorites with the same name stay
   distinguishable, a label reaches the native menu with control characters
   stripped, `&` escaped and a long name truncated, a starred entry keeps its
@@ -117,7 +118,7 @@ src-tauri/Cargo.toml` is the count, and the script at the end prints the
   `lifecycle/tray/tooltip.rs` proves the tooltip
   names the registered shortcut while idle, stays plain without one and lets a
   running scenario take precedence; `commands/tray.rs` proves the commands cap
-  the scenario, favorite and recent lists, drop blank or over-long ids, clear
+  the scenario and favorite lists, drop blank or over-long ids, clear
   the tooltip for a blank label and bound the running label before any of that.
   `commands/contract.rs`
   serializes every IPC payload and event and compares the shape against a

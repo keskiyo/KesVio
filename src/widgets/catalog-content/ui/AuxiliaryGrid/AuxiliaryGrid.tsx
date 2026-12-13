@@ -30,7 +30,6 @@ export function AuxiliaryGrid(props: AuxiliaryGridProps) {
 	const shown = selected
 		? apps.filter(app => auxiliaryReason(app) === selected)
 		: apps
-	const back = { label: 'Back to More', onBack: props.onBack }
 	return (
 		<section aria-labelledby="auxiliary-title" className={APP_ROW_PAGE}>
 			<CatalogViewHeader
@@ -40,7 +39,6 @@ export function AuxiliaryGrid(props: AuxiliaryGridProps) {
 				count={apps.length}
 				noun="tool"
 				description="Helper executables discovered by KesVio."
-				back={back}
 			/>
 			{apps.length ? (
 				<>
@@ -110,7 +108,6 @@ export function AuxiliaryGrid(props: AuxiliaryGridProps) {
 						icon={Wrench}
 						title="No auxiliary tools found"
 						description="KesVio did not find helper executables in the current catalog."
-						back={back}
 					/>
 				)))
 			)}

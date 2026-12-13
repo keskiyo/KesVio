@@ -88,9 +88,10 @@ function renderList(apps: AppInfo[], activeView: 'all' | 'favorites' = 'all') {
 					runningId: null,
 					isScenarioRunning: false,
 					onRun: vi.fn(),
+					onSetup: vi.fn(),
 					onToggleFavorite: vi.fn(),
 				}}
-				onBack={vi.fn()}
+
 				onToggleCategory={vi.fn()}
 				onToggleFavorite={vi.fn()}
 				onMoveApp={vi.fn()}

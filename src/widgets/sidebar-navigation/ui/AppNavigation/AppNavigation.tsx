@@ -5,20 +5,23 @@ import {
 	useSensors,
 } from '@dnd-kit/core'
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
-import { Grid2X2, Plus, Settings, Star, WandSparkles } from 'lucide-react'
+import { Ellipsis, Grid2X2, Plus, Settings, Star } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { INSTALLERS_DOCS_CATEGORY } from '../../../../entities/app'
+import {
+	categoryViewId,
+	INSTALLERS_DOCS_CATEGORY,
+} from '../../../../entities/app'
 import {
 	categoryLabel,
 	staysVisibleWhenEmpty,
 } from '../../../../entities/category'
 import { CategoryNameEditor } from '../../../../features/manage-category'
-import { CATEGORY_REORDER_KEYS, isMoreNavigationView } from './data'
+import { CATEGORY_REORDER_KEYS } from './data'
 import { NavItem } from './NavItem'
-import { SavedFilterList } from './SavedFilterList'
 import { SortableCategoryList } from './SortableCategoryList'
 import type { AppNavigationProps } from './types'
 import { useNavigationCategoryDrag } from '../../model/useNavigationCategoryDrag'
+import { isMoreDestination } from '../../model/isMoreDestination'
 
 export function AppNavigation(props: AppNavigationProps) {
 	const [adding, setAdding] = useState(false)
@@ -57,7 +60,7 @@ export function AppNavigation(props: AppNavigationProps) {
 			aria-label="App navigation"
 			className="flex min-h-0 flex-1 flex-col"
 		>
-			<div className="space-y-1 p-4 pb-2">
+			<div className="space-y-0.5 border-b border-(--shell-divider) p-2.5">
 				<NavItem
 					icon={Grid2X2}
 					label="All Apps"
@@ -74,9 +77,12 @@ export function AppNavigation(props: AppNavigationProps) {
 					onClick={() => props.onSelectView('favorites')}
 				/>
 				<NavItem
-					icon={WandSparkles}
+					icon={Ellipsis}
 					label="More"
-					active={isMoreNavigationView(props.activeView)}
+					active={
+						props.activeView === 'more' ||
+						isMoreDestination(props.activeView)
+					}
 					onClick={() => props.onSelectView('more')}
 				/>
 				<NavItem
@@ -86,12 +92,9 @@ export function AppNavigation(props: AppNavigationProps) {
 					onClick={() => props.onSelectView('settings')}
 				/>
 			</div>
-			<div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-				{props.savedFilters && (
-					<SavedFilterList {...props.savedFilters} />
-				)}
-				<div className="mt-5 mb-2 flex items-center justify-between px-1">
-					<p className="text-[.68rem] font-semibold tracking-[.16em] text-(--text-subtle) uppercase">
+			<div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-3">
+				<div className="mt-2 mb-1 flex items-center justify-between px-2">
+					<p className="text-xs font-medium text-(--text-muted)">
 						Categories
 					</p>
 					<button
@@ -118,6 +121,7 @@ export function AppNavigation(props: AppNavigationProps) {
 				)}
 				<SortableCategoryList
 					categories={visibleCategories}
+					activeCategory={categoryViewId(props.activeView)}
 					counts={props.counts}
 					accents={categoryDefinitions}
 					labels={categoryLabels}
