@@ -6,6 +6,7 @@ pub(crate) fn load_sanitized_document(app_data_dir: &Path) -> Option<CatalogCach
     let mut document = cache::read_document(app_data_dir)?;
     let original = document.apps.clone();
     document.apps = catalog::sanitize(document.apps);
+    document.retain_learned_metadata();
     document.app_details =
         crate::catalog::details::retain_cached_details(&document.app_details, &document.apps);
     if document.apps != original && !newer_generation_on_disk(app_data_dir, document.generation) {
@@ -19,6 +20,7 @@ pub(crate) fn load_sanitized_document(app_data_dir: &Path) -> Option<CatalogCach
 
 pub(crate) fn load_observed_document(app_data_dir: &Path) -> Option<CatalogCache> {
     let mut document = load_sanitized_document(app_data_dir)?;
+    document.apply_learned_metadata();
     if document.apps.iter().any(|app| app.volume_id.is_some()) {
         refresh_cached_volume_availability(
             &mut document.apps,

@@ -1,38 +1,24 @@
+use crate::catalog::cache::{CatalogCache, LearnedAppMetadata};
 use crate::catalog::AppInfo;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
-pub(super) fn carry_hydrated_metadata(apps: &mut [AppInfo], previous: &[AppInfo]) -> usize {
+pub(super) fn carry_hydrated_metadata(
+    apps: &[AppInfo],
+    previous: &CatalogCache,
+) -> BTreeMap<String, LearnedAppMetadata> {
     let known = previous
+        .apps
         .iter()
         .map(|app| (app.id.as_str(), app))
         .collect::<HashMap<_, _>>();
-    let mut carried = 0;
-    for app in apps {
-        let Some(earlier) = known.get(app.id.as_str()) else {
-            continue;
-        };
-        if earlier.path != app.path {
-            continue;
-        }
-        let mut changed = false;
-        for (field, learned) in [
-            (&mut app.description, &earlier.description),
-            (&mut app.version, &earlier.version),
-            (&mut app.publisher, &earlier.publisher),
-            (&mut app.product_name, &earlier.product_name),
-            (&mut app.original_filename, &earlier.original_filename),
-            (&mut app.install_location, &earlier.install_location),
-        ] {
-            if field.is_none() && learned.is_some() {
-                *field = learned.clone();
-                changed = true;
-            }
-        }
-        if changed {
-            carried += 1;
-        }
-    }
-    carried
+    apps.iter()
+        .filter_map(|app| {
+            let earlier = known.get(app.id.as_str())?;
+            let learned = previous.learned_metadata.get(&app.id);
+            LearnedAppMetadata::carry(app, earlier, learned)
+                .map(|metadata| (app.id.clone(), metadata))
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -52,16 +38,31 @@ mod tests {
         app
     }
 
+    fn carry_for_tool(app: AppInfo, previous: &CatalogCache) -> CatalogCache {
+        let apps = vec![app];
+        CatalogCache {
+            learned_metadata: carry_hydrated_metadata(&apps, previous),
+            apps,
+            ..CatalogCache::default()
+        }
+    }
+
     #[test]
     fn a_rescanned_record_keeps_what_hydration_learned() {
         let mut fresh = cached_app("Tool", r"C:\Tools\tool.exe");
         fresh.id = "tool".into();
-        let previous = vec![hydrated("tool", r"C:\Tools\tool.exe")];
-
-        assert_eq!(
-            carry_hydrated_metadata(std::slice::from_mut(&mut fresh), &previous),
-            1
-        );
+        let previous = CatalogCache {
+            apps: vec![hydrated("tool", r"C:\Tools\tool.exe")],
+            ..CatalogCache::default()
+        };
+        let mut first_scan = carry_for_tool(fresh.clone(), &previous);
+        assert_eq!(first_scan.apps[0].version, None);
+        let mut second_scan = carry_for_tool(fresh, &first_scan);
+        assert_eq!(second_scan.learned_metadata, first_scan.learned_metadata);
+        first_scan.apply_learned_metadata();
+        second_scan.apply_learned_metadata();
+        assert_eq!(first_scan.apps, second_scan.apps);
+        let fresh = &second_scan.apps[0];
 
         assert_eq!(fresh.description.as_deref(), Some("A tool"));
         assert_eq!(fresh.version.as_deref(), Some("2.0"));
@@ -76,26 +77,32 @@ mod tests {
         let mut fresh = cached_app("Tool", r"C:\Tools\tool.exe");
         fresh.id = "tool".into();
         fresh.version = Some("3.0".into());
-        let previous = vec![hydrated("tool", r"C:\Tools\tool.exe")];
-
-        carry_hydrated_metadata(std::slice::from_mut(&mut fresh), &previous);
+        let previous = CatalogCache {
+            apps: vec![hydrated("tool", r"C:\Tools\tool.exe")],
+            ..CatalogCache::default()
+        };
+        let mut observed = carry_for_tool(fresh, &previous);
+        observed.apply_learned_metadata();
+        let fresh = &observed.apps[0];
 
         assert_eq!(fresh.version.as_deref(), Some("3.0"));
         assert_eq!(fresh.publisher.as_deref(), Some("Vendor"));
     }
 
     #[test]
-    fn a_record_that_moved_or_is_new_starts_without_learned_metadata() {
+    fn a_new_moved_or_retargeted_record_starts_without_learned_metadata() {
         let mut moved = cached_app("Tool", r"D:\Tools\tool.exe");
         moved.id = "tool".into();
         let mut unknown = cached_app("Other", r"C:\Other\other.exe");
         unknown.id = "other".into();
-        let previous = vec![hydrated("tool", r"C:\Tools\tool.exe")];
+        let previous = CatalogCache {
+            apps: vec![hydrated("tool", r"C:\Tools\tool.exe")],
+            ..CatalogCache::default()
+        };
+        let mut retargeted = cached_app("Tool", r"C:\Tools\tool.exe");
+        retargeted.id = "tool".into();
+        retargeted.resolved_path = Some(r"C:\Tools\other.exe".into());
 
-        let mut apps = vec![moved, unknown];
-
-        assert_eq!(carry_hydrated_metadata(&mut apps, &previous), 0);
-        assert_eq!(apps[0].version, None);
-        assert_eq!(apps[1].version, None);
+        assert!(carry_hydrated_metadata(&[moved, unknown, retargeted], &previous).is_empty());
     }
 }

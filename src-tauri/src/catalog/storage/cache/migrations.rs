@@ -4,11 +4,12 @@ use crate::catalog::{AppCategory, AppInfo, ArtifactKind};
 
 pub(super) fn parse_document(bytes: &[u8], promote_current_schema: bool) -> Option<CatalogCache> {
     if let Ok(mut document) = serde_json::from_slice::<CatalogCache>(bytes) {
-        if document.schema_version == CACHE_SCHEMA_VERSION {
+        if matches!(document.schema_version, 11 | CACHE_SCHEMA_VERSION) {
             if promote_current_schema {
                 let places = crate::catalog::machine::MachineFacts::current();
                 promote_cached_artifacts(&mut document, &places);
             }
+            document.schema_version = CACHE_SCHEMA_VERSION;
             return Some(document);
         }
         if matches!(document.schema_version, 2..=10) {

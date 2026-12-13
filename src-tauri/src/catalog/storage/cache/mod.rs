@@ -9,12 +9,14 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
 
+mod learned_metadata;
 mod migrations;
 
+pub(crate) use learned_metadata::LearnedAppMetadata;
 use migrations::parse_document;
 
 const CACHE_FILE: &str = "apps-cache.json";
-pub(crate) const CACHE_SCHEMA_VERSION: u32 = 11;
+pub(crate) const CACHE_SCHEMA_VERSION: u32 = 12;
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -62,6 +64,10 @@ pub(crate) struct CatalogCache {
     pub app_details: BTreeMap<String, CachedAppDetails>,
     #[serde(default)]
     pub volumes: Vec<TrackedVolume>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub learned_metadata: BTreeMap<String, LearnedAppMetadata>,
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, serde_json::Value>,
 }
 
 impl Default for CatalogCache {
@@ -76,7 +82,31 @@ impl Default for CatalogCache {
             diagnostics: None,
             app_details: BTreeMap::new(),
             volumes: Vec::new(),
+            learned_metadata: BTreeMap::new(),
+            extra: BTreeMap::new(),
         }
+    }
+}
+
+impl CatalogCache {
+    pub(crate) fn apply_learned_metadata(&mut self) {
+        for app in &mut self.apps {
+            if let Some(metadata) = self.learned_metadata.get(&app.id) {
+                metadata.apply(app);
+            }
+        }
+    }
+
+    pub(crate) fn retain_learned_metadata(&mut self) {
+        if self.learned_metadata.is_empty() {
+            return;
+        }
+        let apps: std::collections::HashMap<_, _> =
+            self.apps.iter().map(|app| (app.id.as_str(), app)).collect();
+        self.learned_metadata.retain(|id, metadata| {
+            apps.get(id.as_str())
+                .is_some_and(|app| metadata.matches(app))
+        });
     }
 }
 
@@ -254,6 +284,38 @@ mod tests {
     }
 
     #[test]
+    fn migrating_schema_eleven_preserves_records_and_unknown_document_fields() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = cached_app("Editor", r"C:\Tools\editor.exe");
+        let outside_fields = serde_json::json!({"preserve": [1, 2, 3]});
+        std::fs::write(
+            dir.path().join(CACHE_FILE),
+            serde_json::to_vec(&serde_json::json!({
+                "schemaVersion": 11,
+                "generation": 2,
+                "apps": [&app],
+                "externalField": outside_fields,
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+
+        let mut document = read_document(dir.path()).unwrap();
+        assert_eq!(document.schema_version, CACHE_SCHEMA_VERSION);
+        assert_eq!(document.apps, vec![app]);
+        assert!(document.learned_metadata.is_empty());
+        assert_eq!(document.extra.get("externalField"), Some(&outside_fields));
+        document.generation = 3;
+        write_document(dir.path(), &document).unwrap();
+        assert_eq!(read_document(dir.path()).unwrap(), document);
+
+        std::fs::write(dir.path().join(CACHE_FILE), b"invalid").unwrap();
+        let recovered = read_document(dir.path()).unwrap();
+        assert_eq!(recovered.generation, 2);
+        assert_eq!(recovered.extra.get("externalField"), Some(&outside_fields));
+    }
+
+    #[test]
     fn a_document_written_before_scan_folders_loads_without_one() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(
@@ -275,7 +337,7 @@ mod tests {
 
         let document = read_document(dir.path()).unwrap();
 
-        assert_eq!(document.schema_version, 11);
+        assert_eq!(document.schema_version, CACHE_SCHEMA_VERSION);
         assert_eq!(document.apps.len(), 1);
         assert_eq!(document.apps[0].scan_folder, None);
     }
@@ -470,7 +532,7 @@ mod tests {
             last_successful_sync: Some(10),
             diagnostics: None,
             app_details,
-            volumes: Vec::new(),
+            ..CatalogCache::default()
         };
         std::fs::write(
             dir.path().join(CACHE_FILE),

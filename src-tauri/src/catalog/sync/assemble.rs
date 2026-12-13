@@ -41,13 +41,12 @@ pub(super) fn assemble(
     let target_availability = catalog::retain_present_targets(&mut apps, settings);
     steps.mark(ASSEMBLE, "sanitize and deduplicate");
     apps = catalog::sanitize_reported(apps);
-    if request != SyncRequest::Force {
-        steps.mark(ASSEMBLE, "learned metadata");
-        let carried = super::carry_over::carry_hydrated_metadata(&mut apps, &previous.apps);
-        if carried > 0 {
-            log::info!("Learned metadata carried over: records={carried}");
-        }
-    }
+    steps.mark(ASSEMBLE, "learned metadata");
+    let learned_metadata = if request == SyncRequest::Force {
+        BTreeMap::new()
+    } else {
+        super::carry_over::carry_hydrated_metadata(&apps, previous)
+    };
     steps.mark(ASSEMBLE, "console applications");
     catalog::demote_console_applications(&mut apps);
     steps.mark(ASSEMBLE, "category reasons");
@@ -104,6 +103,8 @@ pub(super) fn assemble(
         diagnostics: Some(diagnostics),
         app_details,
         volumes: scan.volumes.unwrap_or_else(|| previous.volumes.clone()),
+        learned_metadata,
+        extra: previous.extra.clone(),
     }
 }
 

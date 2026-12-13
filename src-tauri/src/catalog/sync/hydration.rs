@@ -1,6 +1,6 @@
 use crate::app_state::AppState;
 use crate::catalog;
-use crate::catalog::cache::{self, CatalogCache};
+use crate::catalog::cache::{self, CatalogCache, LearnedAppMetadata};
 use std::collections::HashMap;
 use tauri::{Emitter, Manager};
 
@@ -27,12 +27,13 @@ pub(crate) fn enqueue_hydration(
         let hydrated = tauri::async_runtime::spawn_blocking(move || {
             let started_at = std::time::Instant::now();
             let state = worker_app.state::<AppState>();
-            let Some(document) = cache::read_hydration_document(&hydration_dir) else {
+            let Some(mut document) = cache::read_hydration_document(&hydration_dir) else {
                 return Vec::new();
             };
             if document.generation != generation {
                 return Vec::new();
             }
+            document.apply_learned_metadata();
             let apps = document
                 .apps
                 .into_iter()
@@ -104,85 +105,37 @@ pub(crate) fn enqueue_hydration(
         if document.generation != generation {
             return;
         }
-        apply_hydration_patches_to_document(&mut document, patches);
-        let _ = cache::write_document(&app_data_dir, &document);
+        if apply_hydration_patches_to_document(&mut document, patches) {
+            let _ = cache::write_document(&app_data_dir, &document);
+        }
     });
 }
 
 fn apply_hydration_patches_to_document(
     document: &mut CatalogCache,
     patches: Vec<catalog::hydration::AppHydrationPatch>,
-) {
-    let patches = patches
+) -> bool {
+    let mut patches = patches
         .into_iter()
         .map(|patch| (patch.id.clone(), patch))
         .collect::<HashMap<_, _>>();
+    let mut changed = false;
     for target in &mut document.apps {
-        let Some(patch) = patches.get(&target.id) else {
+        let Some(patch) = patches.remove(&target.id) else {
             continue;
         };
-        target.description = patch.description.clone();
-        target.version = patch.version.clone();
-        target.publisher = patch.publisher.clone();
-        target.product_name = patch.product_name.clone();
-        target.original_filename = patch.original_filename.clone();
-        target.install_location = patch.install_location.clone();
-        target.can_uninstall = patch.can_uninstall.unwrap_or(target.can_uninstall);
-        target.icon_base64 = None;
+        if let Some(metadata) = LearnedAppMetadata::from_patch(target, patch)
+            .filter(|value| document.learned_metadata.get(&target.id) != Some(value))
+        {
+            document
+                .learned_metadata
+                .insert(target.id.clone(), metadata);
+            changed = true;
+        }
+        changed |= target.icon_base64.take().is_some();
     }
+    changed
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn hydration_patches_persist_metadata_without_embedding_icons() {
-        use crate::app_state::cached_app;
-
-        let mut first = cached_app("Code", r"C:\Code.exe");
-        first.id = "code".into();
-        let mut second = cached_app("Claude", r"C:\Claude.exe");
-        second.id = "claude".into();
-        second.icon_base64 = Some("data:image/png;base64,old".into());
-        let mut document = CatalogCache {
-            apps: vec![first, second],
-            ..CatalogCache::default()
-        };
-
-        apply_hydration_patches_to_document(
-            &mut document,
-            vec![
-                catalog::hydration::AppHydrationPatch {
-                    id: "code".into(),
-                    generation: 1,
-                    platform_kind: None,
-                    icon_base64: Some("data:image/png;base64,new".into()),
-                    description: None,
-                    version: None,
-                    publisher: None,
-                    product_name: None,
-                    original_filename: None,
-                    install_location: None,
-                    can_uninstall: None,
-                },
-                catalog::hydration::AppHydrationPatch {
-                    id: "claude".into(),
-                    generation: 1,
-                    platform_kind: None,
-                    icon_base64: None,
-                    description: None,
-                    version: None,
-                    publisher: None,
-                    product_name: None,
-                    original_filename: None,
-                    install_location: None,
-                    can_uninstall: None,
-                },
-            ],
-        );
-
-        assert_eq!(document.apps[0].icon_base64, None);
-        assert_eq!(document.apps[1].icon_base64, None);
-    }
-}
+mod tests;

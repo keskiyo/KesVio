@@ -30,7 +30,7 @@ pub(super) fn write_catalog_under_lock(
     let app_data_dir = crate::paths::data_dir(app)
         .map_err(|error| format!("Could not open the application data folder: {error}"))?;
     steps.mark("commit", "loading previous document");
-    let previous = load_sanitized_document(&app_data_dir).unwrap_or_default();
+    let mut previous = load_sanitized_document(&app_data_dir).unwrap_or_default();
     state.catalog_generation.observe(previous.generation);
     log::info!(
         "Catalog persistence: previous generation={} records={}",
@@ -56,17 +56,10 @@ pub(super) fn write_catalog_under_lock(
     steps.mark("commit", "merging cached details");
     document.app_details =
         cached_details_for_catalog(state.inner(), &document.apps, document.app_details);
-    steps.mark("commit", "computing delta");
     document.generation = state
         .catalog_generation
         .next(previous.generation)
         .ok_or_else(|| "Catalog generation exhausted".to_owned())?;
-    let delta = published_delta(
-        state.inner(),
-        document.generation,
-        &previous.apps,
-        &document.apps,
-    );
     log::info!(
         "Catalog persistence: writing document generation={} records={}",
         document.generation,
@@ -75,6 +68,15 @@ pub(super) fn write_catalog_under_lock(
     steps.mark("commit", "writing document");
     cache::write_document(&app_data_dir, &document)
         .map_err(|error| format!("Could not save the application cache: {error}"))?;
+    steps.mark("commit", "computing delta");
+    previous.apply_learned_metadata();
+    document.apply_learned_metadata();
+    let delta = published_delta(
+        state.inner(),
+        document.generation,
+        &previous.apps,
+        &document.apps,
+    );
     steps.mark("commit", "document saved, updating in-memory catalog");
     remember_catalog(state.inner(), &document.apps);
     remember_volumes(state.inner(), &document.volumes);

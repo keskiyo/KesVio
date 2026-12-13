@@ -355,6 +355,10 @@ Startup is cache-first. Catalog persistence owns the source-aware generation doc
 
 Hydration is lazy, generation-checked, trusted-ID-only, and batched. Visible views request priority work; background scans do not enqueue an unbounded whole-catalog hydration pass. Catalog reset, icon-cache clear, and preference reset remain separate operations.
 
+The cache keeps metadata learned during hydration apart from the scan results.
+It fills missing display fields after classification and comes along on a routine
+rescan while the ID and launch target still match. Source metadata takes priority.
+
 Previously discovered applications on a detached tracked volume remain in the
 catalog with an unavailable indicator. Cache-first startup checks mounted volume
 identities before presenting them; reconnecting a uniquely identified volume
