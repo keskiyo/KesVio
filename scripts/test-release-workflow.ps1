@@ -91,8 +91,8 @@ $verifyWorkflowText = [IO.File]::ReadAllText($verifyWorkflowPath)
 $securityWorkflowText = [IO.File]::ReadAllText($securityWorkflowPath)
 $nodeVersion = [IO.File]::ReadAllText($nodeVersionPath, [Text.Encoding]::UTF8).Trim()
 $rustToolchainText = [IO.File]::ReadAllText($rustToolchainPath, [Text.Encoding]::UTF8)
-if ($nodeVersion -ne "22.22.2") {
-  throw "Pinned Node.js version must be 22.22.2"
+if ($nodeVersion -ne "26.14.0") {
+  throw "Pinned Node.js version must be 26.14.0"
 }
 if ($rustToolchainText -notmatch '(?m)^channel\s*=\s*"1\.96\.0"\s*$') {
   throw "Pinned Rust toolchain must be 1.96.0"

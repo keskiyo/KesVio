@@ -199,9 +199,18 @@ the startup scan of a fixture folder renders app cards, **Ctrl+F** selects the
 search field, a query makes the best-match row name the app **Enter** would open and
 **↓**/**↑** move between the field and the cards (Enter itself is not pressed,
 so no real program starts), a card's actions menu opens and closes, Settings lists the global
-shortcut, the title bar's Back button returns from More to Settings, and the header
-remains clickable when revealing the shortcut control and resizing to the minimum
-window. The per-user and installed stores stay untouched. The test blocks launch and close requests
+shortcut, and the title bar's Back button restores the visit and scroll position
+from More. **Top** returns to the start without shifting the search shortcut.
+At desktop width, More shares the catalog toolbar, and its destinations use the
+single title-bar Back button. Ctrl+F
+from More focuses the catalog search, and Filters opens from the catalog header.
+The header remains clickable after revealing the shortcut control and resizing to
+the minimum window. At that width, the More actions stack before the catalog
+views, a long unrecognised app name wraps, and its category control fits the card
+without horizontal overflow. At 900 px, the More actions and catalog cards each
+use two columns. In a compact window, **View all** opens the complete category
+and **Back** restores the overview's scroll position. The per-user and
+installed stores stay untouched. The test blocks launch and close requests
 from the test window and fails if it attempts either. It reuses the
 native smoke isolation (`tests/e2e/workspace.mjs`): a copy of the executable in
 `%TEMP%\kesvio-e2e\<stamp>\App` beside a pre-created `KesVioData`, its own
@@ -258,9 +267,13 @@ compared byte for byte, so a CRLF checkout turns an unchanged fixture into a
 failing snapshot — which is how the alias index snapshot failed on a Windows
 runner while passing locally.
 
-Node.js `22.22.2` and Rust `1.96.0` are pinned in `.node-version` and
-`rust-toolchain.toml`. Cargo verification uses `--locked`; the separate MSRV
-job builds with Rust `1.90.0`, the declared minimum for the current Tauri stack.
+`.node-version` pins Node.js for local builds and CI. The `engines.node` field
+in `package.json` gives the minimum version for development and tests.
+Vitest workers disable Node.js Web Storage so jsdom supplies isolated browser
+storage during tests.
+`rust-toolchain.toml` pins Rust `1.96.0`. Cargo verification uses `--locked`.
+The separate MSRV job builds with Rust `1.90.0`, the declared minimum for the
+current Tauri stack.
 
 Release preparation also provides `scripts/run-release-soak.ps1`.
 It binds to one exact application PID and executable path, records operator-confirmed

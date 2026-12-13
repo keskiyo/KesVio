@@ -4,19 +4,21 @@ These screenshots stay outside `public/` so Vite does not bundle them with the a
 
 ## Current README
 
-Captured from v0.6.0 (`15e13bb`) on 2026-12-06. Both images render the application
-components with an isolated example catalog and the same dark theme.
+Captured from the v0.6.1 release candidate on 2026-12-13. The frames render the
+application components with an isolated example catalog in the dark theme.
 
 | File               | Size       | Content                                                 |
 | ------------------ | ---------- | ------------------------------------------------------- |
 | `catalog.png`      | 1120 × 704 | Categories, app icons, publisher groups, and Favorites. |
 | `quick-launch.png` | 500 × 529  | App and scenario matches for `firefox`.                 |
+| `favorites.png`    | 520 × 670  | One scenario and six apps in Favorites.                 |
+| `more.png`         | 520 × 760  | Compact Maintenance, Catalog, and Recently added.       |
 
 ## Earlier captures
 
-`app-info.png`, `favorites.png`, `scenarios.png`, and `settings.png` were captured
+`app-info.png`, `scenarios.png`, and `settings.png` were captured
 from KesVio v0.5.6 (`0050b4b`) on 2026-10-09 at 1600 × 900 through WebView2.
-`more.png` and `compact-titlebar.png` were rendered from the v0.6.0 working tree
+`compact-titlebar.png` was rendered from the v0.6.0 working tree
 on 2026-12-05.
 `social-preview.png` is the separate 1280 × 640 repository preview.
 

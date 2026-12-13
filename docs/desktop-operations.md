@@ -199,8 +199,8 @@ would have to reintroduce it deliberately.
   The artwork uses the standard NSIS bitmap options in `src-tauri/tauri.conf.json`.
 - The updater fetches the release manifest over HTTPS on startup (and from
   **Check updates** in Settings). The only update surface is the
-  **Update X available** pill in the sidebar on wide windows and in the title
-  bar on narrow windows (`src/features/update-app/ui/UpdatePill.tsx`, see
+  **Update X available** pill in the title bar at every window size
+  (`src/features/update-app/ui/UpdatePill.tsx`, see
   [UI and workflows](ui-and-workflows.md)). One click downloads, verifies,
   installs and restarts; there is no confirmation dialog, no shell banner and no
   dismiss. Both were withdrawn together, and a version dismissed through the old
@@ -239,9 +239,9 @@ would have to reintroduce it deliberately.
 
 ## Tray behavior
 
-The backend owns the tray model and rebuilds the native menu only when it changes. Left click opens KesVio. The context menu starts with **Open KesVio**, **Quick launch…**, and **Search**. Optional pinned actions, **Favorite apps**, **Scenarios**, and recent apps follow. **Catalog** holds **Catalog Health…** and **Force scan**. **Manage tray pins…** and **Quit** complete the menu. Labels are presentation only; static or checked IDs decide actions. The global shortcut takes the **Search** path, so it opens KesVio ready to type ([IPC and data](ipc-and-data.md#ipc)).
+The backend owns the tray model and rebuilds the native menu only when it changes. Left click opens KesVio. The context menu starts with **Open KesVio**, **Quick launch…**, and **Search**. Optional pinned actions, **Favorite apps**, and **Scenarios** follow. **Catalog** holds **Catalog Health…** and **Force scan**. **Manage tray pins…** and **Quit** complete the menu. The top-level pin labels have a 30-character display budget, including the status suffix for unavailable pins. Full names appear in the pin editor. Labels are presentation only; static or checked IDs decide actions. The global shortcut takes the **Search** path, so it opens KesVio ready to type ([IPC and data](ipc-and-data.md#ipc)).
 
-The frontend sends bounded, sanitized IDs and labels for favorites, recent apps and scenarios, and native clicks return only IDs or fixed events. Search and force-scan intents survive listener registration races through one-shot backend intent state. Force scan reuses the ordinary store action and is disabled before listener readiness and while startup or scanning is busy. Tray startup stays hidden; the first explicit show restores normal priority and releases the deferred startup scan.
+The frontend sends bounded, sanitized IDs and labels for pins, favorites and scenarios, and native clicks return only IDs or fixed events. Search and force-scan intents survive listener registration races through one-shot backend intent state. Force scan reuses the ordinary store action and is disabled before listener readiness and while startup or scanning is busy. Tray startup stays hidden; the first explicit show restores normal priority and releases the deferred startup scan.
 
 While the window is hidden — closed to the tray or started quietly — the WebView2 controller is marked invisible and asked for its low memory target (`src-tauri/src/platform/windows/webview_memory.rs`, called from `src-tauri/src/lifecycle/webview_presence.rs`); every show restores both. The webview is deliberately not suspended, because tray favorites, scenarios and search are handled by its script while the window is hidden. On a 357-app catalog in a debug build this took the hidden working set from about 470 MB to 90 MB and private memory from 256 MB to 217 MB, measured with `scripts/measure-runtime.ps1`.
 

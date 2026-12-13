@@ -40,7 +40,7 @@
 | Catalog stays on placeholders          | The event connection failed; use **Retry** in the notice. Refresh and launch keep working without it.                                                       |
 | A panel closes by itself               | That dialog failed to render; the failure is in the application log and the catalog is unaffected.                                                          |
 | Search finds nothing here              | Check the counts under the results; a match may live in Tools, Hidden or Installers & docs.                                                                 |
-| Update/download failure                | Use **Retry update** in the sidebar or compact title bar. **Open release** in the toast takes you to the release assets.                                    |
+| Update/download failure                | Use **Retry update** in the title bar. **Open release** in the toast takes you to the release assets.                                                       |
 | SmartScreen warning                    | Expected for the unsigned NSIS installer; verify the release source and updater signature.                                                                  |
 | Window opens off-screen                | Geometry that no longer fits a connected monitor is discarded; delete `window-state.json` to reset.                                                         |
 | A scan never finishes                  | Check the newest log under `%LOCALAPPDATA%\keskiyo.kesvio\logs`, or `KesVioData\logs` beside a portable executable; `Scan stalled …` names the item.        |

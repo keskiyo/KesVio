@@ -42,18 +42,18 @@ commands or registry keys. `src-tauri/src/lib.rs` registers them;
 `src/entities/app/api/appsClient.ts` and
 `src/entities/system/api/systemClient.ts` are the only callers.
 
-| Family                 | Commands                                                                                                                                                                      | Takes                                                                   | Answers                                                                   |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Catalog and scans      | `get_apps`, `refresh_apps`, `force_full_scan`, `reset_catalog_cache`, `start_background_sync`, `cancel_scan`                                                                  | nothing                                                                 | snapshot or `{ apps, generation, diagnostics }`; nothing for the last two |
-| Icons                  | `hydrate_visible_icons`, `clear_icon_cache`                                                                                                                                   | up to 128 ids / nothing                                                 | nothing; icons arrive as `catalog://patches`                              |
-| Launch                 | `launch_app`, `launch_app_elevated`, `can_launch_elevated`                                                                                                                    | one id                                                                  | nothing / nothing / boolean                                               |
-| Close                  | `close_apps`                                                                                                                                                                  | ids (256 examined at most), optional `allowForce`                       | closed, not running, unavailable, blocked and failed counts               |
-| Details                | `get_app_details`, `open_app_folder`, `measure_app_folder`                                                                                                                    | one id                                                                  | details / nothing / `{ bytes, files, complete }`                          |
-| System settings        | `get_system_settings`, `set_scan_settings`, `set_close_behavior`, `set_startup_enabled`, `set_global_shortcut`                                                                | nothing / settings / boolean / boolean / modifiers and one physical key | settings / stored settings / boolean / startup state / shortcut           |
-| Window                 | `get_window_backdrop`                                                                                                                                                         | nothing                                                                 | `mica` or `solid`                                                         |
-| Backup and diagnostics | `save_preferences_backup`, `export_diagnostics_log`, `preview_diagnostics_log`, `log_client_error`                                                                            | document text / nothing / nothing / bounded kind and detail             | saved flag / saved flag / at most 16 KiB of XML / nothing                 |
-| Links and copies       | `open_telegram`, `open_github`, `open_apps_settings`, `open_release`, `stale_copy_status`, `open_installed_copy`                                                              | nothing, or a validated release version                                 | nothing, or the installed copy's version and location                     |
-| Tray                   | `set_tray_scenarios`, `set_tray_favorites`, `set_tray_recent`, `set_tray_pins`, `set_tray_running`, `set_tray_scan_state`, `take_tray_search_intent`, `take_tray_view_intent` | bounded display lists, a label, a busy flag / nothing                   | nothing / pending search flag or nullable view                            |
+| Family                 | Commands                                                                                                                                                   | Takes                                                                   | Answers                                                                   |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Catalog and scans      | `get_apps`, `refresh_apps`, `force_full_scan`, `reset_catalog_cache`, `start_background_sync`, `cancel_scan`                                               | nothing                                                                 | snapshot or `{ apps, generation, diagnostics }`; nothing for the last two |
+| Icons                  | `hydrate_visible_icons`, `clear_icon_cache`                                                                                                                | up to 128 ids / nothing                                                 | nothing; icons arrive as `catalog://patches`                              |
+| Launch                 | `launch_app`, `launch_app_elevated`, `can_launch_elevated`                                                                                                 | one id                                                                  | nothing / nothing / boolean                                               |
+| Close                  | `close_apps`                                                                                                                                               | ids (256 examined at most), optional `allowForce`                       | closed, not running, unavailable, blocked and failed counts               |
+| Details                | `get_app_details`, `open_app_folder`, `measure_app_folder`                                                                                                 | one id                                                                  | details / nothing / `{ bytes, files, complete }`                          |
+| System settings        | `get_system_settings`, `set_scan_settings`, `set_close_behavior`, `set_startup_enabled`, `set_global_shortcut`                                             | nothing / settings / boolean / boolean / modifiers and one physical key | settings / stored settings / boolean / startup state / shortcut           |
+| Window                 | `get_window_backdrop`                                                                                                                                      | nothing                                                                 | `mica` or `solid`                                                         |
+| Backup and diagnostics | `save_preferences_backup`, `export_diagnostics_log`, `preview_diagnostics_log`, `log_client_error`                                                         | document text / nothing / nothing / bounded kind and detail             | saved flag / saved flag / at most 16 KiB of XML / nothing                 |
+| Links and copies       | `open_telegram`, `open_github`, `open_apps_settings`, `open_release`, `stale_copy_status`, `open_installed_copy`                                           | nothing, or a validated release version                                 | nothing, or the installed copy's version and location                     |
+| Tray                   | `set_tray_scenarios`, `set_tray_favorites`, `set_tray_pins`, `set_tray_running`, `set_tray_scan_state`, `take_tray_search_intent`, `take_tray_view_intent` | bounded display lists, a label, a busy flag / nothing                   | nothing / pending search flag or nullable view                            |
 
 | Event                                                                             | Payload                                                        | Producer → consumer                                 |
 | --------------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------- |
@@ -187,8 +187,8 @@ and serializes drain requests so an early click is applied once.
 
 `set_tray_pins` accepts up to three ordered entries with `kind` (app or scenario),
 a sanitized display label and a nullable current id. Unresolved pins stay in
-place as disabled rows. Active pinned apps are omitted from **Recent**. Pin
-launches use the existing catalog-id and scenario-id event paths.
+place as disabled rows. Pin launches use the existing catalog-id and
+scenario-id event paths.
 
 **Search** shows the window and emits `tray://search`. The click can land before
 the window has a listener, so the backend also raises a one-shot intent that the
@@ -209,13 +209,8 @@ catalog it holds and launches through the ordinary path with its feedback, and
 an id that has left the catalog is refused with a notice. **Show all
 favorites…** shows the window and opens the Favorites view (`tray://show-favorites`).
 
-**Recent** lists the five most recently launched apps from the local launch
-history, newest first, leaving out hidden apps, through `set_tray_recent` —
-pushed by `useTrayRecent` only when the list changes, validated and capped like
-favorites. The rows sit in the menu itself rather than in a submenu: Windows
-decides which side a tray submenu opens on, so one level less is the only way
-to keep them in place. A click emits the same `tray://launch-app`, so it
-launches without opening the window.
+The tray's **Recent** block and its private IPC were removed in 0.6.1.
+**Quick launch** still uses local launch history to rank suggestions.
 
 The global shortcut takes the **Search** path: the hotkey thread calls
 `tray::search::request`, so Win+Shift+Q shows the window and focuses the search
@@ -726,6 +721,12 @@ further additive fields default when absent: `volumeId` on a record and the
 document-level `volumes` list of tracked volumes (see
 [Removable volumes](catalog.md#removable-volumes)); a document written before
 them loads with the record field `None` and the list empty.
+
+Cache schema 12 keeps the metadata learned during icon hydration in an optional
+`learnedMetadata` map. The record ID and target must match before the metadata
+can fill an empty display field. The `apps` list remains the input to cache
+classification. Schema 11 upgrades in memory with its already recorded fields
+and an empty map. Unknown fields at the document level survive a rewrite.
 
 The document a load hands back carries no icons, because hydration owns them and
 fills them in afterwards. PNG files in the content-addressed icon cache are the

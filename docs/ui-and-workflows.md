@@ -54,9 +54,12 @@
 
 **Go back** at the left of the title bar returns to the previous section in the current
 session. Opening a dialog or editing a search within a section does not add a
-visit. The arrow appears when a previous section is available and restores
-the scroll position for that visit. Scan progress
-is shown below the search field.
+visit. The arrow keeps its place and is disabled until a previous section is
+available. Returning restores the scroll position for that visit. Scan
+progress is shown below the search field or beside the title in the compact
+toolbar. More, Settings, Scenarios, Catalog Health and Backup & Restore have
+a compact toolbar whose search button opens the full catalog and selects the
+query. The catalog and its app lists keep the search field in view.
 
 Search results are grouped in category order. The **Enter** row above the results
 shows the full name of the highest-ranked launch target once ranking has caught
@@ -157,6 +160,11 @@ The All Apps publisher group treats Mozilla, Mozilla Corporation and Mozilla
 Foundation as one publisher. Installed Firefox, private browsing and portable
 Firefox stay separate launch targets within the Browsers group. When display
 names repeat, the portable entry carries a **Portable** label.
+
+All Apps previews up to two rows per category. **View all** and the category
+row in navigation open its complete list. Search and catalog counts still use
+all matching records. Going back restores the overview position, and catalog
+reveal opens the complete category when needed to focus a changed app.
 
 Category delete buttons use the same reveal rule as Edit: hidden until the
 category is hovered or contains keyboard focus, with space reserved to avoid
@@ -360,66 +368,49 @@ rules in `src/app/styles/base.css`; the stylesheet declares no standard
 scrollbar rule on an element where either is set and `scrollbar-color` is
 inherited — one declaration on `:root` brought back the 15 px native scrollbar
 with arrows everywhere.
-The window chrome is one L-shaped frame around that canvas. On desktop widths
-the navigation sidebar sits flush against the window edge and the catalog, drawn
-in the same translucent material as the header (`--shell-chrome`) and separated
-by the same 1 px line (`--shell-divider`); it used to float as a rounded,
-shadowed island inside an inset frame while the catalog beside it was already
-flush. The sidebar and the catalog canvas are both two-row subgrids of the shell
-grid, so the brand block and the header share the first row and their dividers
-form one line across the window in every state. Each of the two subgrid columns
-declares an explicit `minmax(0, 1fr)` track: a subgrid's implicit column is
-`auto` and grows to the nowrap width of its content, which widened the sidebar
-past 280 px under a long saved-filter name and pushed the scan button off a
-446 px window. Narrow
-windows have no sidebar and replace it with the drawer. The header uses a quiet
-divider instead of a drop shadow, and under `prefers-reduced-transparency` both
-chrome surfaces fall back to `--shell-chrome-opaque`. The shared modal lifecycle can therefore lock the catalog scroll root
-for any drawer or dialog without changing the width of the obscured page
-underneath it.
+The navigation sidebar sits flush against the window edge and the catalog, with
+the same translucent material and quiet divider as the header. Main destinations
+sit above the color-coded categories, and **Quick launch** opens from the footer
+or `Ctrl+K`. At desktop widths every page uses the same search toolbar. Entering a
+query from a utility page opens All Apps. Below 1024 px, utility pages use a
+compact title bar with a shortcut to catalog search. The catalog occupies the
+full width and the navigation drawer uses a solid surface. Toolbar buttons share
+the same outline, size and focus style at each width. The catalog reserves its scrollbar
+gutter while a drawer or modal is open.
 
-The brand block (`src/widgets/sidebar-navigation/ui/NavigationIdentity.tsx`) is
-the same in the sidebar and the drawer header: the logo and name form the
-**Go to All Apps** button, and the line under the name shows the running version
-read once by `src/app/model/useNavigationIdentity.ts`, or nothing while it is
-unknown. When an update is available, wide windows put the
-**Update X available** pill on the sidebar version line. At widths below 1024
-CSS pixels, the running version appears at the left of the title bar. The
-update pill replaces it in the same position, with the installed version in
-its tooltip, so the action is visible with the drawer closed. Clicking it
-installs the update and shows progress
-([Desktop operations](desktop-operations.md) owns the update flow). The pill is
-a sibling of the home button in the sidebar. **Top** returns the viewport to the
-start and restores search focus when activated by keyboard. Its hover motion
-and smooth scrolling honor reduced motion. The Settings page header matches More: a gear icon, the
-**Settings** title and a one-line description, with no logo or version in the
-page header.
+The **Go to All Apps** brand button sits after Back in the title bar, followed by
+the running version. The update pill replaces the version in the same position,
+with the installed version in its tooltip. Clicking it installs the update
+and shows progress ([Desktop operations](desktop-operations.md) owns the update
+flow). **Top** appears after scrolling and returns the viewport to the
+start. Keyboard activation transfers focus to the search field or shortcut. Its hover motion
+and smooth scrolling honor reduced motion. The Settings page keeps its
+introduction and section links. More leads with Maintenance after the page title.
 
 In **Unrecognised applications**, long app names wrap so the full name is
 readable and the **Move to** control stays within the card in a narrow window.
 
 ## More and catalog utility pages
 
-Recently added groups entries by the local day they first appeared in the
-catalog. Consecutive entries from the same publisher share a label inside an
-inset group that ends before the next publisher's row. Entries keep their
-original order, and standalone rows show their own publisher. Catalog Health
-and Backup & Restore appear in the separate Maintenance section.
-
-The More page ("Catalog views and tools.") holds six cards in two columns:
-Auxiliary tools, Scenarios, Hidden and Installers & Docs with their counts and
-recently-added previews, then Catalog Health and Backup & Restore, which carry
-no count and no preview — a card without a count renders no badge and its
-accessible name is the label alone. The Catalog Health card's second line is
-the catalog verdict from `assessCatalogHealth`; the Backup & Restore card names
-its three actions. The sidebar keeps **More** current on the landing page and on
+**Maintenance** comes first on More. Catalog Health and Backup & Restore
+share a compact panel, with stacked actions in narrow windows and columns
+when there is room. Catalog Health shows the verdict from `assessCatalogHealth`.
+Below it, Auxiliary tools, Scenarios, Hidden and Installers & Docs show their
+counts in one compact list at narrow widths and include previews in the wide
+two-column layout. The sidebar keeps **More** current on the landing page and on
 every destination owned by it, preserving the user's parent location. Both open
 pages that render no catalog: `catalog_health` and
 `backup_restore` sit in `NON_CATALOG_VIEWS` beside `settings`, `more` and
 `scenarios`, so `isCatalogView` keeps them out of the grid, the search scope,
-saved-filter application and icon hydration, and their **Back to More** header
-returns to More. Neither has a sidebar entry. The **Recently added** section
-stays a separate block below the grid. The More page previews every scenario
+saved-filter application and icon hydration. **Back** in the window title bar
+restores the previous visit and scroll position. A restored More destination
+with an empty history goes to More on Back.
+
+**Recently added** previews five entries below Catalog. **Show all** expands
+the list in place and **Show fewer** restores the preview. Entries stay grouped
+by the local day they first appeared in the catalog. Consecutive entries from
+the same publisher share an inset group that ends before the next publisher's
+row. Standalone rows show their own publisher. The wide More layout previews every scenario
 while they all fit its card and spends the last slot on a "View all" row only
 once a scenario is left out of the preview. Preview rows start at the top of
 each card. Dates show Today or Yesterday when applicable, and their tooltips
@@ -432,11 +423,9 @@ validated file import with the rotating local copy. Local recovery reports
 only **Available** or **Not available yet** by parsing the existing backup slot
 with the normal preferences reader; it stores no timestamp or extra metadata.
 
-The three catalog views reached from More share `CatalogViewHeader` (back
-button, icon, title, count and an optional one-line description) and, when they
-have nothing to show, `ViewEmptyState` (icon, title, sentence and a second
-**Back to More** button; a fruitless search gets the `SearchX` variant without
-the button). All three render `AppRow`, whose surface is neutral at rest —
+The three catalog views reached from More share `CatalogViewHeader` for the
+icon, title, count and optional description. `ViewEmptyState` distinguishes an
+empty view from a search with no matches. All three render `AppRow`, whose surface is neutral at rest —
 token border, panel background, neutral icon ring, menu button at reduced
 opacity — and takes the accent border only on hover, focus-within or while its
 menu is open, so seventy rows do not read as seventy violet outlines.
@@ -453,7 +442,9 @@ the apps, and then restores them as one undoable step (`restoreApps`). Versions 
 one product (same name without setup wording, architecture or version, and the
 same publisher) fold behind a `+N` toggle with the newest in front
 (`src/entities/app/lib/versionGroups.ts`); the older rows open and close through
-the shared `CollapsiblePanel`, like every other disclosure in the app.
+the shared `CollapsiblePanel`. They form an inset branch of the newest row.
+Each version keeps its own action, and collapsing or removing the version
+returns focus to a surviving control in the same group.
 Auxiliary tools label each row with the reason it is a helper (the first
 auxiliary `visibilityReasons` entry) and offer chips that narrow the list to one
 reason, a single select below the `sm` width. Installers & Docs splits into
@@ -573,19 +564,17 @@ A source is where a record was discovered, with one deliberate widening: the
 `steam` source also matches a record whose derived `platformKind` is `steam`,
 so the Steam client (a Start Menu shortcut) lands in the same filter as the
 games of its library; the editor labels the choice `Steam (client and library
-games)` and explains what a source is. Saved filters sit above the categories
-in the navigation as lightweight pressed presets rather than page destinations.
-The first six stay visible and the rest sit behind **Show all**, so a long filter
-list does not bury the category list.
+games)` and explains what a source is. The catalog toolbar's **Filters** button opens a bounded list of saved
+presets and **New filter**. An applied preset keeps its pressed state.
 
-Selecting a saved filter opens **All Apps** and closes the navigation drawer; the
+Selecting a saved filter opens **All Apps** and closes the filters dialog. The
 header chip edits or clears the active filter. The chip sits in the catalog
-status line, directly after the "167 apps · 75 tools found" count and outside its
+status line next to **Filters** and outside the count's
 live region, and that line reserves the chip's height — 1.75 rem for a mouse,
 44 px under `(pointer: coarse)` — so applying or clearing a filter never changes
 the header height. It used to open a second row and push the catalog down by
 36 px. When the line is short of room the chip's name truncates first; the count
-keeps up to 70 % of the line. Sidebar and editor deletion both
+keeps up to 70 % of the line. Preset list and editor deletion both
 use the shared confirmation dialog, while the editor exposes a labelled
 **Delete** action. Create, edit and delete are undoable. A failed storage write
 restores the previous filter state; failed saves leave the editor open. The active

@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-This inventory describes the 313 third-party packages in KesVio v0.6.0. It was verified on 2026-12-05 against the installed npm runtime tree and the locked Windows x64 Cargo normal/build graph. Required license texts, copyright notices, and MPL source availability are included in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt), installed alongside the application.
+This inventory describes the 313 third-party packages in KesVio v0.6.1. It was verified on 2026-12-13 against the installed npm runtime tree and the locked Windows x64 Cargo normal/build graph. Required license texts, copyright notices, and MPL source availability are included in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt), installed alongside the application.
 
 ## npm dependencies
 
@@ -196,7 +196,7 @@ This inventory describes the 313 third-party packages in KesVio v0.6.0. It was v
 | serde_core | 1.0.228 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | serde_derive | 1.0.228 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | serde_derive_internals | 0.29.1 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| serde_json | 1.0.150 | MIT OR Apache-2.0 | https://github.com/serde-rs/json | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| serde_json | 1.0.157 | MIT OR Apache-2.0 | https://github.com/serde-rs/json | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | serde_repr | 0.1.20 | MIT OR Apache-2.0 | https://github.com/dtolnay/serde-repr | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | serde_spanned | 1.1.1 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | serde_with | 3.21.0 | MIT OR Apache-2.0 | https://github.com/jonasbb/serde_with/ | Retain Apache-2.0 license text and any applicable NOTICE file. |

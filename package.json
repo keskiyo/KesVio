@@ -1,8 +1,11 @@
 {
 	"name": "kesvio",
 	"private": true,
-	"version": "0.6.0",
+	"version": "0.6.1",
 	"type": "module",
+	"engines": {
+		"node": ">=22.19.0"
+	},
 	"scripts": {
 		"dev": "vite --port 1420",
 		"build": "tsc -b && vite build",
