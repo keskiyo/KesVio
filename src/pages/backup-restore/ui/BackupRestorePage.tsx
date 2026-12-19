@@ -17,7 +17,6 @@ export function BackupRestorePage(actions: PreferencesBackupActions) {
 				icon={DatabaseBackup}
 				title="Backup & Restore"
 				titleId="backup-restore-title"
-				description="Protect, move or recover your KesVio preferences."
 			/>
 			<BackupContents />
 			<div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.2fr)]">

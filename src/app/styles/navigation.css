@@ -7,6 +7,14 @@
 	background: var(--utility-accent);
 }
 
+button.utility-accent-button {
+	border: 1px solid var(--utility-accent-border);
+}
+
+button.utility-accent-button:enabled:hover {
+	border-color: var(--accent-strong);
+}
+
 .settings-toggle-track {
 	background: var(--surface-inset);
 	border: 1px solid var(--border-neutral);
@@ -16,10 +24,16 @@
 	background: oklch(0.97 0.004 270);
 }
 
-.utility-accent-button:hover {
+.utility-accent-button:enabled:hover {
 	background: var(--utility-accent-hover);
 }
 
+.utility-accent-button:enabled:active {
+	background: var(--utility-accent-pressed);
+}
+.utility-accent-button > svg {
+	color: currentColor;
+}
 .category-count {
 	color: var(--text-primary);
 	border-color: color-mix(in oklab, var(--accent) 34%, transparent);
@@ -222,19 +236,14 @@
 }
 
 .navigation-category-count {
-	border-color: color-mix(
-		in oklab,
-		var(--navigation-category-accent) 48%,
-		var(--border-neutral)
-	);
 	background: color-mix(
 		in oklab,
-		var(--navigation-category-accent) 16%,
+		var(--navigation-category-accent) 5%,
 		var(--surface-inset)
 	);
 	color: color-mix(
 		in oklab,
-		var(--navigation-category-accent) 60%,
+		var(--navigation-category-accent) 68%,
 		var(--text-primary)
 	);
 }

@@ -5,7 +5,7 @@ export const RECOVERY_SURFACE =
 	'rounded-2xl border border-(--border-neutral) bg-(--surface-inset) p-5'
 
 export const BACKUP_ACTIONS =
-	'mt-auto grid border-t border-(--border-neutral) pt-4 sm:flex sm:justify-end'
+	'mt-4 grid border-t border-(--border-neutral) pt-4 sm:flex sm:justify-end'
 
 export const BACKUP_CONTENTS = [
 	'Categories',

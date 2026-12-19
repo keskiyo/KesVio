@@ -19,7 +19,7 @@ export function RecoverySettingsCard({
 			<PanelHeader
 				icon={History}
 				title="Recover settings"
-				description="Replace your current preferences from a file or the local recovery copy."
+				description="Choose a file or the local backup."
 			/>
 			<div className="mt-5 divide-y divide-(--border-neutral)">
 				<ImportRecoveryMethod

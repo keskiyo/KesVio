@@ -1,22 +1,30 @@
 :root {
 	font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
-	color: oklch(0.9 0.012 270);
-	background: oklch(0.28 0.012 270);
-	--surface-canvas: oklch(0.27 0.012 270);
-	--surface-panel: oklch(0.34 0.012 272 / 0.9);
-	--surface-raised: oklch(0.39 0.014 274 / 0.84);
-	--surface-inset: oklch(0.31 0.012 272);
-	--shell-chrome: oklch(0.34 0.012 272 / 0.72);
-	--shell-chrome-opaque: oklch(0.36 0.012 272);
-	--shell-divider: oklch(0.58 0.018 274 / 0.22);
-	--border-neutral: oklch(0.52 0.016 274 / 0.58);
-	--text-primary: oklch(0.91 0.01 270);
-	--text-muted: oklch(0.78 0.014 270);
-	--text-subtle: oklch(0.75 0.014 270);
-	--accent: oklch(0.7 0.14 292);
-	--accent-strong: oklch(0.76 0.13 292);
-	--utility-accent: oklch(0.5 0.075 292 / 0.9);
-	--utility-accent-hover: oklch(0.54 0.09 292 / 0.94);
+	color-scheme: dark;
+	color: var(--text-primary);
+	background: var(--surface-canvas);
+	--surface-canvas: oklch(0.257 0.012 270);
+	--surface-base: var(--surface-canvas);
+	--surface-panel: oklch(0.299 0.015 273);
+	--surface-raised: oklch(0.347 0.02 274);
+	--surface-inset: oklch(0.277 0.014 272);
+	--shell-chrome: oklch(0.279 0.013 272);
+	--shell-chrome-opaque: var(--shell-chrome);
+	--shell-divider: oklch(0.62 0.018 274 / 0.22);
+	--control-border: oklch(0.615 0.021 275);
+	--control-hover: oklch(0.74 0.04 282);
+	--text-danger: oklch(0.82 0.105 24);
+	--utility-accent-pressed: oklch(0.435 0.075 292);
+	--border-neutral: oklch(0.61 0.018 274 / 0.38);
+	--text-primary: oklch(0.93 0.009 275);
+	--text-secondary: oklch(0.84 0.016 275);
+	--text-muted: oklch(0.766 0.019 272);
+	--text-subtle: oklch(0.73 0.016 272);
+	--accent: oklch(0.72 0.126 292);
+	--accent-strong: oklch(0.78 0.123 292);
+	--utility-accent-border: oklch(0.635 0.079 292);
+	--utility-accent: oklch(0.49 0.087 292);
+	--utility-accent-hover: oklch(0.525 0.092 292);
 	--category-yellow: oklch(0.8 0.14 85);
 	--category-cyan: oklch(0.74 0.1 205);
 	--category-pink: oklch(0.72 0.12 330);
@@ -34,11 +42,7 @@
 	--category-slate: var(--text-muted);
 	--category-neutral: var(--accent);
 
-	--app-card-surface: linear-gradient(
-		150deg,
-		var(--shell-chrome-opaque),
-		var(--surface-inset)
-	);
+	--app-card-surface: var(--surface-panel);
 	--app-card-width: 8rem;
 	--app-card-height: 8.875rem;
 	--app-card-gap: 0.625rem;
@@ -59,8 +63,8 @@
 	--color-telegram: #229ed9;
 	--color-telegram-text: #5cc8f5;
 
-	--color-palette-selected: #6d28d9;
-	--color-palette-selected-text: #ffffff;
+	--color-palette-selected: #413957;
+	--color-palette-selected-text: #e6e7ed;
 	--shadow-summary: 0 10px 22px oklch(0.15 0.014 270 / 0.22);
 
 	--shadow-accent-soft: 0 8px 18px oklch(0.45 0.16 292 / 0.28);
@@ -68,12 +72,6 @@
 	--shadow-palette: 0 28px 80px oklch(0.15 0.014 270 / 0.5);
 	--shadow-menu: 0 18px 45px oklch(0.15 0.014 270 / 0.38);
 	--shadow-drawer: 12px 0 32px oklch(0.15 0.014 270 / 0.32);
-	--shadow-active-navigation: inset 1px 1px 3px oklch(0.15 0.014 270 / 0.22);
-	--shadow-app-icon:
-		inset 1px 1px 3px rgba(111, 124, 146, 0.13),
-		inset -2px -2px 5px rgba(255, 255, 255, 0.55),
-		0 0 0 1px rgba(167, 139, 250, 0.18);
-
 	--shadow-skeleton: 0 12px 28px oklch(0.15 0.014 270 / 0.24);
 	--motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 	--motion-ease-in: cubic-bezier(0.7, 0, 0.84, 0);

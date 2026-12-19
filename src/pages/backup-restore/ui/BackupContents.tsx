@@ -11,7 +11,7 @@ export function BackupContents() {
 			<PanelHeader
 				icon={ShieldCheck}
 				title="What a backup holds"
-				description="One small JSON file with your KesVio preferences — not the applications themselves."
+				description="Includes settings only. Apps stay on your PC."
 			/>
 			<ul className="mt-4 flex flex-wrap gap-2">
 				{BACKUP_CONTENTS.map(item => (
@@ -25,9 +25,8 @@ export function BackupContents() {
 				))}
 			</ul>
 			<p className="mt-3 text-xs leading-5 text-(--text-muted)">
-				Scan folders and tray behaviour stay in KesVio on this PC, and
-				Windows keeps the startup setting; none of them are part of the
-				file.
+				The backup excludes scan folders and tray behaviour in KesVio,
+				plus Windows startup settings.
 			</p>
 		</section>
 	)

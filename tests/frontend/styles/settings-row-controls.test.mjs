@@ -37,6 +37,29 @@ const cardActions = [
  * Backup & Restore pages under More reuse the same shared shape instead of a copy.
  */
 describe('settings row controls', () => {
+	it('wraps long backup names and stacks the actions when both cannot fit', () => {
+		const confirmation = read(
+			'src/pages/backup-restore/ui/BackupConfirmation.tsx',
+		)
+		expect(confirmation).toContain('wrap-anywhere')
+		expect(confirmation).toContain(
+			'repeat(auto-fit,minmax(min(100%,8.5rem),1fr))',
+		)
+		expect(confirmation).toContain('ACTION_BUTTON_NEUTRAL')
+		expect(confirmation).toContain('ACTION_BUTTON_PRIMARY')
+	})
+
+	it('keeps the neutral border distinct and limits the accent border to buttons', () => {
+		const styles = read('src/app/styles/navigation.css')
+		expect(ACTION_BUTTON_NEUTRAL).toContain('border-(--control-border)')
+		expect(ACTION_BUTTON_NEUTRAL).toContain(
+			'enabled:hover:border-(--control-hover)',
+		)
+		expect(styles).toMatch(
+			/button\.utility-accent-button\s*\{[^}]*border: 1px solid var\(--utility-accent-border\)/,
+		)
+	})
+
 	it('derives every variant from the one shared shape', () => {
 		for (const [name, variant] of Object.entries({
 			ACTION_BUTTON_PRIMARY,

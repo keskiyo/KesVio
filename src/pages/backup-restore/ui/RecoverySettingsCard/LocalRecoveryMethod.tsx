@@ -30,8 +30,8 @@ export function LocalRecoveryMethod({
 					</h3>
 					<p className="mt-1 text-xs leading-5 text-(--text-muted)">
 						{localBackupAvailable
-							? 'Restore the previous saved version of your preferences.'
-							: 'A recovery copy appears after KesVio replaces previously saved preferences.'}
+							? 'Use the previous version of your settings.'
+							: 'Available after your next settings change.'}
 					</p>
 				</div>
 				<span
@@ -55,7 +55,7 @@ export function LocalRecoveryMethod({
 			</div>
 			{pending?.kind === 'restore' && (
 				<BackupConfirmation
-					question="Restore the local backup? This replaces your current settings."
+					question="Replace current settings with the local backup?"
 					confirmLabel="Restore backup"
 					returnFocusRef={triggerRef}
 					onCancel={onCancel}

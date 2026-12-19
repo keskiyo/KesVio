@@ -82,11 +82,7 @@ function AppRowComponent({
 				}
 				className="relative z-1 grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-l-xl px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-(--accent-strong) disabled:cursor-progress"
 			>
-				<CardIcon
-					iconBase64={app.iconBase64}
-					launching={launching}
-					tone="neutral"
-				/>
+				<CardIcon iconBase64={app.iconBase64} launching={launching} />
 				<span className="min-w-0">
 					<span className="line-clamp-2 text-sm leading-5 font-semibold break-words text-(--text-primary)">
 						{app.name}

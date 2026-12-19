@@ -1,3 +1,4 @@
+import { SECONDARY_CONTROL } from '../../../../shared/ui/buttonVariants'
 import { Trash2 } from 'lucide-react'
 import { DANGER_VARIANT } from '../../../../shared/ui/buttonVariants'
 
@@ -29,7 +30,10 @@ export function SavedFilterActions({
 			<button
 				type="button"
 				onClick={onClose}
-				className="inline-flex h-9 items-center rounded-lg border border-(--border-neutral) bg-(--surface-panel) px-3 text-sm font-medium text-(--text-primary) hover:bg-(--surface-raised) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent-strong) min-[420px]:px-4"
+				className={
+					SECONDARY_CONTROL +
+					' inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none min-[420px]:px-4'
+				}
 			>
 				Cancel
 			</button>

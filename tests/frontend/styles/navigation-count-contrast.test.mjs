@@ -75,7 +75,22 @@ const accents = {
 
 // The count badge painted its number in the raw category accent over a 16% tint of the same
 // accent: Media measured 3.67:1, Browsers 3.97:1 and Development 4.38:1 at 12px, below WCAG AA.
-describe('sidebar category count contrast', () => {
+describe('dark theme text contrast', () => {
+	it('keeps secondary actions readable on panels and hover backgrounds', () => {
+		const text = toOklab(oklchToken('--text-secondary'))
+		for (const surface of [
+			'--surface-panel',
+			'--surface-raised',
+			'--shell-chrome',
+		]) {
+			const background = toOklab(oklchToken(surface))
+			expect(
+				contrastRatio(text, background),
+				surface,
+			).toBeGreaterThanOrEqual(4.5)
+		}
+	})
+
 	it('reads every category accent at AA for 12px text', () => {
 		const text = toOklab(oklchToken('--text-primary'))
 		const surface = toOklab(oklchToken('--surface-inset'))

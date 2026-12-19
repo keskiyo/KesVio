@@ -217,6 +217,9 @@ describe('HiddenGrid', () => {
 			name: 'Restore all hidden apps',
 		})
 		expect(dialog).toHaveTextContent('Restore all 2 apps?')
+		expect(
+			within(dialog).getByRole('button', { name: 'Restore all' }),
+		).toHaveClass('utility-accent-button')
 		expect(dialog).toHaveTextContent('Alpha, Zeta')
 		expect(hiddenProps.onRestoreAll).not.toHaveBeenCalled()
 

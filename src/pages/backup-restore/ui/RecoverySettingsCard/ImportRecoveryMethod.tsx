@@ -28,8 +28,7 @@ export function ImportRecoveryMethod({
 						From a backup file
 					</h3>
 					<p className="mt-1 text-xs leading-5 text-(--text-muted)">
-						Choose a KesVio backup file. It is checked before
-						anything changes.
+						KesVio checks the file before import.
 					</p>
 				</div>
 			</div>
@@ -54,7 +53,7 @@ export function ImportRecoveryMethod({
 			/>
 			{pending?.kind === 'import' && (
 				<BackupConfirmation
-					question={`Import ${pending.name}? This replaces your current settings.`}
+					question={`Replace current settings with “${pending.name}”?`}
 					confirmLabel="Import backup"
 					returnFocusRef={triggerRef}
 					onCancel={onCancel}

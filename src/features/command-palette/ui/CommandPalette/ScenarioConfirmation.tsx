@@ -3,7 +3,7 @@ import type { Scenario } from '../../../../entities/scenario'
 import { countLabel } from '../../../../shared/lib/countLabel'
 import {
 	ACTION_BUTTON_PRIMARY,
-	ACTION_BUTTON_QUIET,
+	ACTION_BUTTON_NEUTRAL,
 } from '../../../../shared/ui/buttonVariants'
 
 interface ScenarioConfirmationProps {
@@ -46,7 +46,7 @@ export function ScenarioConfirmation({
 					type="button"
 					ref={cancelRef}
 					onClick={onCancel}
-					className={ACTION_BUTTON_QUIET}
+					className={ACTION_BUTTON_NEUTRAL}
 				>
 					Cancel
 				</button>

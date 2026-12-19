@@ -1,3 +1,4 @@
+import { SECONDARY_CONTROL } from '../../../../shared/ui/buttonVariants'
 import { ChevronDown } from 'lucide-react'
 import { keepFocusNearRemovedItem } from '../../../../shared/lib/focus'
 import type { RowActionProps, VersionToggleProps } from './types'
@@ -23,7 +24,7 @@ export function RowAction({
 				)
 				onClick()
 			}}
-			className={`${ROW_ACTION} border-(--accent)/55 bg-(--utility-accent) text-(--text-primary) hover:bg-(--utility-accent-hover)`}
+			className={`${ROW_ACTION} ${SECONDARY_CONTROL}`}
 		>
 			<Icon size={14} aria-hidden="true" />
 			{label}

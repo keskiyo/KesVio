@@ -13,11 +13,9 @@ export function ExportSettingsCard({
 			<PanelHeader
 				icon={Download}
 				title="Create backup"
-				description="Save a JSON backup of your current preferences, then choose where to keep it."
+				description="Save your settings as a JSON file."
 			/>
-			<p className="mt-3 mb-4 text-xs leading-5 text-(--text-muted)">
-				Nothing changes in KesVio; the file is yours to move or keep.
-			</p>
+
 			<div className={BACKUP_ACTIONS}>
 				<button
 					type="button"

@@ -41,9 +41,10 @@ export function HiddenGrid(props: HiddenGridProps) {
 			)}
 			{confirmingRestoreAll && (
 				<ConfirmDialog
+					tone="calm"
 					label="Restore all hidden apps"
 					title={`Restore all ${apps.length} apps?`}
-					description="They return to their categories in the catalog. You can undo this action."
+					description="Apps return to their categories. You can undo this."
 					confirmLabel="Restore all"
 					confirmIcon={RotateCcw}
 					closeLabel="Close restoring all hidden apps"

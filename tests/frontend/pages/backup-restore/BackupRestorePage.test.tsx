@@ -81,11 +81,11 @@ describe('BackupRestorePage', () => {
 			'Catalog density',
 		])
 			expect(within(intro).getByText(item)).toBeInTheDocument()
-		expect(intro).toHaveTextContent(/none of them are part of the file/)
+		expect(intro).toHaveTextContent(/excludes.*Windows startup settings/)
 		// Scan folders and tray behaviour live in KesVio's own settings files, not in Windows; the
 		// old copy sent people moving to a new PC to look for them in the wrong place.
 		expect(intro).toHaveTextContent(
-			/Scan folders and tray behaviour stay in KesVio on this PC/,
+			/scan folders and tray behaviour in KesVio/,
 		)
 		expect(intro).not.toHaveTextContent(
 			/tray behaviour are stored by Windows/,
@@ -151,9 +151,7 @@ describe('BackupRestorePage', () => {
 		expect(props.onValidateImport).toHaveBeenCalledWith('{"version":14}')
 		expect(props.onImport).not.toHaveBeenCalled()
 		expect(
-			screen.getByText(
-				'Import settings.json? This replaces your current settings.',
-			),
+			screen.getByText('Replace current settings with “settings.json”?'),
 		).toBeInTheDocument()
 
 		await userEvent.click(
@@ -175,15 +173,20 @@ describe('BackupRestorePage', () => {
 			backupFile('settings.json'),
 		)
 		const confirmation = await screen.findByRole('group', {
-			name: /Import settings\.json/,
+			name: /Replace current settings with “settings\.json”/,
 		})
 		expect(confirmation).toHaveFocus()
+		expect(
+			within(confirmation).getByRole('button', { name: 'Cancel' }),
+		).toHaveClass('border', 'hover:bg-(--surface-raised)')
 		await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
 
 		expect(props.onImport).not.toHaveBeenCalled()
 		expect(trigger).toHaveFocus()
 		expect(
-			screen.queryByText(/^Import settings\.json\?/),
+			screen.queryByText(
+				/^Replace current settings with “settings\.json”\?/,
+			),
 		).not.toBeInTheDocument()
 	})
 
@@ -253,7 +256,7 @@ describe('BackupRestorePage', () => {
 		await userEvent.click(trigger)
 		expect(props.onRestore).not.toHaveBeenCalled()
 		const confirmation = screen.getByRole('group', {
-			name: /Restore the local backup/,
+			name: /Replace current settings with the local backup/,
 		})
 		expect(confirmation).toHaveFocus()
 

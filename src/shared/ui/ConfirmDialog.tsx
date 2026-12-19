@@ -1,3 +1,4 @@
+import { SECONDARY_CONTROL } from './buttonVariants'
 import { type LucideIcon, TriangleAlert, Trash2, X } from 'lucide-react'
 import { useRef } from 'react'
 import { createPortal } from 'react-dom'
@@ -93,7 +94,10 @@ export function ConfirmDialog({
 						type="button"
 						disabled={pending}
 						onClick={onClose}
-						className="inline-flex h-9 items-center rounded-lg border border-(--border-neutral) bg-(--surface-panel) px-4 text-sm font-medium text-(--text-primary) hover:bg-(--surface-raised) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent-strong) disabled:opacity-50"
+						className={
+							SECONDARY_CONTROL +
+							' inline-flex h-9 items-center rounded-lg px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 motion-reduce:transition-none'
+						}
 					>
 						Cancel
 					</button>
