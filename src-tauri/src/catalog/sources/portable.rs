@@ -1,10 +1,17 @@
 use std::path::{Path, PathBuf};
 
-pub(in crate::catalog) fn should_visit_directory(path: &Path, excluded: &[PathBuf]) -> bool {
+pub(in crate::catalog) fn normalized_exclusions(paths: &[PathBuf]) -> Vec<String> {
+    paths
+        .iter()
+        .map(|value| value.to_string_lossy().to_lowercase())
+        .collect()
+}
+
+pub(in crate::catalog) fn should_visit_directory(path: &Path, excluded: &[String]) -> bool {
     let path = path.to_string_lossy().to_lowercase();
     if excluded
         .iter()
-        .any(|value| crate::catalog::path_is_within(&path, &value.to_string_lossy().to_lowercase()))
+        .any(|value| crate::catalog::path_is_within(&path, value))
     {
         return false;
     }
@@ -213,7 +220,7 @@ mod tests {
 
     #[test]
     fn an_exclusion_does_not_swallow_similarly_named_folders() {
-        let excluded = vec![PathBuf::from(r"D:\Games")];
+        let excluded = normalized_exclusions(&[PathBuf::from(r"D:\Games")]);
 
         assert!(!should_visit_directory(Path::new(r"D:\Games"), &excluded));
         assert!(!should_visit_directory(
@@ -229,10 +236,11 @@ mod tests {
 
     #[test]
     fn an_exclusion_matches_regardless_of_trailing_separator_or_case() {
-        for excluded in [
+        for paths in [
             vec![PathBuf::from(r"D:\Games\")],
             vec![PathBuf::from(r"d:\GAMES")],
         ] {
+            let excluded = normalized_exclusions(&paths);
             assert!(!should_visit_directory(
                 Path::new(r"D:\Games\Steam"),
                 &excluded

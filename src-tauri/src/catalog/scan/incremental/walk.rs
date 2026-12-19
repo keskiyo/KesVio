@@ -1,3 +1,6 @@
+use super::directory::{
+    cached_children_are_valid, directory_stamp, is_reparse_point, normalized_path,
+};
 use super::fingerprint::{fingerprints_of, verify_cached_executables};
 use super::model::{
     hard_limit_reached, mark_limit, should_stop, DirectoryRecord, FilesystemIndex,
@@ -7,17 +10,15 @@ use crate::catalog::machine::MachineFacts;
 use crate::catalog::sync::scan_steps::StepTracker;
 use crate::catalog::{portable, portable_app, refresh_display_name};
 use std::fs;
-use std::os::windows::fs::MetadataExt;
-use std::path::{Path, PathBuf};
-use std::time::{Instant, UNIX_EPOCH};
+use std::path::Path;
+use std::time::Instant;
 
-const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
 const CANCELLATION_CHECK_INTERVAL: usize = 128;
 
 pub(super) struct VisitContext<'a> {
     pub(super) previous: &'a FilesystemIndex,
     pub(super) mode: ScanMode,
-    pub(super) excluded: &'a [PathBuf],
+    pub(super) excluded: &'a [String],
     pub(super) is_cancelled: &'a dyn Fn() -> bool,
     pub(super) limits: ScanLimits,
     pub(super) started_at: Instant,
@@ -36,25 +37,24 @@ pub(super) fn visit_directory(
     context.steps.mark("portable", &directory.to_string_lossy());
     if should_stop(result, context.limits, context.started_at)
         || (context.is_cancelled)()
-        || !is_scannable_directory(directory)
         || !portable::should_visit_directory(directory, context.excluded)
     {
         return;
     }
+    let Some(modified_nanos) = directory_stamp(directory) else {
+        return;
+    };
     if let Some(on_directory) = context.on_directory {
         on_directory();
     }
     let key = normalized_path(directory);
-    let modified_nanos = directory_modified_nanos(directory);
     let cached = context.previous.directories.get(&key);
-    let unchanged = context.mode == ScanMode::Incremental
-        && cached.is_some_and(|record| {
-            record.modified_nanos == modified_nanos
-                && cached_children_are_valid(directory, &record.child_directories)
-        });
-
-    if unchanged {
-        let mut record = reused(cached.expect("checked above"));
+    if let Some(previous) = cached.filter(|record| {
+        context.mode == ScanMode::Incremental
+            && record.modified_nanos == modified_nanos
+            && cached_children_are_valid(&key, &record.child_directories)
+    }) {
+        let mut record = reused(previous);
         if context.verify_fingerprints {
             let (apps, executables) =
                 verify_cached_executables(&record, context.facts, &mut result.statistics);
@@ -62,13 +62,13 @@ pub(super) fn visit_directory(
             record.executables = executables;
         }
         result.apps.extend(record.apps.iter().cloned());
-        result.index.directories.insert(key, record.clone());
-        for child in record.child_directories {
+        result.index.directories.insert(key, record);
+        for child in &previous.child_directories {
             if depth >= context.limits.max_depth {
                 mark_limit(result, ScanLimit::Depth);
                 continue;
             }
-            visit_directory(Path::new(&child), depth + 1, context, result);
+            visit_directory(Path::new(child), depth + 1, context, result);
             if should_stop(result, context.limits, context.started_at) {
                 return;
             }
@@ -121,7 +121,7 @@ pub(super) fn visit_directory(
             }
         }
     }
-    children.sort_by_key(|path| path.to_lowercase());
+    children.sort_by_cached_key(|path| path.to_lowercase());
     direct_apps.sort_by_cached_key(|app| app.path.to_lowercase());
     result.apps.extend(direct_apps.iter().cloned());
     if !hard_limit_reached(result) {
@@ -149,55 +149,4 @@ fn reused(cached: &DirectoryRecord) -> DirectoryRecord {
         refresh_display_name(app);
     }
     record
-}
-
-fn cached_children_are_valid(parent: &Path, children: &[String]) -> bool {
-    let parent = normalized_path(parent);
-    children.iter().all(|child| {
-        let child = Path::new(child);
-        is_scannable_directory(child)
-            && child
-                .parent()
-                .is_some_and(|value| normalized_path(value) == parent)
-    })
-}
-
-fn is_reparse_point(path: &Path) -> bool {
-    fs::symlink_metadata(path)
-        .is_ok_and(|metadata| has_reparse_point_attribute(metadata.file_attributes()))
-}
-
-fn is_scannable_directory(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok_and(|metadata| {
-        metadata.is_dir() && !has_reparse_point_attribute(metadata.file_attributes())
-    })
-}
-
-fn has_reparse_point_attribute(attributes: u32) -> bool {
-    attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0
-}
-
-pub(super) fn normalized_path(path: &Path) -> String {
-    path.to_string_lossy().to_lowercase()
-}
-
-pub(super) fn directory_modified_nanos(path: &Path) -> u128 {
-    fs::metadata(path)
-        .and_then(|metadata| metadata.modified())
-        .ok()
-        .and_then(|modified| modified.duration_since(UNIX_EPOCH).ok())
-        .map_or(0, |duration| duration.as_nanos())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn recognizes_windows_reparse_point_attribute() {
-        assert!(has_reparse_point_attribute(
-            FILE_ATTRIBUTE_REPARSE_POINT | 0x10
-        ));
-        assert!(!has_reparse_point_attribute(0x10));
-    }
 }

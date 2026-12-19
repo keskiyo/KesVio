@@ -1,3 +1,4 @@
+mod directory;
 mod fingerprint;
 mod model;
 mod walk;
@@ -19,7 +20,7 @@ use walk::{visit_directory, VisitContext};
 #[cfg(test)]
 use crate::catalog::{portable, portable_app};
 #[cfg(test)]
-use walk::{directory_modified_nanos, normalized_path};
+use directory::{directory_stamp, normalized_path};
 
 pub(crate) struct RootScanInput<'a> {
     pub(crate) root: &'a Path,
@@ -79,7 +80,7 @@ fn scan_root_with_limits(input: &RootScanInput<'_>, limits: ScanLimits) -> Incre
     let context = VisitContext {
         previous: input.previous,
         mode: input.mode,
-        excluded: input.excluded,
+        excluded: &crate::catalog::portable::normalized_exclusions(input.excluded),
         is_cancelled: input.is_cancelled,
         limits,
         started_at: Instant::now(),
@@ -120,7 +121,7 @@ mod fingerprint_tests {
 
     fn pin_directory_timestamps(index: &mut FilesystemIndex) {
         for (path, record) in &mut index.directories {
-            record.modified_nanos = directory_modified_nanos(Path::new(path));
+            record.modified_nanos = directory_stamp(Path::new(path)).unwrap();
         }
     }
 
@@ -282,6 +283,56 @@ mod fingerprint_tests {
         assert_eq!(scanned.statistics.directories_enumerated, 0);
         assert_eq!(scanned.statistics.executables_inspected, 0);
         assert_eq!(scanned.statistics.entries_seen, 0);
+    }
+
+    #[test]
+    fn nested_warm_scan_matches_force_by_identity_and_path() {
+        let root = tempfile::tempdir().unwrap();
+        for i in 0..128 {
+            let folder = root
+                .path()
+                .join(format!("Раздел {}/Suite {i}/Tool{i}", i % 8));
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(folder.join(format!("Tool{i}.exe")), b"build").unwrap();
+        }
+        let force = || {
+            scan_root(
+                root.path(),
+                &FilesystemIndex::default(),
+                ScanMode::Force,
+                &[],
+                || false,
+            )
+        };
+        let mut baseline = force();
+        let identities = |scan: &IncrementalScanResult| {
+            scan.apps
+                .iter()
+                .map(|app| (app.id.clone(), app.path.clone()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(baseline.apps.len(), 128);
+        pin_directory_timestamps(&mut baseline.index);
+        let warm = rescan(root.path(), &baseline.index);
+        assert_eq!(identities(&warm), identities(&baseline));
+        assert_eq!(warm.statistics.entries_seen, 0);
+        assert_eq!(warm.statistics.executables_inspected, 0);
+        let changed = root.path().join("Раздел 0").join("Suite 0");
+        std::fs::remove_file(changed.join("Tool0/Tool0.exe")).unwrap();
+        std::fs::remove_dir(changed.join("Tool0")).unwrap();
+        std::fs::create_dir(changed.join("Replacement")).unwrap();
+        std::fs::write(changed.join("Replacement/Replacement.exe"), b"new").unwrap();
+        let mut previous = warm.index;
+        previous
+            .directories
+            .get_mut(&normalized_path(&changed))
+            .unwrap()
+            .modified_nanos = 1;
+        let updated = rescan(root.path(), &previous);
+        let expected = force();
+        assert_eq!(expected.apps.len(), 128);
+        assert_eq!(identities(&updated), identities(&expected));
+        assert_eq!(updated.statistics.directories_enumerated, 2);
     }
 
     #[test]
