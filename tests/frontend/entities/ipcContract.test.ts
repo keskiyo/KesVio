@@ -137,6 +137,13 @@ describe('IPC wire contract', () => {
 				)
 		})
 
+		it('returns a completion flag for selective browser cache cleanup', () => {
+			expect(typeof contract.commands.measure_browser_cache).toBe(
+				'number',
+			)
+			expect(typeof contract.commands.clear_browser_cache).toBe('boolean')
+		})
+
 		it('describes application details', () => {
 			const declared: Required<AppDetails> = {
 				fileSizeBytes: null,
@@ -319,7 +326,11 @@ describe('IPC wire contract', () => {
 		})
 
 		it('describes launch status', () => {
-			const declared: Required<LaunchStatus> = { id: '', state: 'ready' }
+			const declared: Required<LaunchStatus> = {
+				id: '',
+				requestId: 1,
+				state: 'ready',
+			}
 			expectWireShape(
 				contract.events['launch://status'],
 				declared,
@@ -358,6 +369,7 @@ describe('IPC wire contract', () => {
 				{ id: '' },
 				'TrayAppLaunch',
 			)
+			expect(contract.events['shortcut://activated']).toBeNull()
 			expect(contract.events['tray://search']).toBeNull()
 			expect(contract.events['tray://show-favorites']).toBeNull()
 			expect(contract.events['tray://view']).toBeNull()

@@ -4,7 +4,6 @@ import type { CardLabelProps } from './types'
 export function CardLabel({
 	name,
 	version,
-	launching,
 	offline,
 	showOfflineLabel = true,
 }: CardLabelProps) {
@@ -13,16 +12,16 @@ export function CardLabel({
 			<span
 				title={name}
 				data-offline={(offline && showOfflineLabel) || undefined}
-				className={`app-card-name w-full font-semibold ${launching ? 'text-(--accent-strong)' : 'text-(--text-primary)'}`}
+				className="app-card-name w-full font-semibold text-(--text-primary)"
 			>
-				{launching ? 'Launching…' : name}
+				{name}
 			</span>
 			{offline && showOfflineLabel && (
 				<span className="text-xs text-(--text-muted)">
 					Drive not connected
 				</span>
 			)}
-			{!offline && !launching && version && (
+			{!offline && version && (
 				<span
 					title={`Version ${displayVersion(version)}`}
 					className="app-card-version w-full truncate text-xs text-(--text-muted)"

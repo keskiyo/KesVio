@@ -20,14 +20,12 @@ export interface AppCardProps {
 export interface CardIconProps {
 	iconBase64: string | null
 	launching: boolean
-	tone?: 'accent' | 'neutral'
 	badge?: ReactNode
 }
 
 export interface CardLabelProps {
 	name: string
 	version: string | null
-	launching: boolean
 	offline?: boolean
 	showOfflineLabel?: boolean
 }

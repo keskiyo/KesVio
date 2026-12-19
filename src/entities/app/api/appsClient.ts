@@ -42,9 +42,16 @@ export const tauriAppsClient: AppsClient = {
 			: Promise.resolve(),
 	cancelScan: () =>
 		isTauriRuntime() ? invokeTauri<void>('cancel_scan') : Promise.resolve(),
-	launchApp: app => invokeIfTauri<void>('launch_app', { id: app.id }),
+	launchApp: app =>
+		invokeIfTauri<void>('launch_app', {
+			id: app.id,
+			requestId: app.requestId,
+		}),
 	launchAppElevated: app =>
-		invokeIfTauri<void>('launch_app_elevated', { id: app.id }),
+		invokeIfTauri<void>('launch_app_elevated', {
+			id: app.id,
+			requestId: app.requestId,
+		}),
 	canLaunchElevated: app =>
 		isTauriRuntime()
 			? invokeTauri<boolean>('can_launch_elevated', { id: app.id })

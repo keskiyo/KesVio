@@ -36,9 +36,13 @@ describe('tauri app client browser fallback', () => {
 			{}
 		const { tauriAppsClient } =
 			await import('../../../../src/entities/app/api/appsClient')
-		await tauriAppsClient.launchAppElevated?.({ id: 'editor' })
+		await tauriAppsClient.launchAppElevated?.({
+			id: 'editor',
+			requestId: 7,
+		})
 		expect(invokeMock).toHaveBeenLastCalledWith('launch_app_elevated', {
 			id: 'editor',
+			requestId: 7,
 		})
 	})
 	beforeEach(() => {

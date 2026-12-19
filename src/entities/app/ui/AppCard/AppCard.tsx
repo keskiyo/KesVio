@@ -41,7 +41,7 @@ export function AppCard({
 			onPointerEnter={spotlight.onPointerEnter}
 			onPointerLeave={spotlight.onPointerLeave}
 			data-launching={launching || undefined}
-			className={`app-card app-card-tile app-card-glass cv-card group relative border border-(--border-neutral) transition-[transform,border-color,box-shadow,opacity] duration-200 ease-out hover:-translate-y-0.5 ${menuOpen ? 'z-100' : ''}`}
+			className={`app-card app-card-tile app-card-glass cv-card group relative border border-(--border-neutral) transition-[border-color,background-color,opacity] duration-150 ease-out motion-reduce:transition-none ${menuOpen ? 'z-100' : ''}`}
 		>
 			<SpotlightLayer size={110} />
 			<button
@@ -71,13 +71,11 @@ export function AppCard({
 				<CardIcon
 					iconBase64={app.iconBase64}
 					launching={launching}
-					tone="neutral"
 					badge={<PlatformBadge platformKind={app.platformKind} />}
 				/>
 				<CardLabel
 					name={app.name}
 					version={app.version}
-					launching={launching}
 					offline={offline}
 					showOfflineLabel={showOfflineLabel}
 				/>

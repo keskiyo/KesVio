@@ -212,6 +212,12 @@ describe('useAppFeedback', () => {
 		expect(String(toastError.mock.calls[0])).not.toContain('Example')
 	})
 
+	it('keeps accepted launches quiet in both modes', async () => {
+		const { result } = renderHook(() => useAppFeedback(options({})))
+		await act(() => result.current.launch(editor))
+		await act(() => result.current.fileActions.launchElevated!(editor))
+		expect(toastSuccess).not.toHaveBeenCalled()
+	})
 	const editor = {
 		id: 'editor',
 		name: 'Editor',

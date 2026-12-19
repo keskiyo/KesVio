@@ -73,7 +73,7 @@ export function createLifecycleActions({
 							),
 						)
 						await subscribe(client.onLaunchStatus, status =>
-							get().clearLaunching(status.id),
+							get().clearLaunching(status.id, status.requestId),
 						)
 						await get().load()
 						if (get().hasCache) await client.startBackgroundSync?.()

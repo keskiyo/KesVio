@@ -21,13 +21,12 @@ impl Drop for OwnedProcessHandle {
     }
 }
 
-pub(crate) fn wait_for_input_idle(handle: &OwnedProcessHandle, timeout_ms: u32) {
+pub(crate) fn wait_for_input_idle(handle: &OwnedProcessHandle, timeout_ms: u32) -> bool {
     let handle = HANDLE(handle.0 as *mut core::ffi::c_void);
     // SAFETY: the handle is borrowed from a live `OwnedProcessHandle`, so it is still open for
     // the whole call — `Drop` cannot run while the borrow is held. `WaitForInputIdle` only reads
-    // the handle; a process without a message queue or an elapsed timeout is reported through the
-    // return value, which the caller deliberately ignores in favour of its own ceiling timer.
-    unsafe { WaitForInputIdle(handle, timeout_ms) };
+    // the handle and does not take ownership.
+    unsafe { WaitForInputIdle(handle, timeout_ms) == 0 }
 }
 
 fn wide(value: &str) -> Vec<u16> {

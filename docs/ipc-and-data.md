@@ -62,6 +62,7 @@ commands or registry keys. `src-tauri/src/lib.rs` registers them;
 | `launch://status`, `close://progress`                                             | `{ id, state }`; asking, waiting or terminating with countdown | launch and close → store and scenario runner        |
 | `tray://run-scenario`, `tray://launch-app`                                        | `{ id }`                                                       | tray menu → window, which resolves the id itself    |
 | `tray://search`, `tray://show-favorites`, `tray://force-full-scan`, `tray://view` | none                                                           | tray menu → window                                  |
+| `shortcut://activated`                                                            | none                                                           | global shortcut → shortcut recorder                 |
 | `volumes://arrived`                                                               | `{ volumeIds }` of tracked removable volumes                   | volume watcher, after the refresh → scenario offers |
 | `volumes://changed`                                                               | `null`                                                         | volume watcher → removable-drive offers             |
 | `app://frontend-ready`                                                            | none                                                           | window → backend, which then shows the window       |
@@ -92,6 +93,8 @@ links and stopped after 200 000 entries or ten seconds; `complete: false`
 reports a total that stopped early or skipped unreadable entries. An unknown id
 or an app without a folder is `OPEN_FOLDER_UNAVAILABLE`.
 
+Both launch commands accept a numeric `requestId` for correlation only. `launch://status` echoes it with the catalog ID. The store ignores stale requests. `ready` means Windows returned input idle and `submitted` means the shell accepted the request without confirmed idle. Errors reject the command. See [launch timing](desktop-operations.md#native-launch-and-close).
+
 `launch_app_elevated` takes one catalog id and starts the stored target through
 the shell's `runas` verb, so Windows shows its consent prompt. An executable or
 shortcut on disk is started directly; an AppUserModelId is started as
@@ -118,6 +121,12 @@ connected removable drives without a configured scan folder or tracked identity.
 The `volumes://changed` event prompts the client to request a fresh list. Choosing
 an offer opens the native folder picker; the existing settings and refresh paths
 then add and scan the folder the user chose.
+
+`measure_browser_cache` accepts no input and returns disk cache bytes or null.
+It skips redirected profiles, reparse points and excessively large directory trees.
+`clear_browser_cache` accepts no input and returns a completion flag. The WebView2
+profile API selects DiskCache only. It never requests AllProfile, site storage,
+cookies or saved passwords. A timeout means completion could not be confirmed.
 
 `get_window_backdrop` takes nothing and answers `mica` or `solid`, whichever
 the backend applied to the main window at setup.
@@ -210,11 +219,11 @@ an id that has left the catalog is refused with a notice. **Show all
 favorites…** shows the window and opens the Favorites view (`tray://show-favorites`).
 
 The tray's **Recent** block and its private IPC were removed in 0.6.1.
-**Quick launch** still uses local launch history to rank suggestions.
+**Quick launch** and the catalog reuse local launch statistics for [search ranking](search.md#ranking).
 
-The global shortcut takes the **Search** path: the hotkey thread calls
-`tray::search::request`, so Win+Shift+Q shows the window and focuses the search
-field with the previous query selected.
+Startup and rebind operations share a lock on a worker thread. A replacement must register before it replaces the saved binding and tray label. An abandoned registration releases the Windows binding. While startup is pending the UI retries after 200, 400, 800, 1600 and 3200 ms.
+
+The global shortcut shows the existing window without changing the route, scroll position or query. The shortcut recorder uses `shortcut://activated` to explain a repeated combination. This notification carries no pending search intent.
 Favorite scenarios stay in their own submenu.
 
 The tray's **Force scan** opens the main window and emits
@@ -322,7 +331,7 @@ Five stores contain user data:
 
 | Store           | Version                            | Owner                                                       | Rules                                                                                                                                                    |
 | --------------- | ---------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Catalog cache   | 11 (`CACHE_SCHEMA_VERSION`)        | `src-tauri/src/catalog/storage/cache/`                      | `apps-cache.json`; atomic, cache-first, backup-aware; corrupt primary data falls back safely.                                                            |
+| Catalog cache   | 12 (`CACHE_SCHEMA_VERSION`)        | `src-tauri/src/catalog/storage/cache/`                      | `apps-cache.json`; atomic, cache-first, backup-aware; corrupt primary data falls back safely.                                                            |
 | Preferences     | 25 (`CURRENT_PREFERENCES_VERSION`) | `src/app/store/preferences.ts`                              | `localStorage` document for categories, marks, scenarios, first-seen data, launch history, saved filters, catalog density, tray pins and unknown fields. |
 | Scan settings   | unversioned                        | `src-tauri/src/catalog/scan/settings.rs`                    | `scan-settings.json`; scan folders, exclusions, the fixed-drive toggle and catalog rollback switches; rewritten only when the value changes.             |
 | Window state    | 1                                  | `src-tauri/src/lifecycle/window_state/`                     | `window-state.json`; position, size, maximized flag and the close behaviour, written atomically.                                                         |
@@ -401,62 +410,36 @@ different meaning: a document written by any older version simply lacks it and
 normalizes to `compact`, and an unrecognized or non-string value does the
 same rather than throwing.
 
-Everything KesVio writes itself lives beside the executable. `paths/` resolves
-`<install folder>\KesVioData` once per process: when that directory accepts a
-write, `KesVioData\data` holds the catalog cache, scan settings, global shortcut
-and window state, and `KesVioData\logs` holds the diagnostics log. A root that already
-contains `data` or `logs` is one this copy has written before, so it is adopted on
-sight without any probe. A binary that repeatedly writes and deletes a file inside
-its own install directory is a dropper pattern, and the answer to "may I write
-here" does not change once the copy has written there successfully. A root that
-exists but holds neither folder was created by somebody else — a deployment
-script, an administrator's first run, an installer laying out a shared directory —
-so it is probed once before it is trusted. That case is why the check is not a
-plain `is_dir`: a standard domain user must fall back to a writable location
-rather than adopt a folder whose ACLs deny them, and fail every write in silence.
-A debug build never creates the folder at all, so a development run leaves nothing
-in `target\debug`. When it cannot be written — an installation under
-`Program Files`, a read-only medium — every store falls back to the Tauri
-per-user locations
-(`%APPDATA%\keskiyo.kesvio` and `%LOCALAPPDATA%\keskiyo.kesvio\logs`)
-and nothing else about the stores changes. The resolved root is managed state, so
-every caller asks `paths::data_dir` or `paths::log_dir` instead of Tauri
-directly, and the startup log names the data folder actually in use. The first
-run that resolves a folder beside the executable copies the documents from the
-previous per-user folder once and leaves the originals in place; a destination
-that already exists is never refilled, and icon caches are rebuilt rather than
-copied because they are derived data. The debug-only dedup and visibility reports
-resolve the same folder through `paths::report_dir`, which reads the root without
-creating one because those writers have no application handle. When no root
-exists — a debug build, or a first run before the folder is created — it falls
-back to `%LOCALAPPDATA%\keskiyo.kesvio`, never to a folder named after the
-product: a per-user install occupies `%LOCALAPPDATA%\KesVio`, so a report written
-there would land inside the install directory and survive the non-recursive
-`RMDir "$INSTDIR"` that ends an uninstall.
+The installed application uses `%LOCALAPPDATA%\keskiyo.kesvio`. The chosen install
+directory contains the executable and installer resources. Catalog documents,
+icons, scan settings, global shortcut and window state use `data`. Diagnostics
+use `logs`. Debug builds use a separate `keskiyo.kesvio.dev` root. Desktop tests
+select their isolated profile only when the executable and both profile paths
+match the workspace layout.
 
-The installer is per user. It sets no `installMode`, so NSIS defaults to
-`currentUser`, installs into `%LOCALAPPDATA%\KesVio` without elevation and still
-lets the user choose another directory. That keeps the data root beside the
-executable reachable: the install directory belongs to the user running KesVio,
-so it accepts writes. A per-machine install would not — an unelevated process
-cannot write under `%ProgramFiles%`, the root would silently fall back to
-`%APPDATA%\keskiyo.kesvio`, and the `KesVioData` cleanup below would have nothing
-to remove. KesVio is built for one user per computer, so the per-user install is
-the model that matches it. Uninstalling
-has to reach it either way: Tauri's own uninstall section clears
-`%APPDATA%\keskiyo.kesvio` and
-`%LOCALAPPDATA%\keskiyo.kesvio` when the user ticks **Delete the application data**,
-and finishes with a `RMDir "$INSTDIR"` that is not recursive. Neither touches
-`KesVioData`, so `nsis/autostart-shortcut.nsh` does. On a normal uninstall it
-always removes `KesVioData\logs`, which is diagnostics rather than user data,
-together with the per-user fallback log folder `%LOCALAPPDATA%\keskiyo.kesvio\logs`
-that Tauri would otherwise clear only with the box ticked;
-with the box ticked it removes the whole `KesVioData` folder, and then the
-install directory itself once nothing is left in it. Every branch is guarded on
-`$UpdateMode <> 1`, because an update runs the previous uninstaller before the
-new installer: without that guard a version bump would delete the catalog,
-the scan settings and the window state. `tests/frontend/config/installerHooks.test.mjs`
-holds that contract.
+Before opening a window, the process holds an exclusive `storage.lock` and
+checks the versioned `data\layout.json` receipt. First launch checks the old
+`KesVioData\data` beside the executable and `%APPDATA%\keskiyo.kesvio`.
+The NSIS updater records its install path in the current user's StorageUpgrade
+value. A matching update can adopt one unambiguous set automatically. Manual
+installation offers restoration. Different copies require a choice. The
+registry value never supplies a path to open.
+
+Migration reads only the five named files including the catalog backup. It
+checks Windows ownership on open handles, rejects reparse points on the input
+directories and files, and compares SHA-256 digests of the original and staged
+documents. A bounded copy of recognizable icon files helps disconnected apps keep their
+icons. Originals stay in place. The validated directory and receipt are renamed together before
+first use. Recovery can read a good backup when the primary catalog is damaged.
+Retry starts from the originals. An interrupted process can leave an unused
+staging directory. On subsequent launches changed legacy documents require
+confirmation. An unrecognized destination or receipt blocks startup.
+
+NSIS stays per user. Normal removal clears active logs and preserves user
+data. **Delete the application data** also removes the Tauri local and roaming
+folders. The hook leaves older files beside the executable for recovery,
+including when that folder is shared. Upgrades skip uninstall cleanup.
+`tests/frontend/config/installerHooks.test.mjs` checks the hook.
 
 A small store also refuses to rewrite itself with the value it already holds.
 `scan-settings.json`, `window-state.json` and `global-shortcut.json` compare the parsed document against
@@ -465,14 +448,9 @@ setting back and forth, or closing a window that never moved, leaves the file an
 its timestamp alone. A document that is missing, malformed or written at an
 unsupported version never counts as a match, so recovery still replaces it.
 
-Preferences are the exception KesVio cannot place. They live in `localStorage`,
-which belongs to the WebView2 user-data folder, and Tauri forces that folder to
-`%LOCALAPPDATA%\keskiyo.kesvio\EBWebView` whenever a window declares no
-`dataDirectory`; the configuration file accepts only a relative path resolved
-under the same local-data root, so no configuration change can move it beside the
-executable. Relocating it would mean building the main window in Rust instead of
-from configuration and copying a live browser profile on first run. Preference
-export and import remain the supported way to carry that store between machines.
+Preferences stay in WebView2 local storage under
+`%LOCALAPPDATA%\keskiyo.kesvio\EBWebView`. The origin remains unchanged.
+Use preference export and import for transfer between machines.
 
 The diagnostics log is a fourth store and is not user data. `diagnostics/` owns
 it. `tauri-plugin-log` still formats every record at `Info` with the local
@@ -480,8 +458,7 @@ date and time, but the file target is the application's own sink: each line is
 written as `@<unixSeconds> [date][time][LEVEL][target] message` into a
 ten-minute segment file named `kesvio-<segmentStartUnix>-<pid>.log`, with a
 `-<n>` suffix once a segment passes four megabytes and a line bounded at eight
-kilobytes. The log folder is known before the first record when the store beside
-the executable resolves it; otherwise the sink keeps the last 256 lines in
+kilobytes. The sink keeps the last 256 lines in
 memory until `setup` attaches the per-user log folder and flushes them first.
 
 The retention promise is an exact two-hour window measured on the events, not
@@ -709,9 +686,10 @@ an atomic replacement. Only a primary that still parses rotates into the backup:
 corrupt primary is replaced in place, so the backup it fell back to on load stays
 the one good copy, and the backup is never deleted ahead of the rename that
 replaces it. In-memory catalog state updates only after the replacement
-write succeeds. A cache file written by a newer schema version is never
-overwritten by an older build: the catalog treats it as absent, scans into
-memory, and skips the write so the file survives intact for the newer build.
+write succeeds. Migration and rotation check both the primary and backup
+schema versions. A newer version in either file blocks replacement of both.
+An unreadable file stops the write until access returns. A damaged but
+readable primary can still recover from a supported backup.
 This mirrors the equivalent preference rule above.
 
 Cache schema 11 adds the optional `scanFolder` origin to catalog records. Schema
@@ -756,6 +734,18 @@ catalog, and resetting the catalog does not remove user preferences.
 Persisted-format compatibility is cumulative. A changed format increments its owner version, upgrades every supported predecessor, defaults additive fields, preserves unknown data where required, rejects unsupported newer data without overwriting it, and keeps regression coverage for the old-to-new path.
 
 Transport changes remain additive where practical and keep Rust, TypeScript, the recorded fixture, full-interface fakes, event teardown, and stale-generation behavior synchronized.
+
+### Storage change policy
+
+The paths above describe the shipped implementation. Apply these rules before changing a path, installer default, profile identity, retention rule or cleanup action.
+
+- Classify each store by owner, lifetime, supported inputs, recovery source and deletion trigger. Preserve learned catalog metadata and the first-seen dates in preferences. A directory name containing “cache” does not establish that its contents can be discarded.
+- Resolve one storage layout per user and process before readers, writers or recovery jobs start. Treat a location change separately from a schema change. Preserve the existing WebView2 profile and origin unless a tested preference migration covers both primary and backup data.
+- For a move, validate the source and ownership, stage on the destination volume, verify the result and publish once. Keep the source intact. A directory's existence is insufficient evidence of completion. A failed or conflicting migration must prevent writes of fresh defaults and offer a retry or recovery path.
+- Never infer ownership from a writable installation folder alone. Exclude other users, developer tools, unrelated files and other editions from import and cleanup. Bound cleanup to explicitly owned objects and reject path redirection outside the verified root.
+- Updates preserve state. Ordinary removal preserves user records. Explicit data removal must cover the documented owned stores, explain any retained legacy copies and prevent silent reimport. A cache action must preserve user records and backups.
+
+Record evidence using the [storage release checks](development.md#storage-release-checks).
 
 ## Related documentation
 

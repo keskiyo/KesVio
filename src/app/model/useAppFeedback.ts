@@ -32,7 +32,6 @@ export function useAppFeedback({
 		async function launch(app: AppInfo) {
 			try {
 				await onLaunch(app)
-				toast.success(`${app.name} launched`)
 			} catch {
 				toast.error(`Could not launch ${app.name}`, {
 					action: {
@@ -70,7 +69,6 @@ export function useAppFeedback({
 			if (!onLaunchElevated) return
 			try {
 				await onLaunchElevated(app)
-				toast.success(`${app.name} launched as administrator`)
 			} catch (error) {
 				if (toAppClientError(error).code === 'LAUNCH_CANCELLED')
 					toast.info('Launch cancelled')

@@ -2,27 +2,10 @@ use super::is_valid_catalog_id;
 use crate::app_state::{AppState, LaunchTarget};
 use crate::error::AppError;
 use crate::platform::windows::launcher::{self, ElevatedLaunchError};
-use serde::Serialize;
-use tauri::{Emitter, Manager};
-
-#[derive(Clone, Serialize)]
-pub(crate) struct LaunchStatusPayload {
-    id: String,
-    state: &'static str,
-}
-
+use tauri::Manager;
+mod feedback;
 #[cfg(test)]
-pub(super) fn status_sample() -> LaunchStatusPayload {
-    LaunchStatusPayload {
-        id: "editor".into(),
-        state: "ready",
-    }
-}
-
-fn wait_for_launch_ready(handle: &launcher::OwnedProcessHandle) -> &'static str {
-    launcher::wait_for_input_idle(handle, 12000);
-    "ready"
-}
+pub(super) use feedback::status_sample;
 
 pub(super) fn resolve_launch_target(state: &AppState, id: &str) -> Result<LaunchTarget, AppError> {
     if !is_valid_catalog_id(id) {
@@ -63,14 +46,12 @@ pub(super) fn validate_target_volume(path: &str, volume_id: Option<&str>) -> Res
 }
 
 #[tauri::command]
-pub(crate) async fn launch_app(app: tauri::AppHandle, id: String) -> Result<(), AppError> {
-    let (launch_target, launch_waits) = {
-        let state = app.state::<AppState>();
-        (
-            resolve_launch_target(&state, &id)?,
-            state.launch_waits.clone(),
-        )
-    };
+pub(crate) async fn launch_app(
+    app: tauri::AppHandle,
+    id: String,
+    request_id: Option<u32>,
+) -> Result<(), AppError> {
+    let launch_target = resolve_launch_target(&app.state::<AppState>(), &id)?;
     let handle = tauri::async_runtime::spawn_blocking(move || {
         validate_volume(&launch_target)?;
         launcher::launch(
@@ -85,24 +66,7 @@ pub(crate) async fn launch_app(app: tauri::AppHandle, id: String) -> Result<(), 
         context: "Application launch",
         source: error.to_string(),
     })??;
-    if let Some(handle) = handle {
-        let emitter = app.clone();
-        let launch_id = id.clone();
-        let Some(permit) = launch_waits.acquire() else {
-            return Ok(());
-        };
-        tauri::async_runtime::spawn_blocking(move || {
-            let _permit = permit;
-            let state = wait_for_launch_ready(&handle);
-            let _ = emitter.emit(
-                "launch://status",
-                LaunchStatusPayload {
-                    id: launch_id,
-                    state,
-                },
-            );
-        });
-    }
+    feedback::watch(app, id, request_id, handle);
     Ok(())
 }
 
@@ -132,9 +96,13 @@ pub(crate) async fn can_launch_elevated(
 }
 
 #[tauri::command]
-pub(crate) async fn launch_app_elevated(app: tauri::AppHandle, id: String) -> Result<(), AppError> {
+pub(crate) async fn launch_app_elevated(
+    app: tauri::AppHandle,
+    id: String,
+    request_id: Option<u32>,
+) -> Result<(), AppError> {
     let launch_target = resolve_launch_target(&app.state::<AppState>(), &id)?;
-    tauri::async_runtime::spawn_blocking(move || {
+    let handle = tauri::async_runtime::spawn_blocking(move || {
         validate_volume(&launch_target).map_err(|_| ElevatedLaunchError::Unsupported)?;
         launcher::launch_elevated(
             launch_target.kind,
@@ -147,7 +115,9 @@ pub(crate) async fn launch_app_elevated(app: tauri::AppHandle, id: String) -> Re
         context: "Elevated application launch",
         source: error.to_string(),
     })?
-    .map_err(elevated_launch_error)
+    .map_err(elevated_launch_error)?;
+    feedback::watch(app, id, request_id, handle);
+    Ok(())
 }
 
 #[cfg(test)]

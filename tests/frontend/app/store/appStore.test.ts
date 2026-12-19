@@ -1244,13 +1244,31 @@ describe('app store', () => {
 		expect(store.getState().isLoading).toBe(false)
 	})
 
+	it('ignores a delayed status from an earlier launch of the same app', async () => {
+		const ids: number[] = []
+		const store = createAppStore(
+			client({
+				launchApp: async ({ requestId }) => {
+					ids.push(requestId)
+				},
+			}),
+		)
+		await store.getState().launch(apps[0])
+		store.getState().clearLaunching('code', ids[0])
+		await store.getState().launch(apps[0])
+		expect(ids[1]).not.toBe(ids[0])
+		store.getState().clearLaunching('code', ids[0])
+		expect(store.getState().launchingIds).toEqual(['code'])
+		store.getState().clearLaunching('code', ids[1])
+		expect(store.getState().launchingIds).toEqual([])
+	})
 	it('marks an app launching and clears it on the ceiling timer', async () => {
 		vi.useFakeTimers()
 		try {
 			const store = createAppStore(client())
 			await store.getState().launch(apps[0])
 			expect(store.getState().launchingIds).toContain('code')
-			vi.advanceTimersByTime(12000)
+			vi.advanceTimersByTime(3000)
 			expect(store.getState().launchingIds).not.toContain('code')
 		} finally {
 			vi.useRealTimers()
@@ -1296,7 +1314,10 @@ describe('app store', () => {
 						([request]) => request.id === 'code',
 					).length + launchAppElevated.mock.calls.length,
 				).toBe(1)
-				expect(launchApp).toHaveBeenCalledWith({ id: 'chrome' })
+				expect(launchApp).toHaveBeenCalledWith({
+					id: 'chrome',
+					requestId: expect.any(Number),
+				})
 				if (release === 'event') store.getState().clearLaunching('code')
 				else vi.advanceTimersByTime(12000)
 				void store

@@ -185,7 +185,8 @@ export interface ScanProgress {
 
 export interface LaunchStatus {
 	id: string
-	state: 'ready' | 'failed'
+	requestId: number | null
+	state: 'ready' | 'submitted' | 'failed'
 }
 
 export interface CloseAppsResult {
@@ -211,8 +212,8 @@ export interface AppsClient {
 	hydrateVisibleIcons?(ids: string[]): Promise<void>
 	startBackgroundSync?(): Promise<void>
 	cancelScan(): Promise<void>
-	launchApp(app: Pick<AppInfo, 'id'>): Promise<void>
-	launchAppElevated?(app: Pick<AppInfo, 'id'>): Promise<void>
+	launchApp(app: { id: string; requestId: number }): Promise<void>
+	launchAppElevated?(app: { id: string; requestId: number }): Promise<void>
 	canLaunchElevated?(app: Pick<AppInfo, 'id'>): Promise<boolean>
 	closeApps(ids: string[], allowForce?: boolean): Promise<CloseAppsResult>
 	getAppDetails(id: string): Promise<AppDetails>

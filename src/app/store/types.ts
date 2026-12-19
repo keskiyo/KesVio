@@ -71,7 +71,7 @@ export interface AppState {
 	launchingIds: string[]
 	undo(): { ok: true } | { ok: false; error: string }
 	markLaunching(id: string): void
-	clearLaunching(id: string): void
+	clearLaunching(id: string, requestId?: number | null): void
 	createCategory(
 		label: string,
 	): { ok: true; id: string } | { ok: false; error: string }

@@ -22,7 +22,7 @@ pub(crate) fn launch_elevated(
     kind: LaunchKind,
     target: &str,
     arguments: Option<&str>,
-) -> Result<(), ElevatedLaunchError> {
+) -> Result<Option<OwnedProcessHandle>, ElevatedLaunchError> {
     if is_launch_uri(target) {
         return Err(ElevatedLaunchError::Unsupported);
     }
@@ -43,7 +43,6 @@ pub(crate) fn launch_elevated(
         parameters_for(kind, target, arguments),
         working_directory(kind, target).as_deref(),
     )
-    .map(|_| ())
     .map_err(elevated_failure)
 }
 

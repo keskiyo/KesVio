@@ -1,27 +1,10 @@
 import { AppWindow, Loader2 } from 'lucide-react'
 import type { CardIconProps } from './types'
 
-const TONE_RING = {
-	accent: 'ring-violet-300/70',
-	neutral:
-		'ring-(--border-neutral) transition-shadow group-hover:ring-(--accent)/60 group-focus-within:ring-(--accent)/60 motion-reduce:transition-none',
-}
-
-export function CardIcon({
-	iconBase64,
-	launching,
-	tone = 'accent',
-	badge,
-}: CardIconProps) {
+export function CardIcon({ iconBase64, launching, badge }: CardIconProps) {
 	return (
-		<span
-			className={`app-card-icon relative grid shrink-0 place-items-center rounded-xl bg-(--surface-raised) shadow-(--shadow-app-icon) ring-1 ring-inset ${TONE_RING[tone]}`}
-		>
-			<span
-				className={
-					launching ? 'opacity-40 grayscale transition' : 'transition'
-				}
-			>
+		<span className="app-card-icon relative grid shrink-0 place-items-center rounded-xl">
+			<span>
 				{iconBase64 ? (
 					<img
 						src={iconBase64}
@@ -31,15 +14,15 @@ export function CardIcon({
 					/>
 				) : (
 					<AppWindow
-						className="app-card-icon-image text-slate-500 transition-colors group-hover:text-violet-600"
+						className="app-card-icon-image text-(--text-muted) transition-colors group-hover:text-(--accent-strong)"
 						aria-hidden="true"
 					/>
 				)}
 			</span>
 			{launching && (
 				<Loader2
-					size={22}
-					className="absolute animate-spin text-violet-500"
+					size={16}
+					className="launch-indicator absolute -bottom-1 -left-1 rounded-full bg-(--surface-raised) text-(--accent-strong)"
 					aria-hidden="true"
 				/>
 			)}

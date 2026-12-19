@@ -10,7 +10,8 @@ import type {
 	SetAppState,
 } from '../types'
 
-const LAUNCH_CEILING_MS = 12000
+const LAUNCH_CEILING_MS = 3000
+let sequence = 0
 
 interface LaunchActionOptions {
 	set: SetAppState
@@ -34,7 +35,10 @@ export function createLaunchActions({
 	client,
 	persist,
 }: LaunchActionOptions): LaunchActions {
-	const launchTimers = new Map<string, ReturnType<typeof setTimeout>>()
+	const launchTimers = new Map<
+		string,
+		{ requestId: number; timer: ReturnType<typeof setTimeout> }
+	>()
 	const pendingLaunches = new Map<
 		string,
 		{ elevated: boolean; result: Promise<void> }
@@ -52,7 +56,7 @@ export function createLaunchActions({
 	async function launch(
 		app: Parameters<AppState['launch']>[0],
 		elevated: boolean,
-		run: () => Promise<void>,
+		run: (requestId: number) => Promise<void>,
 	) {
 		const pending = pendingLaunches.get(app.id)
 		if (pending?.elevated === elevated) return pending.result
@@ -60,12 +64,16 @@ export function createLaunchActions({
 			throw new Error('Application is already launching.')
 		set({ error: null })
 		get().markLaunching(app.id)
-		launchTimers.set(
-			app.id,
-			setTimeout(() => get().clearLaunching(app.id), LAUNCH_CEILING_MS),
-		)
+		const requestId = ++sequence
+		launchTimers.set(app.id, {
+			requestId,
+			timer: setTimeout(
+				() => get().clearLaunching(app.id, requestId),
+				LAUNCH_CEILING_MS,
+			),
+		})
 		const result = Promise.resolve()
-			.then(run)
+			.then(() => run(requestId))
 			.then(() => recordSuccessfulLaunch(app))
 			.catch((error: unknown) => {
 				get().clearLaunching(app.id)
@@ -84,8 +92,11 @@ export function createLaunchActions({
 					: { launchingIds: [...state.launchingIds, id] },
 			)
 		},
-		clearLaunching(id) {
-			const timer = launchTimers.get(id)
+		clearLaunching(id, requestId) {
+			const entry = launchTimers.get(id)
+			if (requestId !== undefined && requestId !== entry?.requestId)
+				return
+			const timer = entry?.timer
 			if (timer) {
 				clearTimeout(timer)
 				launchTimers.delete(id)
@@ -101,13 +112,17 @@ export function createLaunchActions({
 			)
 		},
 		launch(app) {
-			return launch(app, false, () => client.launchApp({ id: app.id }))
+			return launch(app, false, requestId =>
+				client.launchApp({ id: app.id, requestId }),
+			)
 		},
 		async launchElevated(app) {
 			if (!client.launchAppElevated)
 				throw new Error('Elevated launch is unavailable.')
 			const run = client.launchAppElevated
-			await launch(app, true, () => run.call(client, { id: app.id }))
+			await launch(app, true, requestId =>
+				run.call(client, { id: app.id, requestId }),
+			)
 		},
 		async closeApps(ids, allowForce = false) {
 			set({ error: null })

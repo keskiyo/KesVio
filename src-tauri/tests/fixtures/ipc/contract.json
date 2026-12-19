@@ -1,6 +1,7 @@
 {
   "commands": {
     "can_launch_elevated": true,
+    "clear_browser_cache": true,
     "close_apps": {
       "blocked": 1,
       "closed": 2,
@@ -147,6 +148,7 @@
       "complete": true,
       "files": 3
     },
+    "measure_browser_cache": 4096,
     "preview_diagnostics_log": "<diagnostics redacted=\"true\" />",
     "refresh_apps": {
       "apps": [
@@ -403,6 +405,7 @@
     },
     "launch://status": {
       "id": "editor",
+      "requestId": 1,
       "state": "ready"
     },
     "scan://progress": {
@@ -411,6 +414,7 @@
       "stage": "Windows applications",
       "totalRoots": 3
     },
+    "shortcut://activated": null,
     "tray://force-full-scan": null,
     "tray://launch-app": {
       "id": "path:c:\\tools\\editor.exe"
