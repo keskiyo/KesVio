@@ -33,7 +33,28 @@ jobs:
               run: npm run tauri build -- --no-bundle -- --locked
             - name: Compare data through upgrade, rollback and reopening
               shell: pwsh
-              run: ./scripts/test-upgrade-baseline.ps1 -Candidate src-tauri/target/release/KesVio.exe
+              run: |
+                  if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'A disposable hosted Windows machine is required' }
+                  $name = 'kv' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+                  $secret = ConvertTo-SecureString ('Kv!8' + [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))) -AsPlainText -Force
+                  $user = New-LocalUser -Name $name -Password $secret
+                  try {
+                      $users = Get-LocalGroup -SID 'S-1-5-32-545'
+                      if ($user.SID.Value -notin (Get-LocalGroupMember -Group $users).SID.Value) {
+                          Add-LocalGroupMember -Group $users -Member $user
+                      }
+                      $node = (Get-Command node.exe).Source
+                      $credential = [pscredential]::new("$env:COMPUTERNAME\$name", $secret)
+                      $arguments = '-NoLogo -NoProfile -NonInteractive -File scripts/test-upgrade-baseline.ps1 -Candidate src-tauri/target/release/KesVio.exe -TestNode "' + $node + '"'
+                      $out = Join-Path $env:RUNNER_TEMP 'upgrade.stdout'
+                      $err = Join-Path $env:RUNNER_TEMP 'upgrade.stderr'
+                      $process = Start-Process -FilePath "$PSHOME\pwsh.exe" -ArgumentList $arguments -WorkingDirectory $PWD.Path -LoadUserProfile -Credential $credential -UseNewEnvironment -RedirectStandardOutput $out -RedirectStandardError $err -WindowStyle Hidden -PassThru -Wait
+                      Get-Content -LiteralPath $out, $err
+                      if ($process.ExitCode -ne 0) { throw "Upgrade verification failed ($($process.ExitCode))" }
+                  } finally {
+                      Remove-LocalUser -SID $user.SID
+                      $secret.Dispose()
+                  }
 
     frontend:
         name: Frontend

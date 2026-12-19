@@ -144,6 +144,8 @@ The frontend suite includes `tests/frontend/entities/app/search/catalogQuality.t
 
 ### Storage release checks
 
+On the disposable GitHub-hosted Windows machine, the upgrade job runs the two executables under a temporary standard account. This keeps WebView2 automation out of elevated processes and gives the synthetic files the same ownership as a normal installation. The local verification script creates no accounts.
+
 For each release compare the installer destination, effective data and log roots, WebView2 profile and origin, migration versions and uninstall actions with the previous published build. Record the comparison against the candidate commit and installer SHA-256. Include a restart with saved preferences and a check that a normal update keeps them. Apply the [storage change policy](ipc-and-data.md#storage-change-policy).
 
 When any of these contracts changes, run the following in disposable Windows profiles with synthetic records. Keep the result of each case, Windows and WebView2 versions, package hashes and sanitized before/after inventories. Distinguish an installed update from a test that launches a copied executable.

@@ -1,10 +1,26 @@
 param(
     [Parameter(Mandatory)][string]$Candidate,
     [string]$BaselineInstaller,
-    [string]$Driver
+    [string]$Driver,
+    [string]$TestNode
 )
 
 $ErrorActionPreference = 'Stop'
+if ($TestNode) {
+    $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
+    if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        throw 'WebView2 automation requires a standard user'
+    }
+    $env:USERPROFILE = [Environment]::GetFolderPath('UserProfile')
+    $env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
+    $env:APPDATA = [Environment]::GetFolderPath('ApplicationData')
+    if (!$env:USERPROFILE -or !$env:LOCALAPPDATA -or !$env:APPDATA) { throw 'Test profile missing' }
+    $env:TEMP = $env:TMP = Join-Path $env:LOCALAPPDATA 'Temp'
+    [IO.Directory]::CreateDirectory($env:TEMP) | Out-Null
+    $env:PATH = (Split-Path (Get-Item -LiteralPath $TestNode).FullName) + ';' + $env:PATH
+    node --version
+    if ($LASTEXITCODE) { throw 'Node unavailable in test profile' }
+}
 $root = Join-Path ([IO.Path]::GetTempPath()) ("kesvio-upgrade-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $root | Out-Null
 $original = @($env:KESVIO_PREVIOUS_APP, $env:KESVIO_E2E_APP, $env:KESVIO_E2E_DRIVER)
