@@ -31,6 +31,15 @@ export default defineConfig({
 	},
 	server: {
 		strictPort: true,
+		watch: {
+			ignored: [
+				'**/src-tauri/**',
+				'**/graphify-out/**',
+				'**/.1localDocuments/**',
+				'**/coverage/**',
+				'**/dist/**',
+			],
+		},
 		host: '127.0.0.1',
 	},
 })

@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-This inventory describes the 313 third-party packages in KesVio v0.6.1. It was verified on 2026-12-13 against the installed npm runtime tree and the locked Windows x64 Cargo normal/build graph. Required license texts, copyright notices, and MPL source availability are included in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt), installed alongside the application.
+This inventory describes the 312 third-party packages in KesVio v0.6.2. It was verified on 2026-12-18 against the installed npm runtime tree and the locked Windows x64 Cargo normal/build graph. Required license texts, copyright notices, and MPL source availability are included in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt), installed alongside the application.
 
 ## npm dependencies
 
@@ -10,12 +10,12 @@ This inventory describes the 313 third-party packages in KesVio v0.6.1. It was v
 | @dnd-kit/core | 6.3.1 | MIT | https://github.com/clauderic/dnd-kit | Retain the upstream license and required attribution notice. |
 | @dnd-kit/sortable | 10.0.0 | MIT | https://github.com/clauderic/dnd-kit | Retain the upstream license and required attribution notice. |
 | @dnd-kit/utilities | 3.2.2 | MIT | https://github.com/clauderic/dnd-kit | Retain the upstream license and required attribution notice. |
-| @tauri-apps/api | 2.12.4 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| @tauri-apps/plugin-dialog | 2.7.1 | MIT OR Apache-2.0 | https://www.npmjs.com/package/@tauri-apps/plugin-dialog/v/2.7.1 | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| @tauri-apps/plugin-process | 2.3.1 | MIT OR Apache-2.0 | https://www.npmjs.com/package/@tauri-apps/plugin-process/v/2.3.1 | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| @tauri-apps/api | 2.12.5 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| @tauri-apps/plugin-dialog | 2.8.4 | MIT OR Apache-2.0 | https://www.npmjs.com/package/@tauri-apps/plugin-dialog/v/2.8.4 | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| @tauri-apps/plugin-process | 2.4.0 | MIT OR Apache-2.0 | https://www.npmjs.com/package/@tauri-apps/plugin-process/v/2.4.0 | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | @tauri-apps/plugin-updater | 2.14.1 | MIT OR Apache-2.0 | https://www.npmjs.com/package/@tauri-apps/plugin-updater/v/2.14.1 | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | @types/prop-types | 15.7.15 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped | Retain the upstream license and required attribution notice. |
-| @types/react | 18.3.31 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped | Retain the upstream license and required attribution notice. |
+| @types/react | 18.3.33 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped | Retain the upstream license and required attribution notice. |
 | csstype | 3.2.3 | MIT | https://www.npmjs.com/package/csstype/v/3.2.3 | Retain the upstream license and required attribution notice. |
 | js-tokens | 4.0.0 | MIT | https://www.npmjs.com/package/js-tokens/v/4.0.0 | Retain the upstream license and required attribution notice. |
 | loose-envify | 1.4.0 | MIT | git://github.com/zertosh/loose-envify | Retain the upstream license and required attribution notice. |
@@ -25,7 +25,7 @@ This inventory describes the 313 third-party packages in KesVio v0.6.1. It was v
 | scheduler | 0.23.2 | MIT | https://github.com/facebook/react | Retain the upstream license and required attribution notice. |
 | sonner | 1.7.4 | MIT | https://github.com/emilkowalski/sonner | Retain the upstream license and required attribution notice. |
 | tslib | 2.8.1 | 0BSD | https://github.com/Microsoft/tslib | Retain the upstream license and required attribution notice. |
-| zustand | 5.0.14 | MIT | https://github.com/pmndrs/zustand | Retain the upstream license and required attribution notice. |
+| zustand | 5.1.0 | MIT | https://github.com/pmndrs/zustand | Retain the upstream license and required attribution notice. |
 
 ## crates.io dependencies
 
@@ -36,18 +36,17 @@ This inventory describes the 313 third-party packages in KesVio v0.6.1. It was v
 | alloc-no-stdlib | 3.0.0 | BSD-3-Clause | https://github.com/dropbox/rust-alloc-no-stdlib | Retain the upstream license and required attribution notice. |
 | alloc-stdlib | 0.3.0 | BSD-3-Clause | https://github.com/dropbox/rust-alloc-no-stdlib | Retain the upstream license and required attribution notice. |
 | anyhow | 1.0.104 | MIT OR Apache-2.0 | https://github.com/dtolnay/anyhow | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| arrayvec | 0.7.6 | MIT OR Apache-2.0 | https://github.com/bluss/arrayvec | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | atomic-waker | 1.1.2 | Apache-2.0 OR MIT | https://github.com/smol-rs/atomic-waker | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | autocfg | 1.5.1 | Apache-2.0 OR MIT | https://github.com/cuviper/autocfg | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | base64 | 0.22.1 | MIT OR Apache-2.0 | https://github.com/marshallpierce/rust-base64 | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | base64 | 0.23.1 | MIT OR Apache-2.0 | https://github.com/marshallpierce/rust-base64 | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| bitflags | 2.13.0 | MIT OR Apache-2.0 | https://github.com/bitflags/bitflags | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | bit-set | 0.8.0 | Apache-2.0 OR MIT | https://github.com/contain-rs/bit-set | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | bit-vec | 0.8.0 | Apache-2.0 OR MIT | https://github.com/contain-rs/bit-vec | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| bitflags | 2.13.0 | MIT OR Apache-2.0 | https://github.com/bitflags/bitflags | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | block-buffer | 0.10.4 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| block-buffer | 0.12.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | brotli | 9.1.1 | BSD-3-Clause AND MIT | https://github.com/dropbox/rust-brotli | Retain the upstream license and required attribution notice. |
 | brotli-decompressor | 6.2.0 | BSD-3-Clause/MIT | https://github.com/dropbox/rust-brotli-decompressor | Retain the upstream license and required attribution notice. |
-| byte-unit | 5.2.3 | MIT | https://github.com/magiclen/byte-unit | Retain the upstream license and required attribution notice. |
 | bytemuck | 1.25.0 | Zlib OR Apache-2.0 OR MIT | https://github.com/Lokathor/bytemuck | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | byteorder | 1.5.0 | Unlicense OR MIT | https://github.com/BurntSushi/byteorder | Retain the upstream license and required attribution notice. |
 | byteorder-lite | 0.1.0 | Unlicense OR MIT | https://github.com/image-rs/byteorder-lite | Retain the upstream license and required attribution notice. |
@@ -59,12 +58,15 @@ This inventory describes the 313 third-party packages in KesVio v0.6.1. It was v
 | cc | 1.2.64 | MIT OR Apache-2.0 | https://github.com/rust-lang/cc-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | cfb | 0.14.0 | MIT | https://github.com/mdsteele/rust-cfb | Retain the upstream license and required attribution notice. |
 | cfg-if | 1.0.4 | MIT OR Apache-2.0 | https://github.com/rust-lang/cfg-if | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| const-oid | 0.10.3 | Apache-2.0 OR MIT | https://github.com/RustCrypto/formats | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | cookie | 0.18.3 | MIT OR Apache-2.0 | https://github.com/SergioBenitez/cookie-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | cpufeatures | 0.2.17 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| cpufeatures | 0.3.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | crc32fast | 1.5.0 | MIT OR Apache-2.0 | https://github.com/srijs/rust-crc32fast | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | crossbeam-channel | 0.5.15 | MIT OR Apache-2.0 | https://github.com/crossbeam-rs/crossbeam | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | crossbeam-utils | 0.8.21 | MIT OR Apache-2.0 | https://github.com/crossbeam-rs/crossbeam | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | crypto-common | 0.1.7 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| crypto-common | 0.2.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | cssparser | 0.37.0 | MPL-2.0 | https://github.com/servo/rust-cssparser | Retain MPL-2.0 and provide access to the covered source; see the license bundle. |
 | cssparser-macros | 0.7.1 | MPL-2.0 | https://github.com/servo/rust-cssparser | Retain MPL-2.0 and provide access to the covered source; see the license bundle. |
 | ctor | 1.0.13 | Apache-2.0 OR MIT | https://github.com/mmastrac/linktime | Retain Apache-2.0 license text and any applicable NOTICE file. |
@@ -75,6 +77,7 @@ This inventory describes the 313 third-party packages in KesVio v0.6.1. It was v
 | derive_more | 2.1.1 | MIT | https://github.com/JelteF/derive_more | Retain the upstream license and required attribution notice. |
 | derive_more-impl | 2.1.1 | MIT | https://github.com/JelteF/derive_more | Retain the upstream license and required attribution notice. |
 | digest | 0.10.7 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| digest | 0.11.3 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | dirs | 7.0.0 | MIT OR Apache-2.0 | https://codeberg.org/dirs/dirs-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | dirs-sys | 0.5.0 | MIT OR Apache-2.0 | https://github.com/dirs-dev/dirs-sys-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | displaydoc | 0.2.6 | MIT OR Apache-2.0 | https://github.com/yaahc/displaydoc | Retain Apache-2.0 license text and any applicable NOTICE file. |
@@ -111,9 +114,10 @@ This inventory describes the 313 third-party packages in KesVio v0.6.1. It was v
 | heck | 0.5.0 | MIT OR Apache-2.0 | https://github.com/withoutboats/heck | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | html5ever | 0.39.0 | MIT OR Apache-2.0 | https://github.com/servo/html5ever | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | http | 1.4.2 | MIT OR Apache-2.0 | https://github.com/hyperium/http | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| httparse | 1.10.1 | MIT OR Apache-2.0 | https://github.com/seanmonstar/httparse | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | http-body | 1.0.1 | MIT | https://github.com/hyperium/http-body | Retain the upstream license and required attribution notice. |
 | http-body-util | 0.1.3 | MIT | https://github.com/hyperium/http-body | Retain the upstream license and required attribution notice. |
-| httparse | 1.10.1 | MIT OR Apache-2.0 | https://github.com/seanmonstar/httparse | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| hybrid-array | 0.4.16 | MIT OR Apache-2.0 | https://github.com/RustCrypto/hybrid-array | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | hyper | 1.10.1 | MIT | https://github.com/hyperium/hyper | Retain the upstream license and required attribution notice. |
 | hyper-rustls | 0.27.9 | Apache-2.0 OR ISC OR MIT | https://github.com/rustls/hyper-rustls | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | hyper-util | 0.1.20 | MIT | https://github.com/hyperium/hyper-util | Retain the upstream license and required attribution notice. |
@@ -140,7 +144,7 @@ This inventory describes the 313 third-party packages in KesVio v0.6.1. It was v
 | libc | 0.2.186 | MIT OR Apache-2.0 | https://github.com/rust-lang/libc | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | litemap | 0.8.2 | Unicode-3.0 | https://github.com/unicode-org/icu4x | Retain the Unicode license and data notice. |
 | lock_api | 0.4.14 | MIT OR Apache-2.0 | https://github.com/Amanieu/parking_lot | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| log | 0.4.32 | MIT OR Apache-2.0 | https://github.com/rust-lang/log | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| log | 0.4.35 | MIT OR Apache-2.0 | https://github.com/rust-lang/log | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | markup5ever | 0.39.0 | MIT OR Apache-2.0 | https://github.com/servo/html5ever | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | memchr | 2.8.2 | Unlicense OR MIT | https://github.com/BurntSushi/memchr | Retain the upstream license and required attribution notice. |
 | mime | 0.3.17 | MIT OR Apache-2.0 | https://github.com/hyperium/mime | Retain Apache-2.0 license text and any applicable NOTICE file. |
@@ -177,9 +181,8 @@ This inventory describes the 313 third-party packages in KesVio v0.6.1. It was v
 | regex-automata | 0.4.14 | MIT OR Apache-2.0 | https://github.com/rust-lang/regex | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | regex-syntax | 0.8.11 | MIT OR Apache-2.0 | https://github.com/rust-lang/regex | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | reqwest | 0.13.4 | MIT OR Apache-2.0 | https://github.com/seanmonstar/reqwest | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| rfd | 0.16.0 | MIT | https://github.com/PolyMeilex/rfd | Retain the upstream license and required attribution notice. |
+| rfd | 0.17.2 | MIT | https://github.com/PolyMeilex/rfd | Retain the upstream license and required attribution notice. |
 | ring | 0.17.14 | Apache-2.0 AND ISC | https://github.com/briansmith/ring | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| rust_decimal | 1.42.1 | MIT | https://github.com/paupino/rust-decimal | Retain the upstream license and required attribution notice. |
 | rustc_version | 0.4.1 | MIT OR Apache-2.0 | https://github.com/djc/rustc-version-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | rustc-hash | 2.1.2 | Apache-2.0 OR MIT | https://github.com/rust-lang/rustc-hash | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | rustls | 0.23.46 | Apache-2.0 OR ISC OR MIT | https://github.com/rustls/rustls | Retain Apache-2.0 license text and any applicable NOTICE file. |
@@ -192,9 +195,9 @@ This inventory describes the 313 third-party packages in KesVio v0.6.1. It was v
 | scopeguard | 1.2.0 | MIT OR Apache-2.0 | https://github.com/bluss/scopeguard | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | selectors | 0.38.0 | MPL-2.0 | https://github.com/servo/stylo | Retain MPL-2.0 and provide access to the covered source; see the license bundle. |
 | semver | 1.0.28 | MIT OR Apache-2.0 | https://github.com/dtolnay/semver | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| serde | 1.0.228 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| serde_core | 1.0.228 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| serde_derive | 1.0.228 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| serde | 1.0.230 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| serde_core | 1.0.230 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| serde_derive | 1.0.230 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | serde_derive_internals | 0.29.1 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | serde_json | 1.0.157 | MIT OR Apache-2.0 | https://github.com/serde-rs/json | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | serde_repr | 0.1.20 | MIT OR Apache-2.0 | https://github.com/dtolnay/serde-repr | Retain Apache-2.0 license text and any applicable NOTICE file. |
@@ -206,6 +209,7 @@ This inventory describes the 313 third-party packages in KesVio v0.6.1. It was v
 | serialize-to-javascript-impl | 0.1.2 | MIT OR Apache-2.0 | https://github.com/chippers/serialize-to-javascript | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | servo_arc | 0.4.3 | MIT OR Apache-2.0 | https://github.com/servo/stylo | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | sha2 | 0.10.9 | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| sha2 | 0.11.3 | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | shlex | 2.0.1 | MIT OR Apache-2.0 | https://github.com/comex/rust-shlex | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | simd-adler32 | 0.3.9 | MIT | https://github.com/mcountryman/simd-adler32 | Retain the upstream license and required attribution notice. |
 | siphasher | 1.0.3 | MIT/Apache-2.0 | https://github.com/jedisct1/rust-siphash | Retain Apache-2.0 license text and any applicable NOTICE file. |
@@ -220,23 +224,24 @@ This inventory describes the 313 third-party packages in KesVio v0.6.1. It was v
 | strsim | 0.11.1 | MIT | https://github.com/rapidfuzz/strsim-rs | Retain the upstream license and required attribution notice. |
 | subtle | 2.6.1 | BSD-3-Clause | https://github.com/dalek-cryptography/subtle | Retain the upstream license and required attribution notice. |
 | syn | 2.0.118 | MIT OR Apache-2.0 | https://github.com/dtolnay/syn | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| syn | 3.0.10 | MIT OR Apache-2.0 | https://github.com/dtolnay/syn | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | sync_wrapper | 1.0.2 | Apache-2.0 | https://github.com/Actyx/sync_wrapper | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | synstructure | 0.13.2 | MIT | https://github.com/mystor/synstructure | Retain the upstream license and required attribution notice. |
 | tao | 0.37.2 | Apache-2.0 | https://github.com/tauri-apps/tao | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| tauri | 2.12.5 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| tauri-build | 2.7.4 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| tauri-codegen | 2.7.4 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| tauri-macros | 2.7.4 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| tauri | 2.12.7 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| tauri-build | 2.7.6 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| tauri-codegen | 2.7.6 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| tauri-macros | 2.7.6 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | tauri-plugin | 2.7.2 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| tauri-plugin-dialog | 2.7.1 | Apache-2.0 OR MIT | https://github.com/tauri-apps/plugins-workspace | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| tauri-plugin-fs | 2.5.1 | Apache-2.0 OR MIT | https://github.com/tauri-apps/plugins-workspace | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| tauri-plugin-log | 2.8.0 | Apache-2.0 OR MIT | https://github.com/tauri-apps/plugins-workspace | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| tauri-plugin-process | 2.3.1 | Apache-2.0 OR MIT | https://github.com/tauri-apps/plugins-workspace | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| tauri-plugin-single-instance | 2.4.2 | Apache-2.0 OR MIT | https://github.com/tauri-apps/plugins-workspace | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| tauri-plugin-dialog | 2.8.4 | Apache-2.0 OR MIT | https://github.com/tauri-apps/plugins-workspace | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| tauri-plugin-fs | 2.7.1 | Apache-2.0 OR MIT | https://github.com/tauri-apps/plugins-workspace | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| tauri-plugin-log | 2.10.2 | Apache-2.0 OR MIT | https://github.com/tauri-apps/plugins-workspace | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| tauri-plugin-process | 2.4.0 | Apache-2.0 OR MIT | https://github.com/tauri-apps/plugins-workspace | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| tauri-plugin-single-instance | 2.5.5 | Apache-2.0 OR MIT | https://github.com/tauri-apps/plugins-workspace | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | tauri-plugin-updater | 2.14.1 | Apache-2.0 OR MIT | https://github.com/tauri-apps/plugins-workspace | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| tauri-runtime | 2.12.2 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| tauri-runtime-wry | 2.12.3 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| tauri-utils | 2.10.2 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| tauri-runtime | 2.12.4 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| tauri-runtime-wry | 2.12.5 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| tauri-utils | 2.10.4 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | tauri-winres | 0.3.6 | MIT | https://github.com/tauri-apps/winres | Retain the upstream license and required attribution notice. |
 | tempfile | 3.27.0 | MIT OR Apache-2.0 | https://github.com/Stebalien/tempfile | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | tendril | 0.5.0 | MIT OR Apache-2.0 | https://github.com/servo/html5ever | Retain Apache-2.0 license text and any applicable NOTICE file. |
@@ -272,9 +277,7 @@ This inventory describes the 313 third-party packages in KesVio v0.6.1. It was v
 | urlpattern | 0.6.0 | MIT | https://github.com/denoland/rust-urlpattern | Retain the upstream license and required attribution notice. |
 | utf-8 | 0.7.6 | MIT OR Apache-2.0 | https://github.com/SimonSapin/rust-utf8 | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | utf8_iter | 1.0.4 | Apache-2.0 OR MIT | https://github.com/hsivonen/utf8_iter | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| utf8-width | 0.1.8 | MIT | https://github.com/magiclen/utf8-width | Retain the upstream license and required attribution notice. |
 | uuid | 1.23.3 | Apache-2.0 OR MIT | https://github.com/uuid-rs/uuid | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| value-bag | 1.12.0 | Apache-2.0 OR MIT | https://github.com/sval-rs/value-bag | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | version_check | 0.9.5 | MIT/Apache-2.0 | https://github.com/SergioBenitez/version_check | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | vswhom | 0.1.0 | MIT | https://github.com/nabijaczleweli/vswhom.rs | Retain the upstream license and required attribution notice. |
 | vswhom-sys | 0.1.3 | MIT | https://github.com/nabijaczleweli/vswhom-sys.rs | Retain the upstream license and required attribution notice. |
@@ -286,10 +289,8 @@ This inventory describes the 313 third-party packages in KesVio v0.6.1. It was v
 | webview2-com-macros | 0.8.1 | MIT | https://github.com/wravery/webview2-rs | Retain the upstream license and required attribution notice. |
 | webview2-com-sys | 0.39.1 | MIT | https://github.com/wravery/webview2-rs | Retain the upstream license and required attribution notice. |
 | winapi-util | 0.1.11 | Unlicense OR MIT | https://github.com/BurntSushi/winapi-util | Retain the upstream license and required attribution notice. |
-| window-vibrancy | 0.8.1 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri-plugin-vibrancy | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | windows | 0.62.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| windows_x86_64_msvc | 0.53.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | windows-collections | 0.3.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | windows-core | 0.62.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | windows-future | 0.3.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
@@ -300,14 +301,12 @@ This inventory describes the 313 third-party packages in KesVio v0.6.1. It was v
 | windows-registry | 0.6.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | windows-result | 0.4.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | windows-strings | 0.5.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| windows-sys | 0.52.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | windows-sys | 0.59.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| windows-sys | 0.60.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | windows-sys | 0.61.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | windows-targets | 0.52.6 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
-| windows-targets | 0.53.5 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | windows-threading | 0.2.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | windows-version | 0.1.7 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs | Retain Apache-2.0 license text and any applicable NOTICE file. |
+| window-vibrancy | 0.8.1 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri-plugin-vibrancy | Retain Apache-2.0 license text and any applicable NOTICE file. |
 | winnow | 1.0.3 | MIT | https://github.com/winnow-rs/winnow | Retain the upstream license and required attribution notice. |
 | winreg | 0.55.0 | MIT | https://github.com/gentoo90/winreg-rs | Retain the upstream license and required attribution notice. |
 | writeable | 0.6.3 | Unicode-3.0 | https://github.com/unicode-org/icu4x | Retain the Unicode license and data notice. |
