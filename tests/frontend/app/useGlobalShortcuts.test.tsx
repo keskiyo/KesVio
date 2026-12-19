@@ -6,6 +6,7 @@ import { SCENARIO_LAUNCHER_SHORTCUT_OWNER } from '../../../src/features/manage-s
 
 function mount(extra: { onUndo?: () => void } = {}) {
 	const handlers = {
+		onBack: vi.fn(),
 		onToggleQuickLaunch: vi.fn(),
 		onToggleScenarios: vi.fn(),
 		onSearchFromShortcut: vi.fn(),
@@ -19,7 +20,15 @@ function mount(extra: { onUndo?: () => void } = {}) {
 function press(
 	key: string,
 	modifiers: Partial<
-		Pick<KeyboardEvent, 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>
+		Pick<
+			KeyboardEvent,
+			| 'ctrlKey'
+			| 'metaKey'
+			| 'shiftKey'
+			| 'altKey'
+			| 'repeat'
+			| 'isComposing'
+		>
 	> = {},
 	target: Element = document.body,
 ) {
@@ -46,6 +55,52 @@ afterEach(() => {
 })
 
 describe('useGlobalShortcuts', () => {
+	it('ignores extra modifiers, composition and auto-repeat', () => {
+		const view = mount()
+		for (const extra of [
+			{ altKey: true },
+			{ metaKey: true },
+			{ repeat: true },
+			{ isComposing: true },
+		]) {
+			press('k', { ctrlKey: true, ...extra })
+			press('k', { ctrlKey: true, shiftKey: true, ...extra })
+			press('f', { ctrlKey: true, ...extra })
+		}
+		expect(view.onToggleQuickLaunch).not.toHaveBeenCalled()
+		expect(view.onToggleScenarios).not.toHaveBeenCalled()
+		expect(view.onSearchFromShortcut).not.toHaveBeenCalled()
+		press('/', { ctrlKey: true })
+		expect(view.onFocusSearch).not.toHaveBeenCalled()
+	})
+	it('routes Alt+Left and X1 to the same history and respects inputs and modals', () => {
+		const view = mount()
+		const back = () => press('ArrowLeft', { altKey: true })
+		const mouse = (button = 3) =>
+			document.body.dispatchEvent(
+				new MouseEvent('mouseup', {
+					button,
+					bubbles: true,
+					cancelable: true,
+				}),
+			)
+		expect(back().defaultPrevented).toBe(true)
+		mouse()
+		mouse(4)
+		press('ArrowLeft', { altKey: true, repeat: true })
+		press('ArrowLeft', { altKey: true }, focusedInput())
+		const dialog = document.createElement('div')
+		dialog.setAttribute('role', 'dialog')
+		dialog.setAttribute('aria-modal', 'true')
+		document.body.append(dialog)
+		back()
+		mouse()
+		view.unmount()
+		dialog.remove()
+		back()
+		mouse()
+		expect(view.onBack).toHaveBeenCalledTimes(2)
+	})
 	it('opens quick launch on Ctrl+K and nothing else', () => {
 		const view = mount()
 

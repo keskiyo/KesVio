@@ -33,7 +33,7 @@ export function MoreRecentList({ entries }: Props) {
 						aria-expanded={expanded}
 						aria-controls="more-recent-entries"
 						onClick={() => setExpanded(value => !value)}
-						className="inline-flex items-center gap-1.5 rounded-lg border border-(--border-neutral) px-2.5 py-1.5 text-xs font-medium text-(--text-primary) transition-colors hover:bg-(--surface-raised) focus-visible:outline-2 focus-visible:outline-(--accent-strong) motion-reduce:transition-none"
+						className="inline-flex items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs font-medium text-(--text-primary) transition-colors hover:bg-(--surface-raised) focus-visible:outline-2 focus-visible:outline-(--accent-strong) motion-reduce:transition-none"
 					>
 						{expanded ? 'Show fewer' : `Show all ${entries.length}`}
 						<ChevronDown

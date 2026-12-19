@@ -1,5 +1,4 @@
-import { useSpotlight } from '../../../../shared/hooks/useSpotlight'
-import { SpotlightLayer } from '../../../../shared/ui/SpotlightLayer'
+import { countLabel } from '../../../../shared/lib/countLabel'
 import { navigationItemClass } from './data'
 import type { NavItemProps } from './types'
 
@@ -12,33 +11,31 @@ export function NavItem({
 	className,
 	onClick,
 }: NavItemProps) {
-	const spotlight = useSpotlight()
-
+	const total =
+		secondaryCount === undefined ? count : (count ?? 0) + secondaryCount
+	const description =
+		secondaryCount === undefined
+			? count === undefined
+				? label
+				: `${label} ${count}`
+			: `${label} ${countLabel(count ?? 0, 'app')}, ${countLabel(secondaryCount, 'scenario')}`
 	return (
 		<button
 			type="button"
 			onClick={onClick}
 			aria-current={active ? 'page' : undefined}
-			aria-label={
-				secondaryCount === undefined
-					? count === undefined
-						? label
-						: `${label} ${count}`
-					: `${label} ${count ?? 0} apps, ${secondaryCount} scenarios`
-			}
-			title={label}
-			{...spotlight}
+			aria-label={description}
+			title={description}
 			className={`${navigationItemClass(active)}${className ? ` ${className}` : ''}`}
 		>
-			<SpotlightLayer size={90} />
 			<Icon className="shrink-0" size={17} aria-hidden="true" />{' '}
 			<span className="min-w-0 truncate">{label}</span>
-			{(count !== undefined || secondaryCount !== undefined) && (
-				<span className="ml-auto shrink-0 text-xs text-(--text-muted) tabular-nums">
-					{count ?? 0}
-					{secondaryCount !== undefined && ` · ${secondaryCount}`}
-				</span>
-			)}
+			{total !== undefined &&
+				(secondaryCount === undefined || total > 0) && (
+					<span className="ml-auto shrink-0 text-xs text-(--text-muted) tabular-nums">
+						{total}
+					</span>
+				)}
 		</button>
 	)
 }

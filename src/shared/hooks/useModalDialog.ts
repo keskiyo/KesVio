@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useEffect, type RefObject } from 'react'
 import { restoreFocus } from '../lib/focus'
 import { isTopmostModal } from '../lib/modalLayering'
 import { useBodyScrollLock } from './useBodyScrollLock'
@@ -22,15 +22,19 @@ export function useModalDialog({
 	useBodyScrollLock()
 	useFocusTrap(ref)
 
-	useEffect(() => {
-		const opener = document.activeElement
-		const requested = restoreFocusTo?.current ?? null
+	const restoreTarget = useRef<Element | null>(null)
+	useLayoutEffect(() => {
+		restoreTarget.current =
+			restoreFocusTo?.current ?? document.activeElement
 		const target =
 			initialFocusRef?.current ??
 			ref.current?.querySelector<HTMLElement>('button')
 		target?.focus()
-		return () => restoreFocus(requested ?? opener)
 	}, [initialFocusRef, ref, restoreFocusTo])
+	useEffect(() => {
+		const opener = restoreTarget.current
+		return () => restoreFocus(opener)
+	}, [])
 
 	useEffect(() => {
 		if (!onDismiss || !dismissible) return

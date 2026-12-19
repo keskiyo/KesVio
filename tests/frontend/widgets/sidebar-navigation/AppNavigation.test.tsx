@@ -124,7 +124,11 @@ describe('AppNavigation', () => {
 		const favorites = screen.getByRole('button', {
 			name: 'Favorites 3 apps, 2 scenarios',
 		})
-		expect(favorites).toHaveTextContent('3 · 2')
+		expect(favorites).toHaveTextContent(/^Favorites\s*5$/)
+		expect(favorites).toHaveAttribute(
+			'title',
+			'Favorites 3 apps, 2 scenarios',
+		)
 	})
 
 	it('uses the category label as both selector and drag activator', async () => {

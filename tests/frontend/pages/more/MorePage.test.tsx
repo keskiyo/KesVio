@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { MorePage, type MorePageProps } from '../../../../src/pages/more'
@@ -108,6 +108,48 @@ describe('MorePage', () => {
 		expect(
 			screen.getByRole('heading', { name: 'More', level: 1 }),
 		).toHaveClass('sr-only')
+	})
+
+	it('aligns either shorter preview on resize and disconnects on exit', () => {
+		const disconnect = vi.fn()
+		const cards: Element[] = []
+		let measure = () => {}
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				constructor(callback: () => void) {
+					measure = callback
+				}
+				observe(element: Element) {
+					cards.push(element)
+				}
+				disconnect = disconnect
+			},
+		)
+		try {
+			renderPage()
+			const [left, right] = cards
+			const grid = left.parentElement!
+			const height = vi.spyOn(left, 'getBoundingClientRect')
+			height.mockReturnValue(new DOMRect(0, 0, 300, 240))
+			vi.spyOn(right, 'getBoundingClientRect').mockReturnValue(
+				new DOMRect(0, 0, 300, 120),
+			)
+			measure()
+			expect(
+				grid.style.getPropertyValue('--preview-height-difference'),
+			).toBe('120px')
+			height.mockReturnValue(new DOMRect(0, 0, 300, 60))
+			measure()
+			expect(
+				grid.style.getPropertyValue('--preview-height-difference'),
+			).toBe('-60px')
+			cleanup()
+			expect(disconnect).toHaveBeenCalled()
+		} finally {
+			vi.unstubAllGlobals()
+			vi.restoreAllMocks()
+		}
 	})
 
 	it('puts both Maintenance actions before the four catalog views in keyboard order', () => {

@@ -5,6 +5,7 @@ import { topmostModal } from '../../shared/lib/modalLayering'
 import { isTypingTarget } from '../../shared/lib/typingTarget'
 
 interface GlobalShortcuts {
+	onBack?: () => void
 	onToggleQuickLaunch: () => void
 	onToggleScenarios: () => void
 	onSearchFromShortcut: () => void
@@ -13,6 +14,7 @@ interface GlobalShortcuts {
 }
 
 export function useGlobalShortcuts({
+	onBack,
 	onToggleQuickLaunch,
 	onToggleScenarios,
 	onSearchFromShortcut,
@@ -20,13 +22,44 @@ export function useGlobalShortcuts({
 	onUndo,
 }: GlobalShortcuts) {
 	useEffect(() => {
+		function mouseBack(event: MouseEvent) {
+			if (
+				event.button !== 3 ||
+				event.defaultPrevented ||
+				event.ctrlKey ||
+				event.metaKey ||
+				event.altKey ||
+				event.shiftKey
+			)
+				return
+			event.preventDefault()
+			if (
+				event.type === 'mouseup' &&
+				!topmostModal() &&
+				!isTypingTarget(event.target)
+			)
+				onBack?.()
+		}
 		function onKeyDown(event: KeyboardEvent) {
+			if (event.defaultPrevented || event.isComposing) return
 			const typing = isTypingTarget(event.target)
 			const modal = topmostModal()
 			const behindModal = (owner?: string) =>
 				modal !== null &&
 				(owner === undefined || modal.dataset.shortcut !== owner)
-			const commandOrControl = event.ctrlKey || event.metaKey
+			if (event.altKey) {
+				if (
+					event.key === 'ArrowLeft' &&
+					!event.ctrlKey &&
+					!event.metaKey &&
+					!event.shiftKey
+				) {
+					event.preventDefault()
+					if (!typing && !behindModal() && !event.repeat) onBack?.()
+				}
+				return
+			}
+			const commandOrControl = event.ctrlKey !== event.metaKey
 			const isUndoShortcut =
 				commandOrControl &&
 				!event.shiftKey &&
@@ -36,7 +69,7 @@ export function useGlobalShortcuts({
 				if (typing || !onUndo || behindModal()) return
 				event.preventDefault()
 				event.stopPropagation()
-				onUndo()
+				if (!event.repeat) onUndo()
 				return
 			}
 			const pressedK =
@@ -60,34 +93,50 @@ export function useGlobalShortcuts({
 			if (isScenarioShortcut) {
 				event.preventDefault()
 				event.stopPropagation()
-				if (!behindModal(SCENARIO_LAUNCHER_SHORTCUT_OWNER))
+				if (
+					!event.repeat &&
+					!behindModal(SCENARIO_LAUNCHER_SHORTCUT_OWNER)
+				)
 					onToggleScenarios()
 				return
 			}
 			if (isQuickLaunchShortcut) {
 				event.preventDefault()
 				event.stopPropagation()
-				if (!behindModal(QUICK_LAUNCH_SHORTCUT_OWNER))
+				if (!event.repeat && !behindModal(QUICK_LAUNCH_SHORTCUT_OWNER))
 					onToggleQuickLaunch()
 				return
 			}
 			if (isSearchShortcut) {
 				event.preventDefault()
 				event.stopPropagation()
-				if (!behindModal()) onSearchFromShortcut()
+				if (!event.repeat && !behindModal()) onSearchFromShortcut()
 				return
 			}
-			if (event.key === '/' && !typing && !behindModal()) {
+			if (
+				event.key === '/' &&
+				!event.ctrlKey &&
+				!event.metaKey &&
+				!event.shiftKey &&
+				!typing &&
+				!behindModal()
+			) {
 				event.preventDefault()
-				onFocusSearch()
+				if (!event.repeat) onFocusSearch()
 			}
 		}
 		document.addEventListener('keydown', onKeyDown, { capture: true })
-		return () =>
+		document.addEventListener('mouseup', mouseBack, true)
+		document.addEventListener('auxclick', mouseBack, true)
+		return () => {
+			document.removeEventListener('mouseup', mouseBack, true)
+			document.removeEventListener('auxclick', mouseBack, true)
 			document.removeEventListener('keydown', onKeyDown, {
 				capture: true,
 			})
+		}
 	}, [
+		onBack,
 		onToggleQuickLaunch,
 		onToggleScenarios,
 		onSearchFromShortcut,

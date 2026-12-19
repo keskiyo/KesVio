@@ -93,7 +93,7 @@ export function AppNavigation(props: AppNavigationProps) {
 				/>
 			</div>
 			<div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-3">
-				<div className="mt-2 mb-1 flex items-center justify-between px-2">
+				<div className="mt-2 mb-2.5 flex items-center justify-between px-2">
 					<p className="text-xs font-medium text-(--text-muted)">
 						Categories
 					</p>
@@ -107,7 +107,7 @@ export function AppNavigation(props: AppNavigationProps) {
 					</button>
 				</div>
 				{adding && (
-					<div className="mb-2">
+					<div className="motion-panel mb-2">
 						<CategoryNameEditor
 							label="New category name"
 							onCancel={() => setAdding(false)}

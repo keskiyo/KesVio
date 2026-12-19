@@ -50,7 +50,18 @@ export function useCardNavigation({
 				event.target instanceof HTMLElement
 					? event.target.closest<HTMLElement>(LAUNCH_TARGET)
 					: null
-			if (!target || event.altKey || event.metaKey) return
+			if (!target || event.isComposing || event.defaultPrevented) return
+			if (
+				event.key === 'Enter' &&
+				(event.repeat ||
+					event.shiftKey ||
+					event.metaKey ||
+					event.altKey)
+			) {
+				event.preventDefault()
+				return
+			}
+			if (event.altKey || event.metaKey) return
 			if (event.key === 'Enter' && event.ctrlKey) {
 				const id = target.dataset.appId
 				if (!id) return

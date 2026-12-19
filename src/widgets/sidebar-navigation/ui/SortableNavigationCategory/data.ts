@@ -9,7 +9,7 @@ export const navigationCategoryRowClass =
 	'navigation-category-row relative flex min-h-8 w-full items-center rounded-md border-l-2 px-2.5 py-1 text-left text-sm text-(--text-primary)'
 
 export const navigationCategoryCountClass =
-	'navigation-category-count ml-auto shrink-0 rounded-md border px-1.5 py-0.5 text-xs'
+	'navigation-category-count ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-xs tabular-nums'
 
 const BUILT_IN_CATEGORY_ACCENTS: Record<string, CategoryAccent> = {
 	games: 'yellow',

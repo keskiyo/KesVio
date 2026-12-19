@@ -15,7 +15,7 @@ export function MoreCard({ destination, onSelect }: MoreCardProps) {
 		destination.count > preview.items.length
 
 	return (
-		<section className="flex flex-col @min-[40rem]:overflow-hidden @min-[40rem]:rounded-2xl @min-[40rem]:border @min-[40rem]:border-(--border-neutral) @min-[40rem]:bg-(--surface-panel)">
+		<section className="flex flex-col @min-[40rem]:overflow-hidden @min-[40rem]:rounded-xl @min-[40rem]:border @min-[40rem]:border-(--border-neutral) @min-[40rem]:bg-(--surface-panel)">
 			<button
 				type="button"
 				aria-label={
@@ -25,10 +25,10 @@ export function MoreCard({ destination, onSelect }: MoreCardProps) {
 				}
 				onClick={() => onSelect(destination.view)}
 				{...spotlight}
-				className="relative flex min-w-0 items-center gap-3 px-3.5 py-1.5 text-left transition-colors hover:bg-(--surface-raised) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent-strong) motion-reduce:transition-none @min-[40rem]:px-5 @min-[40rem]:py-4"
+				className="relative flex min-w-0 items-center gap-3 px-3.5 py-1.5 text-left transition-colors hover:bg-(--surface-raised) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent-strong) motion-reduce:transition-none @min-[40rem]:py-3"
 			>
 				<SpotlightLayer size={140} />
-				<span className="grid size-7 shrink-0 place-items-center @min-[40rem]:size-11 @min-[40rem]:rounded-xl @min-[40rem]:bg-(--surface-raised)">
+				<span className="grid size-7 shrink-0 place-items-center">
 					<Icon size={18} aria-hidden="true" />
 				</span>
 				<span className="min-w-0 flex-1">
@@ -53,7 +53,7 @@ export function MoreCard({ destination, onSelect }: MoreCardProps) {
 			{preview && preview.items.length > 0 && (
 				<ul
 					aria-label={`Recently added to ${destination.label}`}
-					className="hidden flex-col border-t border-(--border-neutral) pb-1 @min-[40rem]:flex"
+					className="hidden flex-col border-t border-(--shell-divider) pb-1 @min-[40rem]:flex"
 				>
 					{preview.kind === 'apps'
 						? preview.items.map(entry => (
@@ -80,7 +80,7 @@ export function MoreCard({ destination, onSelect }: MoreCardProps) {
 				<button
 					type="button"
 					onClick={preview.onViewAll}
-					className="mt-auto hidden items-center justify-center gap-1.5 border-t border-(--border-neutral) px-5 py-2.5 text-sm font-medium text-(--text-muted) transition-colors hover:bg-(--surface-raised) hover:text-(--text-primary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent-strong) motion-reduce:transition-none @min-[40rem]:flex"
+					className="mt-auto hidden items-center justify-center gap-1.5 border-t border-(--shell-divider) px-5 py-2.5 text-sm font-medium text-(--text-muted) transition-colors hover:bg-(--surface-raised) hover:text-(--text-primary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent-strong) motion-reduce:transition-none @min-[40rem]:flex"
 				>
 					View all
 					<ChevronRight size={15} aria-hidden="true" />

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { useRef, type RefObject } from 'react'
+import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { useModalDialog } from '../../../src/shared/hooks/useModalDialog'
 
@@ -56,6 +56,17 @@ function Harness({
 }
 
 describe('useModalDialog', () => {
+	it('sets initial focus before the first modal paint', () => {
+		let focused: Element | null = null
+		function Probe() {
+			useLayoutEffect(() => {
+				focused = document.activeElement
+			}, [])
+			return <Panel />
+		}
+		render(<Probe />)
+		expect(focused).toBe(screen.getByRole('button', { name: 'Close' }))
+	})
 	it('focuses the requested control and hands focus back to the opener', () => {
 		render(<button type="button">Opener</button>)
 		const opener = screen.getByRole('button', { name: 'Opener' })

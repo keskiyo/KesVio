@@ -100,6 +100,21 @@ describe('useCardNavigation', () => {
 		expect(view.onElevate).toHaveBeenCalledWith('app-2')
 	})
 
+	it('blocks repeat and modified Enter without triggering the native click', () => {
+		const root = container(3, 3)
+		const view = mount(root)
+		const card = root.querySelector('button')!
+		for (const keys of [
+			{ repeat: true },
+			{ shiftKey: true },
+			{ ctrlKey: true, shiftKey: true },
+			{ ctrlKey: true, repeat: true },
+			{ altKey: true },
+			{ metaKey: true },
+		])
+			expect(press(card, 'Enter', keys).defaultPrevented).toBe(true)
+		expect(view.onElevate).not.toHaveBeenCalled()
+	})
 	it('leaves plain Enter, Tab and keys outside launch targets alone', () => {
 		const root = container(3, 3)
 		const other = document.createElement('input')
