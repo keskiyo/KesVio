@@ -6,6 +6,24 @@
 !define MUI_FINISHPAGE_RUN_TEXT "Open KesVio"
 
 !macro NSIS_HOOK_PREINSTALL
+  SetShellVarContext current
+  Push $R0
+  Push $R1
+  Push $R2
+  Push $R3
+  Push $R4
+  GetFullPathName $R3 "$INSTDIR"
+  ${If} $R3 == ""
+    MessageBox MB_ICONSTOP "Unable to verify the installation folder. Choose a different folder." /SD IDOK
+    Abort
+  ${EndIf}
+  !insertmacro KesVioCheckProfile "$LOCALAPPDATA\${BUNDLEID}"
+  !insertmacro KesVioCheckProfile "$APPDATA\${BUNDLEID}"
+  Pop $R4
+  Pop $R3
+  Pop $R2
+  Pop $R1
+  Pop $R0
   ${If} $UpdateMode = 1
   ${AndIfNot} ${Silent}
     !insertmacro MUI_HEADER_TEXT "Updating KesVio" "Please wait while the new version is installed."
@@ -50,13 +68,8 @@
 ; The legacy Run value is deleted on every install, including updates. Tauri's own uninstall
 ; section already deletes it, but skips that when updating, so the upgrade path needs this.
 ;
-; Uninstall also removes the data root, which Tauri cannot know about: since the data folder moved
-; beside the executable, everything KesVio writes lives in `$INSTDIR\KesVioData`. Tauri's
-; "Delete app data" branch only clears $APPDATA\${BUNDLEID} and $LOCALAPPDATA\${BUNDLEID}, and its
-; `RMDir "$INSTDIR"` is not recursive. Logs are diagnostics, not user data, so they go on every
-; normal uninstall; the rest goes only when the user ticked the box that promised it. A copy that
-; could not write beside its executable logged to $LOCALAPPDATA\${BUNDLEID}\logs instead, and that
-; folder goes on every normal uninstall too — Tauri clears it only with the box ticked.
+; Local data is owned by Tauri's explicit data removal option.
+; Legacy files beside the executable can belong to another account. Preserve them.
 ;
 ; The running program records where it lives under HKCU\Software\<publisher>\<product>, from
 ; `platform::windows::registry::install_registry::sync_install_dir`. Nothing in Tauri's uninstall
@@ -96,8 +109,31 @@ Function KesVioReadStartupApproval
   Pop $2
 FunctionEnd
 
+!macro KesVioCheckProfile DIR
+  GetFullPathName $R0 "${DIR}"
+  ${If} $R0 == ""
+    StrCpy $R0 "${DIR}"
+    ClearErrors
+  ${EndIf}
+  StrCpy $R0 "$R0\"
+  StrLen $R1 $R0
+  StrCpy $R2 "$R3\" $R1
+  StrLen $R1 "$R3\"
+  StrCpy $R4 $R0 $R1
+  ${If} $R2 == $R0
+  ${OrIf} $R4 == "$R3\"
+    MessageBox MB_ICONSTOP "Choose an installation folder outside the KesVio data folders." /SD IDOK
+    Abort
+  ${EndIf}
+!macroend
+
 !macro NSIS_HOOK_POSTINSTALL
   SetShellVarContext current
+  ${If} $UpdateMode = 1
+    WriteRegStr HKCU "Software\${MANUFACTURER}\${PRODUCTNAME}" "StorageUpgrade" "$INSTDIR"
+  ${Else}
+    DeleteRegValue HKCU "Software\${MANUFACTURER}\${PRODUCTNAME}" "StorageUpgrade"
+  ${EndIf}
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
   ${If} $UpdateMode <> 1
     CreateShortcut "$SMSTARTUP\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe" "--autostart"
@@ -122,11 +158,6 @@ FunctionEnd
     DeleteRegKey /ifempty HKCU "Software\${MANUFACTURER}"
     RMDir /r "$LOCALAPPDATA\${BUNDLEID}\logs"
     ${If} $INSTDIR != ""
-      RMDir /r "$INSTDIR\KesVioData\logs"
-      ${If} $DeleteAppDataCheckboxState = 1
-        RMDir /r "$INSTDIR\KesVioData"
-      ${EndIf}
-      RMDir "$INSTDIR\KesVioData"
       RMDir "$INSTDIR"
     ${EndIf}
   ${EndIf}

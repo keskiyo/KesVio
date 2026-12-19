@@ -6,31 +6,38 @@ checked rather than trusted.
 
 ## What KesVio stores, and where
 
-KesVio keeps its files in a `KesVioData` folder beside the executable whenever that location accepts
-writes, and falls back to your Windows user profile when it does not.
+KesVio stores each Windows user's data in `%LOCALAPPDATA%\keskiyo.kesvio`.
+Choosing another installation drive changes where the program runs.
 
-| Data                                                                                                   | Location                                                         |
-| ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| Application catalog cache: names, executable and shortcut paths, icons, categories, your marks         | `KesVioData\data\apps-cache.json`, or `%APPDATA%\keskiyo.kesvio` |
-| Window size and position                                                                               | `KesVioData\data\`, or `%APPDATA%\keskiyo.kesvio`                |
-| Global shortcut, scan folders                                                                          | `KesVioData\data\`, or `%APPDATA%\keskiyo.kesvio`                |
-| Interface preferences: card density, ordering, favorites, scenarios, tray pins, saved filters, updates | WebView2 local storage for the application                       |
-| Launch history: how often and when last you started each app through KesVio                            | WebView2 local storage for the application                       |
-| Diagnostics log                                                                                        | `KesVioData\logs\`, or `%LOCALAPPDATA%\keskiyo.kesvio\logs`      |
+| Data                                                                                  | Location inside the user folder |
+| ------------------------------------------------------------------------------------- | ------------------------------- |
+| Catalog, learned metadata, icons, scan folders, shortcut and window state             | `data`                          |
+| Favorites, scenarios, categories, launch history, tray pins and interface preferences | `EBWebView` local storage       |
+| Diagnostic logs                                                                       | `logs`                          |
+| Storage version and checksums of previous files                                       | `data\layout.json`              |
+
+When upgrading from older builds, KesVio can copy documents from
+`KesVioData\data` beside the program or from `%APPDATA%\keskiyo.kesvio`.
+The originals remain for recovery. If both catalogs differ, choose which to restore.
 
 The catalog describes software installed on the machine, and the launch history says which of it
 you use. Both are ordinary personal data in the sense that they say something about you, which is
-why they stay on the machine. The launch history only orders suggestions and powers the
-"Not launched for" filter; it is included in a preferences export you create yourself.
+why they stay on the machine. Launch history orders suggestions and powers the
+"Not launched for" filter. Launch counts also break ties between equally relevant results
+in the catalog and Quick launch. Your preferences export includes this history.
 
 The catalog also keeps tracked-volume identities and saved application records from disconnected
 drives so they can be recognized when reconnected. Disconnecting a drive does not erase those
 local records. A removable-drive scan offer does not upload information. After you choose a
 folder, KesVio saves it in application discovery settings and starts scanning.
 
-Uninstalling always removes the application, its Startup shortcut, its registry state and the
-diagnostics logs. Your catalog and preferences are removed only if you tick **Delete the application
-data** in the uninstaller.
+**Clear browser cache** asks WebView2 to clear its disk cache. The size shown
+covers that cache alone. Favorites, history and scenarios stay in local storage.
+
+Ordinary removal keeps your profile and removes active diagnostic logs.
+**Delete the application data** also removes the local and roaming application
+folders. Old `KesVioData` folders next to the executable and backups exported
+elsewhere remain. Review those separately before disposing of a PC.
 
 ## What leaves the machine
 

@@ -1,6 +1,17 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
+it('keeps the released Windows profile and WebView origin across upgrades', () => {
+	const config = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8'))
+	expect(config.identifier).toBe('keskiyo.kesvio')
+	expect(config.app).not.toHaveProperty('appDirectoriesOverride')
+	const [main] = config.app.windows
+	expect(main).toBeDefined()
+	expect(main).not.toHaveProperty('dataDirectory')
+	expect(main.useHttpsScheme ?? false).toBe(false)
+	expect(main.url ?? 'index.html').toBe('index.html')
+})
+
 const installerHooks = readFileSync(
 	'src-tauri/nsis/autostart-shortcut.nsh',
 	'utf8',
@@ -134,63 +145,46 @@ describe('NSIS startup registration', () => {
 	})
 })
 
-/**
- * Tauri's uninstall section deletes the files it installed, clears $APPDATA\<bundle> and
- * $LOCALAPPDATA\<bundle> when the user ticks "Delete app data", and finishes with a
- * non-recursive `RMDir "$INSTDIR"`. None of that reaches $INSTDIR\KesVioData, which is where
- * the catalog cache, scan settings, window state and uninstall history now live, so the hook
- * below is the only thing that keeps uninstall honest.
- */
 describe('NSIS data-root cleanup', () => {
+	it('keeps the absolute profile path when the data folder does not exist yet', () => {
+		const check = installerHooks
+			.split('!macro KesVioCheckProfile DIR')[1]
+			.split('!macroend')[0]
+		expect(check).toMatch(
+			/GetFullPathName \$R0 "\${DIR}"\s+\${If} \$R0 == ""\s+StrCpy \$R0 "\${DIR}"/,
+		)
+		expect(installerHooks).toMatch(
+			/\$\{If\} \$R3 == ""\s+MessageBox[^\n]+\s+Abort/,
+		)
+	})
+
+	it('checks both profile roots before installing', () => {
+		const pre = installerHooks
+			.split('!macro NSIS_HOOK_PREINSTALL')[1]
+			.split('!macroend')[0]
+		expect(pre).toContain('KesVioCheckProfile "$LOCALAPPDATA\\${BUNDLEID}"')
+		expect(pre).toContain('KesVioCheckProfile "$APPDATA\\${BUNDLEID}"')
+	})
 	const hookBody = installerHooks.slice(
 		installerHooks.indexOf('!macro NSIS_HOOK_POSTUNINSTALL'),
 	)
-
-	it('deletes the data root only when the user asked for it', () => {
-		expect(hookBody).toContain('$DeleteAppDataCheckboxState = 1')
-		expect(hookBody).toContain('RMDir /r "$INSTDIR\\KesVioData"')
-	})
-
-	it('always removes the diagnostics logs, which are not user data', () => {
-		expect(hookBody).toContain('RMDir /r "$INSTDIR\\KesVioData\\logs"')
-	})
-
-	// A copy that cannot write beside its executable logs under the per-user folder instead, and
-	// Tauri clears that folder only when "Delete app data" is ticked, so PRIVACY.md's promise that
-	// uninstalling removes the logs did not hold there.
-	it('also removes the per-user fallback log folder on every uninstall', () => {
-		const guard = hookBody.indexOf('$UpdateMode <> 1')
-		const removal = hookBody.indexOf(
-			'RMDir /r "$LOCALAPPDATA\\${BUNDLEID}\\logs"',
-		)
-		expect(removal).toBeGreaterThan(guard)
-		expect(hookBody.indexOf('$DeleteAppDataCheckboxState')).toBeGreaterThan(
-			removal,
+	it('records an update only for the current installation and clears the hint on fresh install', () => {
+		expect(installerHooks).toMatch(
+			/\$UpdateMode = 1\s+WriteRegStr HKCU [^\n]+"StorageUpgrade" "\$INSTDIR"\s+\$\{Else\}\s+DeleteRegValue HKCU [^\n]+"StorageUpgrade"/,
 		)
 	})
-
-	it('leaves no empty install directory behind', () => {
-		expect(hookBody).toContain('RMDir "$INSTDIR"')
+	it('preserves legacy recovery files and never recurses under the selected install path', () => {
+		expect(hookBody).not.toContain('KesVioData')
+		expect(hookBody).not.toMatch(/RMDir\s+\/r\s+"\$INSTDIR/i)
+		expect(hookBody).toMatch(/\$INSTDIR != ""\s+RMDir "\$INSTDIR"/)
 	})
-
-	it('never touches the data root while updating', () => {
+	it('restricts recursive cleanup to current user logs outside updates', () => {
 		const guard = hookBody.indexOf('$UpdateMode <> 1')
 		expect(guard).toBeGreaterThan(-1)
-		expect(hookBody.indexOf('KesVioData')).toBeGreaterThan(guard)
-	})
-
-	it('refuses to recurse from an empty install directory', () => {
-		expect(hookBody).toContain('$INSTDIR != ""')
-		expect(hookBody.indexOf('$INSTDIR != ""')).toBeLessThan(
-			hookBody.indexOf('RMDir /r "$INSTDIR'),
-		)
-		const recursive = [...hookBody.matchAll(/RMDir \/r "([^"]+)"/g)].map(
-			([, target]) => target,
-		)
-		expect(recursive.length).toBeGreaterThan(0)
-		for (const target of recursive)
-			expect(target).toMatch(
-				/^\$(INSTDIR|LOCALAPPDATA\\\$\{BUNDLEID\})\\/,
-			)
+		const paths = [...hookBody.matchAll(/RMDir \/r "([^"]+)"/gi)]
+		expect(paths.map(([, path]) => path)).toEqual([
+			'$LOCALAPPDATA\\${BUNDLEID}\\logs',
+		])
+		expect(paths[0].index).toBeGreaterThan(guard)
 	})
 })

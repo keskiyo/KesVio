@@ -24,8 +24,11 @@ pub fn run() {
     let window_lifecycle = Arc::clone(&lifecycle);
     let tray_lifecycle = Arc::clone(&lifecycle);
     let setup_lifecycle = Arc::clone(&lifecycle);
-    let locations = paths::Locations::beside_executable();
-    let (log_plugin, log_sink) = diagnostics::plugin(locations.logs());
+    let mut context = tauri::generate_context!();
+    let Some(isolated) = paths::configure(&mut context) else {
+        return;
+    };
+    let (log_plugin, log_sink) = diagnostics::plugin(None);
     let mut builder = tauri::Builder::default().plugin(log_plugin);
     #[cfg(desktop)]
     {
@@ -40,9 +43,8 @@ pub fn run() {
             .plugin(tauri_plugin_updater::Builder::new().build())
             .plugin(tauri_plugin_process::init());
     }
-    builder
+    let app = builder
         .manage(AppState::default())
-        .manage(locations)
         .manage(Arc::clone(&lifecycle))
         .plugin(tauri_plugin_dialog::init())
         .on_window_event(move |window, event| {
@@ -68,7 +70,6 @@ pub fn run() {
         })
         .setup(move |app| {
             diagnostics::install_panic_hook();
-            paths::adopt_previous_documents(app.handle());
             paths::remove_retired_documents(app.handle());
             if let Ok(log_dir) = paths::log_dir(app.handle()) {
                 log_sink.attach(&log_dir);
@@ -154,8 +155,19 @@ pub fn run() {
             commands::tray::set_tray_scan_state,
             commands::tray::take_tray_search_intent,
             commands::tray::take_tray_view_intent,
+            commands::browser_cache::measure_browser_cache,
+            commands::browser_cache::clear_browser_cache,
             commands::window::get_window_backdrop
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(context)
+        .expect("error while building tauri application");
+    while let Err(error) = paths::prepare(app.handle(), isolated) {
+        log::error!("Storage preparation failed: {:?}", error.kind());
+        if error.kind() == std::io::ErrorKind::Interrupted
+            || !platform::windows::storage_prompt::retry()
+        {
+            return;
+        }
+    }
+    app.run(|_, _| {});
 }

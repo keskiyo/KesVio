@@ -128,7 +128,11 @@ pub(crate) fn retain_only(app_data_dir: &Path, live_ids: &[String]) {
         let Some((key, _)) = name.split_once('-') else {
             continue;
         };
-        if key.len() == CACHE_KEY_LENGTH && !live.contains(key) {
+        if key.len() == CACHE_KEY_LENGTH
+            && key.bytes().all(|b| b.is_ascii_hexdigit())
+            && name.ends_with(".png")
+            && !live.contains(key)
+        {
             let _ = fs::remove_file(path);
         }
     }
@@ -305,7 +309,10 @@ mod tests {
         let legacy = icons.join("CEditorexe-old.png");
         std::fs::write(&legacy, b"legacy").unwrap();
 
+        let unrelated = icons.join(format!("{}-keep.txt", cache_key("other")));
+        fs::write(&unrelated, b"keep").unwrap();
         retain_only(dir.path(), &[]);
+        assert!(unrelated.exists());
 
         assert!(legacy.exists());
     }

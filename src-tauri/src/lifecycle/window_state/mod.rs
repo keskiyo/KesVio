@@ -5,6 +5,7 @@ mod writer;
 pub(crate) use geometry::{fit_to_screens, MinimumSize, ScreenRect, WindowGeometry};
 pub(crate) use persistence::{persist, persist_when_settled};
 use store::read;
+pub(crate) use store::valid_document;
 pub(crate) use writer::WindowStateWriter;
 
 use super::state::LifecycleState;

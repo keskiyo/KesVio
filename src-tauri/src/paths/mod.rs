@@ -1,5 +1,10 @@
 mod adopt;
-mod portable;
+mod icons;
+mod layout;
+mod migration;
+mod profile;
+mod validation;
+pub(crate) use profile::configure;
 
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager, Runtime};
@@ -14,12 +19,6 @@ pub(crate) struct Locations {
 }
 
 impl Locations {
-    pub(crate) fn beside_executable() -> Self {
-        Self {
-            root: portable::writable_root(std::env::current_exe().ok().as_deref()),
-        }
-    }
-
     pub(crate) fn data(&self) -> Option<PathBuf> {
         self.root.as_ref().map(|root| root.join(DATA_DIRECTORY))
     }
@@ -30,38 +29,59 @@ impl Locations {
 }
 
 pub(crate) fn data_dir<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<PathBuf> {
-    match beside_executable(app, Locations::data) {
+    match resolved_directory(app, Locations::data) {
         Some(directory) => Ok(directory),
-        None => app.path().app_data_dir(),
+        None => Err(tauri::Error::Io(std::io::ErrorKind::NotConnected.into())),
     }
 }
 
 pub(crate) fn log_dir<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<PathBuf> {
-    match beside_executable(app, Locations::logs) {
+    match resolved_directory(app, Locations::logs) {
         Some(directory) => Ok(directory),
-        None => app.path().app_log_dir(),
+        None => Err(tauri::Error::Io(std::io::ErrorKind::NotConnected.into())),
     }
 }
 
 pub(crate) fn report_dir() -> Option<PathBuf> {
-    portable::existing_root(std::env::current_exe().ok().as_deref())
-        .map(|root| root.join(DATA_DIRECTORY))
-        .or_else(|| {
-            std::env::var_os("LOCALAPPDATA").map(|base| PathBuf::from(base).join(BUNDLE_IDENTIFIER))
-        })
+    let local = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
+    Some(local.join(if cfg!(debug_assertions) {
+        "keskiyo.kesvio.dev"
+    } else {
+        BUNDLE_IDENTIFIER
+    }))
 }
 
-pub(crate) fn adopt_previous_documents<R: Runtime>(app: &AppHandle<R>) {
-    let Some(destination) = beside_executable(app, Locations::data) else {
-        return;
-    };
-    let Ok(previous) = app.path().app_data_dir() else {
-        return;
-    };
-    let adopted = adopt::copy_documents(&destination, &previous);
-    if adopted > 0 {
-        log::info!("Adopted {adopted} stored files from the previous data folder");
+pub(crate) fn prepare<R: Runtime>(app: &AppHandle<R>, isolated: bool) -> std::io::Result<()> {
+    let root = app
+        .path()
+        .app_local_data_dir()
+        .map_err(std::io::Error::other)?;
+    if let Some(requested) = std::env::var_os("KESVIO_TEST_WORKSPACE") {
+        if !isolated
+            || root
+                != PathBuf::from(requested)
+                    .join("LocalAppData")
+                    .join(BUNDLE_IDENTIFIER)
+        {
+            return Err(std::io::ErrorKind::Interrupted.into());
+        }
     }
+    let legacy = if cfg!(debug_assertions) {
+        root.clone()
+    } else {
+        std::env::current_exe()?.with_file_name("KesVioData")
+    };
+    let roaming = app.path().app_data_dir().map_err(std::io::Error::other)?;
+    let lease = layout::prepare(
+        &root,
+        &legacy,
+        &roaming,
+        isolated,
+        isolated || crate::platform::windows::storage_prompt::updating(),
+    )?;
+    app.manage(lease);
+    app.manage(Locations { root: Some(root) });
+    Ok(())
 }
 
 pub(crate) fn remove_retired_documents<R: Runtime>(app: &AppHandle<R>) {
@@ -74,7 +94,7 @@ pub(crate) fn remove_retired_documents<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-fn beside_executable<R: Runtime>(
+fn resolved_directory<R: Runtime>(
     app: &AppHandle<R>,
     directory: fn(&Locations) -> Option<PathBuf>,
 ) -> Option<PathBuf> {
@@ -89,75 +109,4 @@ fn managed_directory(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn resolved() -> Locations {
-        Locations {
-            root: Some(PathBuf::from(r"C:\Apps\KesVio\KesVioData")),
-        }
-    }
-
-    #[test]
-    fn a_resolved_root_carries_separate_data_and_log_folders() {
-        let locations = resolved();
-
-        assert_eq!(
-            locations.data(),
-            Some(PathBuf::from(r"C:\Apps\KesVio\KesVioData\data"))
-        );
-        assert_eq!(
-            locations.logs(),
-            Some(PathBuf::from(r"C:\Apps\KesVio\KesVioData\logs"))
-        );
-    }
-
-    #[test]
-    fn without_a_root_every_folder_falls_back_to_the_platform_location() {
-        let locations = Locations::default();
-
-        assert_eq!(locations.data(), None);
-        assert_eq!(locations.logs(), None);
-    }
-
-    #[test]
-    fn a_resolved_root_answers_both_directory_requests() {
-        let locations = resolved();
-
-        assert_eq!(
-            managed_directory(Some(&locations), Locations::data),
-            Some(PathBuf::from(r"C:\Apps\KesVio\KesVioData\data"))
-        );
-        assert_eq!(
-            managed_directory(Some(&locations), Locations::logs),
-            Some(PathBuf::from(r"C:\Apps\KesVio\KesVioData\logs"))
-        );
-    }
-
-    #[test]
-    fn the_report_fallback_avoids_the_directory_the_per_user_installer_occupies() {
-        let Some(local) = std::env::var_os("LOCALAPPDATA") else {
-            return;
-        };
-        let base = PathBuf::from(local);
-        let Some(directory) = report_dir() else {
-            return;
-        };
-        if !directory.starts_with(&base) {
-            return;
-        }
-
-        assert_ne!(directory, base.join("KesVio"));
-        assert_eq!(directory, base.join(BUNDLE_IDENTIFIER));
-    }
-
-    #[test]
-    fn an_unmanaged_or_empty_state_defers_to_the_platform_location() {
-        let unresolved = Locations::default();
-
-        assert_eq!(managed_directory(None, Locations::data), None);
-        assert_eq!(managed_directory(None, Locations::logs), None);
-        assert_eq!(managed_directory(Some(&unresolved), Locations::data), None);
-        assert_eq!(managed_directory(Some(&unresolved), Locations::logs), None);
-    }
-}
+mod tests;

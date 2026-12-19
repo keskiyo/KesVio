@@ -149,28 +149,42 @@ fn read_document_with_promotions(
     }
 }
 
-fn stored_field(app_data_dir: &Path, field: &str) -> Option<u64> {
-    let bytes = fs::read(app_data_dir.join(CACHE_FILE)).ok()?;
-    serde_json::from_slice::<serde_json::Value>(&bytes)
-        .ok()?
-        .get(field)?
-        .as_u64()
-}
-
-fn stored_schema_version(app_data_dir: &Path) -> Option<u32> {
-    stored_field(app_data_dir, "schemaVersion").and_then(|version| u32::try_from(version).ok())
-}
-
 pub(crate) fn stored_generation(app_data_dir: &Path) -> Option<u64> {
-    stored_field(app_data_dir, "generation")
+    #[derive(Deserialize)]
+    struct Header {
+        generation: u64,
+    }
+    let bytes = fs::read(app_data_dir.join(CACHE_FILE)).ok()?;
+    Some(serde_json::from_slice::<Header>(&bytes).ok()?.generation)
 }
 
 pub(crate) fn has_newer_schema(app_data_dir: &Path) -> bool {
-    stored_schema_version(app_data_dir).is_some_and(|version| version > CACHE_SCHEMA_VERSION)
+    check_schema(app_data_dir).unwrap_or(true)
+}
+
+fn check_schema(app_data_dir: &Path) -> io::Result<bool> {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Header {
+        schema_version: u64,
+    }
+    for name in [CACHE_FILE, "apps-cache.json.bak"] {
+        let bytes = match fs::read(app_data_dir.join(name)) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error),
+        };
+        if serde_json::from_slice::<Header>(&bytes)
+            .is_ok_and(|header| header.schema_version > u64::from(CACHE_SCHEMA_VERSION))
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 pub(crate) fn write_document(app_data_dir: &Path, document: &CatalogCache) -> io::Result<()> {
-    if has_newer_schema(app_data_dir) {
+    if check_schema(app_data_dir)? {
         return Ok(());
     }
     fs::create_dir_all(app_data_dir)?;
@@ -231,6 +245,47 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("apps-cache.json"), "not json").unwrap();
         assert_eq!(read_document(dir.path()), None);
+    }
+
+    #[test]
+    fn unreadable_backup_stops_rotation_until_retry() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        write_document(root, &CatalogCache::default()).unwrap();
+        let backup = root.join("apps-cache.json.bak");
+        std::fs::write(&backup, b"saved").unwrap();
+        let lock = fs::File::options()
+            .read(true)
+            .share_mode(4)
+            .open(&backup)
+            .unwrap();
+        assert!(write_document(root, &CatalogCache::default()).is_err());
+        drop(lock);
+        assert_eq!(fs::read(backup).unwrap(), b"saved");
+        write_document(root, &CatalogCache::default()).unwrap();
+    }
+
+    #[test]
+    fn preserves_a_newer_backup_even_when_the_primary_can_rotate() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let primary = root.join(CACHE_FILE);
+        let backup = root.join("apps-cache.json.bak");
+        let older = br#"{"schemaVersion":11,"generation":1,"apps":[]}"#;
+        let future = br#"{"schemaVersion":4294967296,"generation":2,"apps":[]}"#;
+        let next = br#"{"schemaVersion":13,"generation":2,"apps":[]}"#;
+        for (first, second) in [
+            (older.as_slice(), next.as_slice()),
+            (older, future),
+            (future, older),
+        ] {
+            std::fs::write(&primary, first).unwrap();
+            std::fs::write(&backup, second).unwrap();
+            write_document(root, &CatalogCache::default()).unwrap();
+            assert_eq!(std::fs::read(&backup).unwrap(), second);
+            assert_eq!(std::fs::read(&primary).unwrap(), first);
+        }
     }
 
     #[test]

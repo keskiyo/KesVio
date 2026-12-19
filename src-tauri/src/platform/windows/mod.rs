@@ -1,5 +1,6 @@
 pub(crate) mod apps_folder;
 pub(crate) mod backdrop;
+pub(crate) mod browser_cache;
 pub(crate) mod change_watcher;
 pub(crate) mod com;
 pub(crate) mod drives;
@@ -10,6 +11,8 @@ mod locale;
 pub(crate) mod process_priority;
 mod registry;
 mod shortcuts;
+pub(crate) mod storage_owner;
+pub(crate) mod storage_prompt;
 pub(crate) mod volume_watcher;
 pub(crate) mod volumes;
 pub(crate) mod webview_memory;

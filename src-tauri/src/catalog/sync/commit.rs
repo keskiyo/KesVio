@@ -80,13 +80,27 @@ pub(super) fn write_catalog_under_lock(
     steps.mark("commit", "document saved, updating in-memory catalog");
     remember_catalog(state.inner(), &document.apps);
     remember_volumes(state.inner(), &document.volumes);
-    let live_ids = document
-        .apps
-        .iter()
-        .map(|app| app.id.clone())
-        .collect::<Vec<_>>();
-    steps.mark("commit", "pruning icon cache");
-    catalog::icon_cache::retain_only(&app_data_dir, &live_ids);
+    if matches!(job.request, super::SyncRequest::Force)
+        && !job.cancelled.load(std::sync::atomic::Ordering::Relaxed)
+        && document.diagnostics.as_ref().is_some_and(|report| {
+            report.unreachable_folders == 0
+                && !report.sources.is_empty()
+                && report
+                    .sources
+                    .iter()
+                    .all(|source| source.state == catalog::source::SourceHealthState::Fresh)
+        })
+        && !cache::has_newer_schema(&app_data_dir)
+    {
+        steps.mark("commit", "pruning icon cache");
+        let live_ids = document
+            .apps
+            .iter()
+            .chain(&previous.apps)
+            .map(|app| app.id.clone())
+            .collect::<Vec<_>>();
+        catalog::icon_cache::retain_only(&app_data_dir, &live_ids);
+    }
     steps.mark("commit", "pruning logs");
     prune_expired_logs(app);
     log::info!(

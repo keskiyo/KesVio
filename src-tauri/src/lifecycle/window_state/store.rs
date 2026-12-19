@@ -36,6 +36,11 @@ struct StoredWindowState {
     hide_to_tray: bool,
 }
 
+pub(crate) fn valid_document(bytes: &[u8]) -> bool {
+    serde_json::from_slice::<StoredWindowState>(bytes)
+        .is_ok_and(|s| s.version == WINDOW_STATE_VERSION)
+}
+
 pub(crate) fn read(app_data_dir: &Path) -> WindowPreferences {
     let Ok(bytes) = fs::read(app_data_dir.join(WINDOW_STATE_FILE)) else {
         return WindowPreferences::default();

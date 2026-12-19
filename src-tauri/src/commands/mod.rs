@@ -1,6 +1,7 @@
 use crate::error::AppError;
 
 pub(crate) mod backup;
+pub(crate) mod browser_cache;
 pub(crate) mod catalog;
 pub(crate) mod close;
 #[cfg(test)]
