@@ -18,11 +18,15 @@ pub(crate) fn spawn(app: AppHandle) {
 }
 
 fn register_global_shortcut(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let mut current = state.lock_shortcut();
+    if current.is_some() {
+        return;
+    }
     let binding = paths::data_dir(app)
         .ok()
         .map(|directory| global_shortcut::read(&directory))
         .unwrap_or_default();
-    let state = app.state::<AppState>();
     if let Ok(mut status) = state.shortcut_status.lock() {
         *status = global_shortcut::Status::pending(&binding);
     }
@@ -37,11 +41,7 @@ fn register_global_shortcut(app: &AppHandle) {
     if let Ok(mut status) = state.shortcut_status.lock() {
         *status = registered.status;
     }
-    if let Some(guard) = registered.guard {
-        if let Ok(mut current) = state.global_shortcut.lock() {
-            *current = Some(guard);
-        }
-    }
+    *current = registered.guard;
 }
 
 fn load_cached_catalog(app: &AppHandle) {

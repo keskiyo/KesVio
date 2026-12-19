@@ -1,6 +1,24 @@
 use super::*;
 
 #[test]
+fn late_registration_never_enters_the_message_loop() {
+    let (sender, receiver) = mpsc::sync_channel(0);
+    drop(receiver);
+    assert!(!accept_registration(sender, true));
+}
+
+#[test]
+fn startup_and_rebinding_share_one_transaction_lock() {
+    let state = crate::app_state::AppState::default();
+    let guard = state.lock_shortcut();
+    std::thread::scope(|scope| {
+        scope.spawn(|| assert!(state.global_shortcut.try_lock().is_err()));
+    });
+    drop(guard);
+    assert!(state.global_shortcut.try_lock().is_ok());
+}
+
+#[test]
 fn shortcut_uses_the_physical_q_virtual_key() {
     assert_eq!(Binding::default().virtual_key(), Ok(0x51));
     assert_eq!(LABEL, "Win+Shift+Q");

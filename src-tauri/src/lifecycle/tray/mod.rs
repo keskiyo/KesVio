@@ -8,7 +8,6 @@ mod view;
 
 #[cfg(test)]
 pub(crate) use scan::FORCE_SCAN_EVENT;
-pub(crate) use search::request as request_search;
 pub(crate) use search::take_intent as take_search_intent;
 #[cfg(test)]
 pub(crate) use search::SEARCH_EVENT;

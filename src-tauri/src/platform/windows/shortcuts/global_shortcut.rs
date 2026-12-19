@@ -95,6 +95,8 @@ impl Drop for ShortcutGuard {
     }
 }
 
+pub(crate) use store::read_stored;
+
 pub(crate) fn read(app_data_dir: &Path) -> Binding {
     store::read(app_data_dir)
 }
@@ -116,32 +118,35 @@ pub(crate) fn register(app: AppHandle, binding: Binding) -> RegisteredShortcut {
             guard: None,
         };
     };
-    let (id_sender, id_receiver) = mpsc::channel();
-    let (status_sender, status_receiver) = mpsc::channel();
+    let (id_sender, id_receiver) = mpsc::sync_channel(0);
+    let (status_sender, status_receiver) = mpsc::sync_channel(0);
     // SAFETY: every call in this block is thread-affine, and all of them run on this one spawned
     // thread — which is exactly why the whole body is the unsafe region. `RegisterHotKey(None,…)`
     // associates the hotkey with the calling thread, `GetMessageW(None,…)` pumps that thread's own
     // queue, and `UnregisterHotKey` must be called from the registering thread; none of them take
-    // a pointer from us except `&mut message`, a live local the callee fills. The loop exits only
-    // on `WM_QUIT`, and unregistration is the last statement, so the hotkey is released before the
-    // thread ends — including on the late-registration path, where the guard's `WM_QUIT` may
-    // already be waiting in the queue when the loop starts.
+    // a pointer from us except `&mut message`, a live local the callee fills. A successful registration
+    // is released on this same thread after the loop or immediately if delivery was abandoned.
     let thread = std::thread::spawn(move || unsafe {
-        let _ = id_sender.send(GetCurrentThreadId());
+        if id_sender.send(GetCurrentThreadId()).is_err() {
+            return;
+        }
         let registration = RegisterHotKey(None, HOTKEY_ID, modifiers, virtual_key);
-        let _ = status_sender.send(registration.is_ok());
-        if registration.is_err() {
+        if !accept_registration(status_sender, registration.is_ok()) {
+            if registration.is_ok() {
+                let _ = UnregisterHotKey(None, HOTKEY_ID);
+            }
             return;
         }
         let mut message = MSG::default();
         while GetMessageW(&mut message, None, 0, 0).as_bool() {
             if message.message == WM_HOTKEY && message.wParam.0 == HOTKEY_ID as usize {
-                crate::lifecycle::request_search(&app);
+                crate::lifecycle::activate_shortcut(&app);
             }
         }
         let _ = UnregisterHotKey(None, HOTKEY_ID);
     });
     let Ok(thread_id) = id_receiver.recv_timeout(Duration::from_secs(1)) else {
+        drop(id_receiver);
         let _ = thread.join();
         return RegisteredShortcut {
             status: Status::unavailable(&binding),
@@ -151,17 +156,25 @@ pub(crate) fn register(app: AppHandle, binding: Binding) -> RegisteredShortcut {
     let available = status_receiver
         .recv_timeout(Duration::from_secs(1))
         .unwrap_or(false);
+    if !available {
+        drop(status_receiver);
+        let _ = thread.join();
+        return RegisteredShortcut {
+            status: Status::unavailable(&binding),
+            guard: None,
+        };
+    }
     RegisteredShortcut {
-        status: if available {
-            Status::registered(&binding)
-        } else {
-            Status::unavailable(&binding)
-        },
+        status: Status::registered(&binding),
         guard: Some(ShortcutGuard {
             thread: Some(thread),
             thread_id,
         }),
     }
+}
+
+fn accept_registration(sender: mpsc::SyncSender<bool>, registered: bool) -> bool {
+    sender.send(registered).is_ok() && registered
 }
 
 #[cfg(test)]

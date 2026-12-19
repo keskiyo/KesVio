@@ -39,7 +39,7 @@ pub(crate) fn write(app_data_dir: &Path, binding: &Binding) -> io::Result<()> {
     fs::rename(temporary, app_data_dir.join(SETTINGS_FILE))
 }
 
-fn read_stored(app_data_dir: &Path) -> Option<Binding> {
+pub(crate) fn read_stored(app_data_dir: &Path) -> Option<Binding> {
     let bytes = fs::read(app_data_dir.join(SETTINGS_FILE)).ok()?;
     let stored = serde_json::from_slice::<StoredShortcut>(&bytes).ok()?;
     (stored.version == SETTINGS_VERSION && stored.binding.validate().is_ok())

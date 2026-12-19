@@ -58,6 +58,15 @@ pub(crate) struct AppState {
 }
 
 impl AppState {
+    pub(crate) fn lock_shortcut(
+        &self,
+    ) -> std::sync::MutexGuard<'_, Option<crate::platform::windows::global_shortcut::ShortcutGuard>>
+    {
+        self.global_shortcut
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+    }
+
     pub(crate) fn lock_sync(&self) -> std::sync::MutexGuard<'_, ()> {
         self.sync_lock.lock().unwrap_or_else(|poisoned| {
             log::warn!("Synchronization lock recovered after a panic");

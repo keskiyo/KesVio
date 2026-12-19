@@ -25,6 +25,51 @@ function Harness(props: Parameters<typeof useTraySearch>[0]) {
 }
 
 describe('useTraySearch', () => {
+	it('consumes search during shortcut recording', () => {
+		const systemClient = client()
+		const onSearch = vi.fn()
+		render(<Harness systemClient={systemClient} onSearch={onSearch} />)
+		window.addEventListener(
+			'kesvio:search-intent',
+			e => e.preventDefault(),
+			{ once: true },
+		)
+		act(() => systemClient.searchFromTray())
+		expect(onSearch).not.toHaveBeenCalled()
+		expect(systemClient.takeTraySearchIntent).toHaveBeenCalledTimes(2)
+		act(() => systemClient.searchFromTray())
+		expect(onSearch).toHaveBeenCalledOnce()
+	})
+	it('keeps the active page and only notifies the recorder on global activation', async () => {
+		let activate = () => {}
+		const stop = vi.fn()
+		const systemClient = {
+			...client(),
+			onShortcutActivated: vi.fn(async (handler: () => void) => {
+				activate = handler
+				return stop
+			}),
+		}
+		const onSearch = vi.fn()
+		const recorder = vi.fn()
+		window.addEventListener('kesvio:search-intent', recorder)
+		try {
+			const view = render(
+				<Harness systemClient={systemClient} onSearch={onSearch} />,
+			)
+			act(() => activate())
+			expect(recorder).toHaveBeenCalledOnce()
+			expect(onSearch).not.toHaveBeenCalled()
+			expect(systemClient.takeTraySearchIntent).toHaveBeenCalledOnce()
+			view.unmount()
+			await act(async () => {})
+			expect(stop).toHaveBeenCalledOnce()
+			activate()
+			expect(recorder).toHaveBeenCalledOnce()
+		} finally {
+			window.removeEventListener('kesvio:search-intent', recorder)
+		}
+	})
 	it('forwards tray clicks to the shared search action', async () => {
 		const systemClient = client()
 		const onSearch = vi.fn()

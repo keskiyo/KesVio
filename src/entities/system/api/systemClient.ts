@@ -17,6 +17,9 @@ export const tauriSystemClient: SystemClient = observeScanSettings({
 		invokeIfTauri('get_untracked_removable_drives'),
 	onVolumesChanged: handler =>
 		listenIfTauri<null>('volumes://changed', handler),
+	measureBrowserCache: () =>
+		invokeTauri<number | null>('measure_browser_cache'),
+	clearBrowserCache: () => invokeTauri<boolean>('clear_browser_cache'),
 	getSettings: () => invokeIfTauri('get_system_settings'),
 	setScanSettings: settings => invokeTauri('set_scan_settings', { settings }),
 	setCloseBehavior: hideToTray =>
@@ -60,6 +63,8 @@ export const tauriSystemClient: SystemClient = observeScanSettings({
 		),
 	onTrayShowFavorites: handler =>
 		listenIfTauri<null>('tray://show-favorites', handler),
+	onShortcutActivated: handler =>
+		listenIfTauri<null>('shortcut://activated', handler),
 	onTraySearch: handler => listenIfTauri<null>('tray://search', handler),
 	takeTraySearchIntent: () =>
 		isTauriRuntime()

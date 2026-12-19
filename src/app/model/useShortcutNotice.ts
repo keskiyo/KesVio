@@ -16,23 +16,36 @@ export function useShortcutNotice({
 
 	useEffect(() => {
 		let active = true
-		getSettings()
-			.then(({ shortcut }) => {
-				if (!active || shortcut.available || shortcut.pending) return
-				toast.warning(
-					`${shortcut.label} is not active — Windows or another app already uses it.`,
-					{
-						id: 'shortcut-unavailable',
-						action: {
-							label: 'Choose another',
-							onClick: () => selectView('settings'),
+		let timer: ReturnType<typeof setTimeout> | undefined
+		function check(attempt: number) {
+			void getSettings()
+				.then(({ shortcut }) => {
+					if (!active || shortcut.available) return
+					if (shortcut.pending) {
+						if (attempt < 5)
+							timer = setTimeout(
+								() => check(attempt + 1),
+								200 * 2 ** attempt,
+							)
+						return
+					}
+					toast.warning(
+						`${shortcut.label} is not active — Windows or another app already uses it.`,
+						{
+							id: 'shortcut-unavailable',
+							action: {
+								label: 'Choose another',
+								onClick: () => selectView('settings'),
+							},
 						},
-					},
-				)
-			})
-			.catch(() => undefined)
+					)
+				})
+				.catch(() => undefined)
+		}
+		check(0)
 		return () => {
 			active = false
+			clearTimeout(timer)
 		}
 	}, [getSettings, selectView])
 }

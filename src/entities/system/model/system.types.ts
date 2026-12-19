@@ -49,6 +49,8 @@ export interface DriveOffer {
 }
 
 export interface SystemClient {
+	measureBrowserCache?(): Promise<number | null>
+	clearBrowserCache?(): Promise<boolean>
 	getSettings(): Promise<SystemSettings>
 	setScanSettings(settings: ScanSettings): Promise<ScanSettings>
 	onScanSettingsChanged?(
@@ -82,6 +84,7 @@ export interface SystemClient {
 	setTrayPins?(entries: TrayPinEntry[]): Promise<void>
 	onTrayLaunchApp?(handler: (id: string) => void): Promise<() => void>
 	onTrayShowFavorites?(handler: () => void): Promise<() => void>
+	onShortcutActivated?(handler: () => void): Promise<() => void>
 	onTraySearch?(handler: () => void): Promise<() => void>
 	takeTraySearchIntent?(): Promise<boolean>
 	onTrayView?(handler: () => void): Promise<() => void>

@@ -78,6 +78,24 @@ describe('useShortcutNotice', () => {
 		expect(toast.warning).not.toHaveBeenCalled()
 	})
 
+	it('warns when a pending registration is later refused', async () => {
+		const shortcut = {
+			available: false,
+			pending: true,
+			label: 'Win+Shift+Q',
+			error: null,
+		}
+		const systemClient = client(shortcut)
+		systemClient.getSettings
+			.mockResolvedValueOnce({ shortcut })
+			.mockResolvedValue({ shortcut: { ...shortcut, pending: false } })
+		renderHook(() =>
+			useShortcutNotice({ systemClient, selectView: vi.fn() }),
+		)
+		await waitFor(() => expect(toast.warning).toHaveBeenCalledOnce())
+		expect(systemClient.getSettings).toHaveBeenCalledTimes(2)
+	})
+
 	it('ignores a settings answer that arrives after unmount', async () => {
 		let resolve: (settings: SystemSettings) => void = () => undefined
 		const systemClient = {
