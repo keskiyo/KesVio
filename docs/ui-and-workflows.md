@@ -72,20 +72,23 @@ do not repeat a launch, and a pending launch blocks another search submission
 for the same application. The shared reservation is recorded in
 [Desktop operations](desktop-operations.md#native-launch-and-close).
 
-| Keys                  | Where it works                                      | Action                                                                            |
-| --------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------- |
-| **Win+Shift+Q**       | anywhere in Windows; editable in Settings           | show KesVio with the search field focused and its query selected                  |
-| **Enter**             | the search field, while a query has matches         | launch the best match named in the status line                                    |
-| **Ctrl+Enter**        | the search field, a focused card, Quick launch      | run as administrator where the ⋮ menu would offer it, otherwise explain why not   |
-| **↓** / arrows        | the search field / a focused card                   | move to the first card / move between cards; ↑ from the top row returns to search |
-| **Ctrl+F**            | the window, unless a dialog is open; not with Shift | select the search field, switching to the catalog if needed                       |
-| **/**                 | the window, outside a text field and dialogs        | focus the search field                                                            |
-| **Ctrl+K**            | the window; closes its own launcher                 | toggle Quick launch                                                               |
-| **Ctrl+Shift+K**      | the window; closes its own launcher                 | toggle the scenario launcher                                                      |
-| **Ctrl+Z**            | outside a text field, while an entry is undoable    | undo the last preference transaction                                              |
-| **Ctrl+P**            | the window                                          | swallowed; the webview never prints                                               |
-| **Escape**            | the topmost dialog only                             | close it and restore focus                                                        |
-| **Enter** / **Space** | a sidebar category                                  | open it / pick it up for keyboard reordering                                      |
+Catalog and Quick launch ignore Shift+Enter, Alt+Enter and repeated Enter. Holding a launcher shortcut does not toggle it repeatedly. Launching keeps the card title and version in place. One small icon indicator appears after 280 ms. The top progress line remains exclusive to scans. Only errors and cancellations require launch notifications.
+
+| Keys                       | Where it works                                      | Action                                                                            |
+| -------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------- |
+| **Alt+←** / **Mouse Back** | outside text fields and dialogs                     | return through the title bar history                                              |
+| **Win+Shift+Q**            | anywhere in Windows; editable in Settings           | restore the current page and scroll position after hiding or minimizing           |
+| **Enter**                  | the search field, while a query has matches         | launch the best match named in the status line                                    |
+| **Ctrl+Enter**             | the search field, a focused card, Quick launch      | run as administrator where the ⋮ menu would offer it, otherwise explain why not   |
+| **↓** / arrows             | the search field / a focused card                   | move to the first card / move between cards; ↑ from the top row returns to search |
+| **Ctrl+F**                 | the window, unless a dialog is open; not with Shift | select the search field, switching to the catalog if needed                       |
+| **/**                      | the window, outside a text field and dialogs        | focus the search field                                                            |
+| **Ctrl+K**                 | the window; closes its own launcher                 | toggle Quick launch                                                               |
+| **Ctrl+Shift+K**           | the window; closes its own launcher                 | toggle the scenario launcher                                                      |
+| **Ctrl+Z**                 | outside a text field, while an entry is undoable    | undo the last preference transaction                                              |
+| **Ctrl+P**                 | the window                                          | swallowed; the webview never prints                                               |
+| **Escape**                 | the topmost dialog only                             | close it and restore focus                                                        |
+| **Enter** / **Space**      | a sidebar category                                  | open it / pick it up for keyboard reordering                                      |
 
 | ⋮ menu item              | Offered for                                                                                                                 | Not offered for                                       |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
@@ -120,8 +123,18 @@ about to happen, so it may not hide half the answer.
 
 ## Catalog density and badges
 
+Group previews display the first four distinct icons and the total number of apps.
+Ordinary icons keep their aspect ratio without an extra background. Group labels
+reserve the same two lines as app labels.
+
 Tile names occupy up to two lines in every density. Tiles within a density keep
 the same height; longer names retain their full accessible name and tooltip.
+
+In the dark theme, compact and desktop search use the same inset surface and
+focus outline. Only All Apps shows global totals when the search is empty.
+Scan progress and search feedback take precedence. Card icons use a neutral
+backplate, while selection in Quick Launch includes a left marker and the
+Enter indicator. Category colours and the current page remain distinct.
 
 Catalog tile geometry is owned entirely by the `--app-card-*` tokens in
 `src/app/styles/index.css`, never by a size class on a card. `.app-card-grid`
@@ -193,6 +206,11 @@ shape against the shell.
 
 ## Catalog Health and Settings
 
+In narrow windows the toolbar supplies the visible Settings title. The page
+heading remains available to screen readers. Below 640 px the four section
+links form two rows of two. Settings opts out of browser scroll anchoring so
+loading startup preferences cannot shift a position restored by Back.
+
 Settings provides keyboard-accessible section links for general settings,
 shortcuts, catalog discovery and available maintenance actions. Shortcut rows
 pair each action with its keys while retaining recording and conflict feedback.
@@ -223,10 +241,9 @@ letter, digit or F1-F12. The prompt gives Win+Shift+J as an example and warns
 that most Win+letter shortcuts belong to Windows and never reach KesVio, since
 Windows consumes those keystrokes before the window sees them. Recording takes
 the keystroke ahead of the in-app shortcuts, lets Tab and Enter through to the
-buttons, survives the window losing focus, and
-ends when focus moves elsewhere on the page. A bare key asks for a modifier,
+buttons and previews held modifiers. Switching windows or moving focus outside the row cancels recording. A bare key asks for a modifier,
 **Ctrl+F**, **Ctrl+K** and **Ctrl+Shift+K** are refused as already used inside
-KesVio, and Escape cancels. Backspace or the reset button opens a confirmation
+KesVio, and Escape cancels. Reusing the active shortcut keeps recording open with an explanation. Tray search also keeps the recorder in Settings while recording. **Pick keys** lets you assemble the combination with the mouse, then **Review** applies the same checks as typing it. Bare Backspace or the reset button opens a confirmation
 to restore **Win+Shift+Q**. A captured combination is then checked against a fixed table
 and handled by what it would take away:
 
@@ -336,6 +353,11 @@ configuration it removes cannot be recovered.
 
 ## Destructive confirmations and focus
 
+Cancel and Restore use the same neutral outlined control. A muted violet button
+confirms an import or restoration. Red marks destructive actions such as a cache
+reset. Backup confirmations name the source and explain what will be replaced.
+Long file names wrap and the buttons stack when they cannot fit side by side.
+
 Every destructive confirmation — delete category, delete scenario, delete a
 saved filter, remove an additional scan folder, or remove an excluded folder —
 is the one `shared/ui/ConfirmDialog`: same layout, same wording positions, same
@@ -397,7 +419,9 @@ share a compact panel, with stacked actions in narrow windows and columns
 when there is room. Catalog Health shows the verdict from `assessCatalogHealth`.
 Below it, Auxiliary tools, Scenarios, Hidden and Installers & Docs show their
 counts in one compact list at narrow widths and include previews in the wide
-two-column layout. The sidebar keeps **More** current on the landing page and on
+two-column layout. Each column stacks independently so an empty preview
+never forces a gap in its neighbour. Tab order stays the same as the compact list, with Auxiliary tools and
+Scenarios first. The sidebar keeps **More** current on the landing page and on
 every destination owned by it, preserving the user's parent location. Both open
 pages that render no catalog: `catalog_health` and
 `backup_restore` sit in `NON_CATALOG_VIEWS` beside `settings`, `more` and
@@ -478,7 +502,7 @@ full tooltip **Moves to Auxiliary tools**, and its accessible name always says
 for packaged Microsoft Store apps, whose folder Windows does not hand out, and
 present for Windows Start Apps that resolve to a system file
 (`src/entities/app/lib/elevation.ts`). Artifact menus show none of the three.
-The App info dialog keeps only **Copy report**, so no action has two homes.
+App info keeps **Copy report** for sharing the diagnostic details.
 
 ## Scenario launcher
 
@@ -514,6 +538,9 @@ Arrow keys move between the run buttons so Enter runs the scenario that has
 focus, and typing while a row is focused returns to the search field.
 
 ## Favorites
+
+Navigation shows the combined total only when nonzero. Its tooltip and accessible
+name give the separate app and scenario counts.
 
 Favorites is the short list someone opens to start the same programs again, so
 it spends as little height as possible before the first one. The title carries
@@ -564,11 +591,15 @@ A source is where a record was discovered, with one deliberate widening: the
 `steam` source also matches a record whose derived `platformKind` is `steam`,
 so the Steam client (a Start Menu shortcut) lands in the same filter as the
 games of its library; the editor labels the choice `Steam (client and library
-games)` and explains what a source is. The catalog toolbar's **Filters** button opens a bounded list of saved
+games)` and explains what a source is. Type a search term to reveal **Filters**
+and create the first preset. With any saved preset the button stays visible
+in the catalog even after clearing search. It opens a bounded list of saved
 presets and **New filter**. An applied preset keeps its pressed state.
 
 Selecting a saved filter opens **All Apps** and closes the filters dialog. The
-header chip edits or clears the active filter. The chip sits in the catalog
+header chip edits or clears the active filter. The status shows the match
+count while a filter is applied. In a narrow status row the number stays visible
+and its full label is available on hover and to screen readers. The chip sits in the catalog
 status line next to **Filters** and outside the count's
 live region, and that line reserves the chip's height — 1.75 rem for a mouse,
 44 px under `(pointer: coarse)` — so applying or clearing a filter never changes
@@ -585,6 +616,8 @@ match a date window. Unknown source and availability values from backups are
 ignored by normalization.
 
 ## Effective classification and drive placement
+
+In App info, expand **Classification** under Detection for the assignment method. For main catalog apps, select a category and press **Apply** to use the usual manual placement action and close the dialog. A suggested device category stays pending until confirmed. Drive groups and artifacts cannot be assigned here.
 
 App info distinguishes detected installers/documentation, user artifact placement,
 user promotion and drive-root grouping. Missing visibility evidence is explicitly
@@ -665,9 +698,9 @@ Modal layering: every dialog, the navigation drawer included, is
 focus, focus trap, Escape, focus restoration, scroll lock). Only the **topmost**
 modal — the last `aria-modal` element in document order, which is the last one
 opened in the appropriate portal host — traps Tab or answers Escape
-(`shared/lib/modalLayering.ts`), so a filter editor opened over the drawer keeps
-Shift+Tab inside itself and one Escape closes only the editor, returning focus
-to the drawer's **New filter** button. The publisher group and **App info**
+(`shared/lib/modalLayering.ts`). Choosing **New filter** closes the picker.
+The editor traps Shift+Tab and Escape returns focus to **Filters**. Deleting the
+last preset with an empty query returns focus to search. The publisher group and **App info**
 append to the same shell host at the same elevation. App info opens above the
 group, and Escape returns focus to the card menu button. The same rule governs the window-wide
 shortcuts in `src/app/model/useGlobalShortcuts.ts`: while a modal is open,

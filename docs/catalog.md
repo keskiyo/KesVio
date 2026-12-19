@@ -85,6 +85,12 @@ rule that changed after the walk, such as `7-Zip SFX` no longer counting as a
 product name, reaches every cached card on the next ordinary scan instead of
 waiting for a forced walk to rebuild the index.
 
+Each root prepares case-normalized exclusions once. The walk reads the directory
+timestamp from the same metadata used to reject reparse points. It still validates
+each cached child against its parent and checks the directory again at entry.
+Reusing a record traverses the old child list without copying the updated record
+again. The scan limits, candidate rules and cache format are unchanged.
+
 A volume watcher owns one hidden top-level window on its own thread and receives
 the `WM_DEVICECHANGE` volume arrival and removal broadcasts Windows sends to
 every top-level window; the window is a stock `STATIC` control subclassed

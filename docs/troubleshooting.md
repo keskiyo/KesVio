@@ -43,7 +43,7 @@
 | Update/download failure                | Use **Retry update** in the title bar. **Open release** in the toast takes you to the release assets.                                                       |
 | SmartScreen warning                    | Expected for the unsigned NSIS installer; verify the release source and updater signature.                                                                  |
 | Window opens off-screen                | Geometry that no longer fits a connected monitor is discarded; delete `window-state.json` to reset.                                                         |
-| A scan never finishes                  | Check the newest log under `%LOCALAPPDATA%\keskiyo.kesvio\logs`, or `KesVioData\logs` beside a portable executable; `Scan stalled …` names the item.        |
+| A scan never finishes                  | Check the newest log under `%LOCALAPPDATA%\keskiyo.kesvio\logs`. A `Scan stalled …` entry names the item.                                                   |
 | A stall must be traced further         | Detailed scan steps are always logged; use **More → Catalog Health → Diagnostics log → Export log as XML** and read the `Scan step` lines around the stall. |
 | Closing the window hides it            | That is the default; turn **Keep running in the tray** off in Settings to quit on close instead.                                                            |
 | Scrolling or dragging stutters         | Turn off **Settings → Personalization → Colors → Transparency effects**; the blurred surfaces become opaque.                                                |

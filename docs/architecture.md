@@ -98,7 +98,7 @@ Frontend slices and what each owns:
 | `pages/*`                    | Catalog, Settings (`ui/sections`, page-local `ui/components`), Scenarios, More, Catalog Health (`catalog-health`: source health, last scan, diagnostics log), Backup & Restore (`backup-restore`: preferences export, import and local recovery)                                                                                                                                             |
 | `widgets/app-header`         | Header, search field, scan button, active-filter chip                                                                                                                                                                                                                                                                                                                                        |
 | `widgets/catalog-content`    | Grids and rows (`AppRow` shared by Auxiliary tools, Hidden and Installers & Docs), `useCatalogView`, More previews                                                                                                                                                                                                                                                                           |
-| `widgets/sidebar-navigation` | Sidebar, drawer, saved-filter list, category reordering                                                                                                                                                                                                                                                                                                                                      |
+| `widgets/sidebar-navigation` | Sidebar, drawer, category reordering                                                                                                                                                                                                                                                                                                                                                         |
 | `features/*`                 | `app-actions`, `command-palette`, `edit-settings`, `launch-app`, `manage-category`, `manage-filters`, `manage-scenarios` (editor, picker, run dialog with `launcherKeys.ts`, filters via `useScenarioFilters`), `run-scenario`, `stale-copy`, `update-app` (`useUpdateCheck`, `useUpdateInstall`, `updateResource`, `updatePreferences`, `updateTimeouts`, `UpdatePill`), `view-app-details` |
 | `entities/*`                 | `app` (records, clients, search, selectors, `isCatalogView`, metadata and file-detail labels, `AppCard`), `category` (definitions, accents, `driveCategoryFor`), `scenario` (model, resolution, order, search, filters, tray entries), `system` (settings, `SystemClient`, tray)                                                                                                             |
 | `shared`                     | `ui` primitives, DOM hooks, `lib` (clipboard, positioning, `dates`, `bytes`, `text`, search variants, modal layering), Tauri transport                                                                                                                                                                                                                                                       |
@@ -114,9 +114,14 @@ through `src/app/layout/lazyPages.ts`, behind one `Suspense` boundary in
 ready, so the first paint parses less script and a later visit does not wait.
 The catalog, Favorites and More stay in the entry chunk because they are what
 the first paint shows.
+The saved-filter editor loads on demand. Only an open editor needs to
+deduplicate and sort the current catalog's publishers.
 The stylesheet entry `src/app/styles/index.css` imports tokens, navigation, base,
 notifications, surfaces, theme, catalog and motion in cascade order. Theme rules
 match whole class tokens rather than arbitrary substrings.
+Tailwind discovers classes in the frontend source tree and root HTML. Vite
+excludes Rust, local evidence, graph output, coverage and built assets from
+frontend file watching. Tauri still watches its own Rust sources.
 
 The frontend boundary checker builds a TypeScript-resolved import graph, including
 type imports, re-exports and literal dynamic imports. It rejects forbidden layer

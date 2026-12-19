@@ -4,15 +4,15 @@ These screenshots stay outside `public/` so Vite does not bundle them with the a
 
 ## Current README
 
-Captured from the v0.6.1 release candidate on 2026-12-13. The frames render the
+Captured from the v0.6.2 working tree on 2026-12-19. The frames render the
 application components with an isolated example catalog in the dark theme.
 
 | File               | Size       | Content                                                 |
 | ------------------ | ---------- | ------------------------------------------------------- |
-| `catalog.png`      | 1120 × 704 | Categories, app icons, publisher groups, and Favorites. |
+| `catalog.png`      | 1060 × 624 | Categories, app icons, publisher groups, and Favorites. |
 | `quick-launch.png` | 500 × 529  | App and scenario matches for `firefox`.                 |
-| `favorites.png`    | 520 × 670  | One scenario and six apps in Favorites.                 |
-| `more.png`         | 520 × 760  | Compact Maintenance, Catalog, and Recently added.       |
+| `favorites.png`    | 520 × 724  | One scenario and eight apps in Favorites.               |
+| `more.png`         | 520 × 724  | Compact Maintenance, Catalog, and Recently added.       |
 
 ## Earlier captures
 

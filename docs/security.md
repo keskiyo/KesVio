@@ -105,10 +105,10 @@ For reporting vulnerabilities, see [SECURITY.md](../SECURITY.md). For the user p
   uninstaller was the only one, and it went with the uninstall feature; a process
   that starts another process to remove installed software is a scored behaviour,
   and the strongest version of not being scored for it is not doing it.
-- A copy that has already resolved its data folder never probes it again. The
-  earlier build created and deleted `KesVioData\write-probe.tmp` on every start;
-  an unsigned binary repeatedly testing whether it can write into its own install
-  directory is a dropper pattern, and the answer cannot change between launches.
+- The application no longer probes the install folder for write access. Migration
+  reads only known documents from the previous profile and checks the owner SID
+  of source handles. A test workspace must match its executable and local root.
+  Disk cache cleanup accepts no caller-supplied path or browser data flags.
 
 ## Native capabilities
 

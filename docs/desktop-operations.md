@@ -33,13 +33,9 @@
 
 ## Native launch and close
 
-Launch uses a trusted catalog target through the Windows shell. Launch feedback
-clears from a backend input-idle signal when available, otherwise from a bounded
-client fallback. A launch action does not expose arbitrary command execution.
-The frontend reserves each catalog ID across ordinary and administrator launch.
-Calls of the same kind share the pending result; a competing kind reports that
-the app is already launching. Failure releases the reservation, while successful
-launch feedback keeps its existing input-idle or bounded fallback lifetime.
+Launch uses a trusted catalog target through the Windows shell. Normal and elevated launches share a reservation by catalog ID. Same-mode callers share the pending result. A conflicting request is rejected until the pending command completes and the reservation clears. Errors release it immediately.
+
+When the shell provides a process handle, up to eight background workers can wait for input idle for two seconds each. Input idle does not prove a window is visible. Without a handle or free slot, or when the wait times out or fails, KesVio only reports shell acceptance. The client clears feedback after three seconds if no signal arrives. This does not cancel the launch or permit duplicate pending commands.
 
 Close operates on trusted process identities, not visible windows alone. It
 first requests normal close, then performs a bounded recheck before terminating
@@ -193,6 +189,9 @@ would have to reintroduce it deliberately.
   (`embedBootstrapper`). The bootstrapper downloads the runtime from Microsoft,
   so this installation step requires internet access. A machine with WebView2
   already installed can use the local catalog offline.
+- Setup checks the installation directory against both the Local and Roaming
+  profile paths before copying files. It rejects the profile itself, its
+  parents and its descendants, including when a profile does not yet exist.
 - The Windows installer uses the KesVio logo on the welcome and finish pages.
   The same branded header appears on the installation and update progress pages.
   Applying an update displays **Updating KesVio**.
@@ -221,7 +220,7 @@ would have to reintroduce it deliberately.
   has no way to tell the update apart from something else starting.
 - Update checks are silent offline, when current, and outside the desktop
   runtime used by browser development/tests.
-- The automatic check runs at most once every four hours, and the clock is
+- KesVio checks at startup and when its window regains focus, including returns from the tray. Automatic requests are limited to one every four hours and skipped while an update is already available. The clock is
   recorded whether the check succeeded or failed. Recording only successes would
   leave the throttle disengaged wherever the release endpoint is unreachable, so
   a managed network that blocks GitHub would see a blocked outbound connection
@@ -239,7 +238,7 @@ would have to reintroduce it deliberately.
 
 ## Tray behavior
 
-The backend owns the tray model and rebuilds the native menu only when it changes. Left click opens KesVio. The context menu starts with **Open KesVio**, **Quick launch…**, and **Search**. Optional pinned actions, **Favorite apps**, and **Scenarios** follow. **Catalog** holds **Catalog Health…** and **Force scan**. **Manage tray pins…** and **Quit** complete the menu. The top-level pin labels have a 30-character display budget, including the status suffix for unavailable pins. Full names appear in the pin editor. Labels are presentation only; static or checked IDs decide actions. The global shortcut takes the **Search** path, so it opens KesVio ready to type ([IPC and data](ipc-and-data.md#ipc)).
+The backend owns the tray model and rebuilds the native menu only when it changes. Left click opens KesVio. The context menu starts with **Open KesVio**, **Quick launch…**, and **Search**. Optional pinned actions, **Favorite apps**, and **Scenarios** follow. **Catalog** holds **Catalog Health…** and **Force scan**. **Manage tray pins…** and **Quit** complete the menu. The top-level pin labels have a 30-character display budget, including the status suffix for unavailable pins. Full names appear in the pin editor. Labels are presentation only; static or checked IDs decide actions. The global shortcut restores the current view. Use **Search** to focus the query ([IPC and data](ipc-and-data.md#ipc)).
 
 The frontend sends bounded, sanitized IDs and labels for pins, favorites and scenarios, and native clicks return only IDs or fixed events. Search and force-scan intents survive listener registration races through one-shot backend intent state. Force scan reuses the ordinary store action and is disabled before listener readiness and while startup or scanning is busy. Tray startup stays hidden; the first explicit show restores normal priority and releases the deferred startup scan.
 
