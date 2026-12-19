@@ -453,7 +453,7 @@ describe('SettingsPage', () => {
 
 		expect(
 			screen.getByText(
-				'Hold the modifiers and press a key, e.g. Win+Shift+J. Windows intercepts most Win+letter shortcuts. Esc cancels. Backspace offers to reset.',
+				'Press a shortcut or pick keys if Windows intercepts it. Esc cancels. Backspace offers a reset.',
 			),
 		).toBeVisible()
 		expect(
@@ -617,6 +617,86 @@ describe('SettingsPage', () => {
 		expect(recording()).not.toBeInTheDocument()
 	})
 
+	it('previews held keys, ignores modified reset and cancels on window blur', async () => {
+		render(
+			<SettingsPage
+				density="comfortable"
+				onSetDensity={vi.fn()}
+				client={systemClient()}
+				updater={updaterState()}
+			/>,
+		)
+		await userEvent.click(
+			await screen.findByRole('button', {
+				name: 'Change global shortcut, currently Win+Shift+Q',
+			}),
+		)
+		fireEvent.keyDown(window, {
+			key: 'Shift',
+			ctrlKey: true,
+			shiftKey: true,
+		})
+		expect(screen.getByText('Ctrl+Shift+…')).toBeVisible()
+		fireEvent.keyUp(window, { key: 'Shift', ctrlKey: true })
+		expect(screen.getByText('Ctrl+…')).toBeVisible()
+		fireEvent.keyDown(window, { key: 'Backspace', ctrlKey: true })
+		fireEvent.keyDown(window, {
+			key: 'j',
+			code: 'KeyJ',
+			ctrlKey: true,
+			repeat: true,
+		})
+		expect(recording()).toBeVisible()
+		fireEvent.blur(window)
+		expect(
+			screen.getByText(/Recording stopped when KesVio lost focus/),
+		).toBeVisible()
+		expect(recording()).not.toBeInTheDocument()
+		expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+	})
+
+	it('explains repeats and supports picking keys', async () => {
+		const setGlobalShortcut = vi.fn()
+		render(
+			<SettingsPage
+				density="comfortable"
+				onSetDensity={vi.fn()}
+				client={{ ...systemClient(), setGlobalShortcut }}
+				updater={updaterState()}
+			/>,
+		)
+		await userEvent.click(
+			await screen.findByRole('button', {
+				name: 'Change global shortcut, currently Win+Shift+Q',
+			}),
+		)
+		fireEvent.keyDown(window, {
+			key: 'q',
+			code: 'KeyQ',
+			metaKey: true,
+			shiftKey: true,
+		})
+		expect(screen.getByText(/is already active/)).toBeVisible()
+		expect(recording()).toBeVisible()
+		expect(
+			fireEvent(
+				window,
+				new Event('kesvio:search-intent', { cancelable: true }),
+			),
+		).toBe(false)
+		await userEvent.click(screen.getByRole('button', { name: 'Pick keys' }))
+		await userEvent.click(screen.getByRole('button', { name: 'Ctrl' }))
+		const key = screen.getByRole('combobox', { name: 'Shortcut key' })
+		await userEvent.selectOptions(key, 'KeyK')
+		await userEvent.click(screen.getByRole('button', { name: 'Review' }))
+		expect(screen.getByText(/already works inside/)).toBeVisible()
+		await userEvent.selectOptions(key, 'F9')
+		await userEvent.click(screen.getByRole('button', { name: 'Review' }))
+		expect(
+			screen.getByRole('button', { name: 'Use Ctrl+F9' }),
+		).toBeVisible()
+		expect(setGlobalShortcut).not.toHaveBeenCalled()
+	})
 	it('cancels recording from the same button', async () => {
 		const setGlobalShortcut = vi.fn()
 		render(
@@ -811,7 +891,7 @@ describe('SettingsPage', () => {
 		await screen.findByText('Win+Shift+Q')
 
 		for (const description of [
-			'Works from anywhere in Windows. Hover over the tray icon to see the shortcut.',
+			'Reopens the current view from anywhere in Windows.',
 			'Open Windows Settings.',
 		]) {
 			expect(screen.getByText(description)).toBeInTheDocument()
@@ -1089,7 +1169,7 @@ describe('SettingsPage', () => {
 		expect(trigger).toHaveFocus()
 	})
 
-	it('uses readable dark text in the catalog maintenance confirmation', async () => {
+	it('keeps the maintenance explanation and Cancel legible on dark surfaces', async () => {
 		render(
 			<SettingsPage
 				density="comfortable"
@@ -1108,8 +1188,53 @@ describe('SettingsPage', () => {
 			'text-slate-700',
 		)
 		expect(screen.getByRole('button', { name: 'Cancel' })).toHaveClass(
-			'text-slate-700',
+			'text-(--text-primary)',
+			'border-(--control-border)',
+			'enabled:hover:border-(--control-hover)',
+			'focus-visible:outline-(--accent-strong)',
 		)
+	})
+
+	it('measures disk cache, reports cleanup failure and never resets the catalog', async () => {
+		const clearBrowserCache = vi
+			.fn()
+			.mockResolvedValueOnce(false)
+			.mockResolvedValueOnce(true)
+		const measureBrowserCache = vi
+			.fn()
+			.mockResolvedValueOnce(2097152)
+			.mockResolvedValueOnce(0)
+		const onResetCatalogCache = vi.fn()
+		render(
+			<SettingsPage
+				density="comfortable"
+				onSetDensity={vi.fn()}
+				updater={updaterState()}
+				client={{
+					...systemClient(),
+					clearBrowserCache,
+					measureBrowserCache,
+				}}
+				onForceFullScan={vi.fn()}
+				onResetCatalogCache={onResetCatalogCache}
+			/>,
+		)
+		await screen.findByText('Win+Shift+Q')
+		expect(measureBrowserCache).not.toHaveBeenCalled()
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Check size' }),
+		)
+		await screen.findByText('Disk cache: 2.0 MiB.')
+		expect(clearBrowserCache).not.toHaveBeenCalled()
+		const clear = screen.getByRole('button', {
+			name: 'Clear browser cache',
+		})
+		await userEvent.click(clear)
+		await screen.findByText(/Could not confirm cleanup/)
+		await userEvent.click(clear)
+		await screen.findByText('Cleanup completed. Disk cache: 0.0 MiB.')
+		expect(measureBrowserCache).toHaveBeenCalledTimes(2)
+		expect(onResetCatalogCache).not.toHaveBeenCalled()
 	})
 
 	it('confirms and resets the catalog cache', async () => {

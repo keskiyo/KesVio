@@ -46,7 +46,7 @@ export function CategoryNameEditor({
 				</button>
 			</div>
 			{error && (
-				<p className="mt-1 text-xs text-red-700" role="alert">
+				<p className="mt-1 text-xs text-(--text-danger)" role="alert">
 					{error}
 				</p>
 			)}

@@ -31,7 +31,7 @@ export function UnclassifiedApps({
 	}
 
 	return (
-		<div className="settings-surface mt-5 rounded-2xl border border-white/85 bg-white/58 p-5">
+		<div className="settings-surface mt-5 rounded-xl border p-5">
 			<button
 				type="button"
 				aria-expanded={expanded}

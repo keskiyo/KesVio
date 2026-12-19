@@ -1,3 +1,4 @@
+import type { GlobalShortcutBinding } from '../../../../../entities/system'
 import { formatBinding } from './format'
 import { freeVariant, knownUse } from './knownShortcuts'
 import type { CaptureResult } from './types'
@@ -7,8 +8,16 @@ const MODIFIER_KEYS = new Set(['Control', 'Alt', 'Shift', 'Meta', 'OS'])
 const NAVIGATION_KEYS = new Set(['Tab', 'Enter', ' '])
 
 export function readCapture(event: KeyboardEvent): CaptureResult {
+	if (event.repeat || event.isComposing) return { kind: 'hold' }
 	if (event.key === 'Escape') return { kind: 'cancel' }
-	if (event.key === 'Backspace') return { kind: 'reset' }
+	if (
+		event.key === 'Backspace' &&
+		!event.ctrlKey &&
+		!event.altKey &&
+		!event.shiftKey &&
+		!event.metaKey
+	)
+		return { kind: 'reset' }
 	if (MODIFIER_KEYS.has(event.key)) return { kind: 'hold' }
 	if (!SUPPORTED_KEY.test(event.code)) {
 		const navigating =
@@ -18,13 +27,16 @@ export function readCapture(event: KeyboardEvent): CaptureResult {
 			!event.metaKey
 		return { kind: navigating ? 'pass' : 'invalid' }
 	}
-	const binding = {
+	return validateBinding({
 		win: event.metaKey,
 		ctrl: event.ctrlKey,
 		alt: event.altKey,
 		shift: event.shiftKey,
 		key: event.code,
-	}
+	})
+}
+export function validateBinding(binding: GlobalShortcutBinding): CaptureResult {
+	if (!SUPPORTED_KEY.test(binding.key)) return { kind: 'invalid' }
 	if (!binding.win && !binding.ctrl && !binding.alt)
 		return { kind: 'invalid' }
 	const label = formatBinding(binding, binding.key)

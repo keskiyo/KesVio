@@ -73,11 +73,10 @@ export function CatalogMaintenance({
 				<div
 					role="dialog"
 					aria-label="Confirm full scan"
-					className="mx-5 my-4 flex flex-col gap-3 rounded-xl border border-violet-400/35 bg-violet-500/8 p-4 shadow-inner shadow-violet-950/10"
+					className="mx-5 my-4 flex flex-col gap-3 rounded-xl border border-(--border-neutral) bg-(--surface-inset) p-4"
 				>
 					<p className="text-sm leading-6 text-slate-700">
-						The next scan will take longer than an incremental
-						refresh.
+						The next scan will take longer than usual.
 					</p>
 					<div className={ACTION_ROW}>
 						<button
@@ -106,9 +105,9 @@ export function CatalogMaintenance({
 					className="danger-panel mx-5 my-4 flex flex-col gap-3 rounded-xl border border-red-300/70 bg-red-50 p-4"
 				>
 					<p className="text-sm leading-6 text-red-800">
-						This removes the local app cache and icon cache, then
-						scans every configured location again. Favorites, Hidden
-						apps and categories are preserved.
+						Clears cached apps and icons, then rescans all
+						locations. Favorites, hidden apps and categories stay
+						intact.
 					</p>
 					<div className={ACTION_ROW}>
 						<button

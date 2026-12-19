@@ -59,25 +59,33 @@ export function SettingsPage({
 	}, [onFocusCatalog])
 	const areaError = (area: SettingsArea) =>
 		error && errorArea === area ? (
-			<p role="alert" className="mt-3 text-sm text-red-700">
+			<p role="alert" className="mt-3 text-sm text-(--text-danger)">
 				{error}
 			</p>
 		) : null
 	return (
-		<section aria-labelledby="settings-title" className="mx-auto max-w-3xl">
-			<header className="mb-8 flex items-start gap-3">
-				<Settings
-					aria-hidden="true"
-					className="mt-0.5 shrink-0"
-					size={28}
-				/>
-				<div>
-					<h1 id="settings-title" className="text-2xl font-semibold">
-						Settings
-					</h1>
-					<p className="mt-1 text-sm text-(--text-muted)">
-						Appearance, startup, discovery and updates.
-					</p>
+		<section
+			aria-labelledby="settings-title"
+			className="mx-auto max-w-3xl [overflow-anchor:none]"
+		>
+			<header className="sr-only lg:not-sr-only">
+				<div className="mb-6 flex items-start gap-3">
+					<Settings
+						aria-hidden="true"
+						className="mt-0.5 shrink-0"
+						size={28}
+					/>
+					<div>
+						<h1
+							id="settings-title"
+							className="text-2xl font-semibold"
+						>
+							Settings
+						</h1>
+						<p className="mt-1 text-sm text-(--text-muted)">
+							Appearance, startup, discovery and updates.
+						</p>
+					</div>
 				</div>
 			</header>
 			<SettingsNavigation maintenance={Boolean(onForceFullScan)} />
@@ -101,6 +109,8 @@ export function SettingsPage({
 				onSetGlobalShortcut={setGlobalShortcut}
 			/>
 			<CatalogSettings
+				measureBrowserCache={client.measureBrowserCache}
+				clearBrowserCache={client.clearBrowserCache}
 				discovery={{
 					settings,
 					saving,

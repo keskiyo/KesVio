@@ -1,3 +1,4 @@
+import { SECONDARY_CONTROL } from '../../../../shared/ui/buttonVariants'
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { categoryLabel } from '../../../../entities/category'
@@ -118,7 +119,10 @@ export function AppPickerDialog({
 						<button
 							type="button"
 							onClick={onClose}
-							className="inline-flex h-8 items-center rounded-lg border border-(--border-neutral) bg-(--surface-panel) px-3 text-xs font-medium text-(--text-primary) hover:bg-(--surface-raised) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent-strong)"
+							className={
+								SECONDARY_CONTROL +
+								' inline-flex h-8 items-center rounded-lg px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none'
+							}
 						>
 							Cancel
 						</button>

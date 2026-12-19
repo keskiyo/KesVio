@@ -1,3 +1,7 @@
+import {
+	ACTION_BUTTON_NEUTRAL,
+	ACTION_BUTTON_PRIMARY,
+} from '../../../../shared/ui/buttonVariants'
 import { AlertTriangle, Loader2, X } from 'lucide-react'
 import { useRef } from 'react'
 import { useModalDialog } from '../../../../shared/hooks/useModalDialog'
@@ -66,7 +70,7 @@ export function InstallerLaunchDialog({
 						type="button"
 						disabled={pending}
 						onClick={onCancel}
-						className="rounded-xl border border-(--border-neutral) px-4 py-2 text-sm text-(--text-primary) hover:bg-(--utility-accent) focus-visible:outline-2 focus-visible:outline-(--accent-strong) disabled:cursor-not-allowed"
+						className={ACTION_BUTTON_NEUTRAL}
 					>
 						Cancel
 					</button>
@@ -74,7 +78,7 @@ export function InstallerLaunchDialog({
 						type="button"
 						disabled={pending}
 						onClick={() => void onConfirm()}
-						className="inline-flex items-center gap-2 rounded-xl bg-(--accent) px-4 py-2 text-sm font-medium text-(--text-primary) hover:bg-(--accent-strong) focus-visible:outline-2 focus-visible:outline-(--accent-strong) disabled:cursor-progress disabled:opacity-60"
+						className={ACTION_BUTTON_PRIMARY}
 					>
 						{pending && (
 							<Loader2

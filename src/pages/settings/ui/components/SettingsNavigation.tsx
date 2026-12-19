@@ -32,14 +32,14 @@ export function SettingsNavigation({ maintenance }: Props) {
 	return (
 		<nav
 			aria-label="Settings sections"
-			className="mb-6 flex flex-wrap gap-x-1 gap-y-1 border-b border-(--border-neutral) pb-3"
+			className={`mb-4 grid gap-1 border-b border-(--border-neutral) pb-3 sm:flex sm:flex-wrap ${maintenance ? 'grid-cols-2' : 'grid-cols-3'}`}
 		>
 			{sections.map(([id, label]) => (
 				<a
 					key={id}
 					href={`#settings-${id}`}
 					onClick={event => navigate(event, id!)}
-					className="inline-flex min-h-10 items-center rounded-lg px-3 py-2 text-sm text-(--text-muted) underline-offset-4 hover:bg-(--surface-raised) hover:text-(--text-primary) hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)"
+					className="inline-flex min-h-10 min-w-0 items-center justify-center rounded-lg px-2 py-2 text-center text-sm text-(--text-secondary) underline-offset-4 hover:bg-(--surface-raised) hover:text-(--text-primary) hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent) sm:px-3"
 				>
 					{label}
 				</a>

@@ -20,10 +20,12 @@ export type CaptureResult =
 	  }
 	| { kind: 'binding'; binding: GlobalShortcutBinding }
 
-export type CaptureProblem = Extract<
-	CaptureResult,
-	{ kind: 'invalid' } | { kind: 'reserved' } | { kind: 'taken' }
->
+export type CaptureProblem =
+	| { kind: 'active'; label: string }
+	| Extract<
+			CaptureResult,
+			{ kind: 'invalid' } | { kind: 'reserved' } | { kind: 'taken' }
+	  >
 
 export type KnownUse =
 	| { kind: 'windows' | 'standard'; action: string }
@@ -44,6 +46,8 @@ export interface ShortcutConfirmDialogProps {
 
 export interface ShortcutDescriptionProps {
 	recording: boolean
+	picking: boolean
+	interrupted: boolean
 	problem: CaptureProblem | null
 	error: string | null
 	attempt: GlobalShortcutBinding | null

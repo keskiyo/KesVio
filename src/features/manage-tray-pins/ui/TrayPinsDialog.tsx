@@ -10,7 +10,7 @@ import {
 import { useModalDialog } from '../../../shared/hooks/useModalDialog'
 import {
 	ACTION_BUTTON_PRIMARY,
-	ACTION_BUTTON_QUIET,
+	ACTION_BUTTON_NEUTRAL,
 	ICON_BUTTON,
 } from '../../../shared/ui/buttonVariants'
 
@@ -135,7 +135,7 @@ export function TrayPinsDialog({
 				<div className="mt-3 flex justify-end gap-2">
 					<button
 						type="button"
-						className={ACTION_BUTTON_QUIET}
+						className={ACTION_BUTTON_NEUTRAL}
 						onClick={onClose}
 					>
 						Cancel

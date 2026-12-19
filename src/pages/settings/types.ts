@@ -97,6 +97,8 @@ export interface CatalogMaintenanceProps {
 }
 
 export interface CatalogSettingsProps {
+	measureBrowserCache?: SystemClient['measureBrowserCache']
+	clearBrowserCache?: SystemClient['clearBrowserCache']
 	discovery: SettingsDiscoveryControlsProps
 	maintenance: CatalogMaintenanceProps | null
 }

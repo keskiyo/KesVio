@@ -58,7 +58,7 @@ export function PathEditor(props: PathEditorProps) {
 					aria-label={props.buttonLabel}
 					disabled={props.disabled || !props.value.trim()}
 					onClick={add}
-					className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white/75 text-violet-700 hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-500 disabled:opacity-40"
+					className="grid size-10 shrink-0 place-items-center rounded-xl border border-(--control-border) bg-(--surface-inset) text-(--text-secondary) transition-colors focus-visible:outline-2 focus-visible:outline-(--accent-strong) enabled:hover:border-(--control-hover) enabled:hover:bg-(--surface-raised) disabled:opacity-40 motion-reduce:transition-none"
 				>
 					{props.icon}
 				</button>
@@ -67,7 +67,7 @@ export function PathEditor(props: PathEditorProps) {
 					aria-label={props.browseLabel}
 					disabled={props.disabled}
 					onClick={() => void browse()}
-					className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white/75 text-violet-700 hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-500 disabled:opacity-40"
+					className="grid size-10 shrink-0 place-items-center rounded-xl border border-(--control-border) bg-(--surface-inset) text-(--text-secondary) transition-colors focus-visible:outline-2 focus-visible:outline-(--accent-strong) enabled:hover:border-(--control-hover) enabled:hover:bg-(--surface-raised) disabled:opacity-40 motion-reduce:transition-none"
 				>
 					<FolderSearch size={16} aria-hidden="true" />
 				</button>

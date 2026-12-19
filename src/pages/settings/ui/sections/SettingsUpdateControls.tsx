@@ -57,7 +57,7 @@ export function SettingsUpdateControls({
 					title="Automatic update checks"
 					description={
 						updater.automaticChecks
-							? 'At most one check every four hours, on start.'
+							? 'On launch or return, up to once every 4 hours.'
 							: 'Only when you press Check updates.'
 					}
 				/>
