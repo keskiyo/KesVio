@@ -102,7 +102,7 @@ pub(super) fn migrate(
     let mut created = Vec::new();
     let result = (|| {
         let marker = stage.join("layout.json");
-        let mut output = File::create_new(&marker)?;
+        let mut output = crate::platform::windows::storage_owner::create_new(&marker)?;
         created.push(marker);
         std::io::Write::write_all(&mut output, receipt)?;
         output.sync_all()?;
@@ -130,7 +130,7 @@ fn publish(
     use std::io::Seek;
     for (name, source) in files.iter_mut() {
         let target = stage.join(*name);
-        let mut output = File::create_new(&target)?;
+        let mut output = crate::platform::windows::storage_owner::create_new(&target)?;
         created.push(target.clone());
         io::copy(source, &mut output)?;
         output.sync_all()?;

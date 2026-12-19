@@ -313,6 +313,8 @@ corpus entry can pin down on its own.
 
 ## Windows platform boundary
 
+- [`storage_owner.rs`](../../src-tauri/src/platform/windows/storage_owner.rs) checks migration ownership and exclusive file creation.
+
 These tests validate the only layer that calls Windows APIs: executable and
 folder target validation, launch/close process identity, PE metadata,
 signatures, icons, registry, drive discovery, global shortcut and

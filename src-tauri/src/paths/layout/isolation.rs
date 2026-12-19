@@ -1,4 +1,5 @@
 use super::*;
+use crate::platform::windows::storage_owner::write_fixture;
 use std::process::Command;
 
 #[test]
@@ -13,7 +14,7 @@ fn read_only_source_and_independent_local_profiles_survive_reopens() {
     let source = legacy.join(name);
     fs::create_dir_all(legacy.join("data")).unwrap();
     let bytes = br#"{"autoScanFixedDrives":false,"extra":"original"}"#;
-    fs::write(&source, bytes).unwrap();
+    write_fixture(&source, bytes).unwrap();
     let original = fs::metadata(&source).unwrap().permissions();
     let mut permissions = original.clone();
     permissions.set_readonly(true);

@@ -1,9 +1,10 @@
 use super::*;
+use crate::platform::windows::storage_owner::write_fixture;
 
 fn previous_folder() -> tempfile::TempDir {
     let previous = tempfile::tempdir().unwrap();
-    fs::write(previous.path().join("apps-cache.json"), "{}").unwrap();
-    fs::write(previous.path().join("scan-settings.json"), "{}").unwrap();
+    write_fixture(previous.path().join("apps-cache.json"), "{}").unwrap();
+    write_fixture(previous.path().join("scan-settings.json"), "{}").unwrap();
     fs::create_dir(previous.path().join("icons")).unwrap();
     fs::write(previous.path().join("icons").join("a.png"), []).unwrap();
     previous
@@ -77,7 +78,7 @@ fn only_owned_documents_are_copied_byte_for_byte_once() {
     let target = root.path().join("data");
     fs::create_dir(&previous).unwrap();
     for name in DOCUMENTS {
-        fs::write(previous.join(name), format!(r#"{{"unknown":"{name}"}}"#)).unwrap();
+        write_fixture(previous.join(name), format!(r#"{{"unknown":"{name}"}}"#)).unwrap();
     }
     fs::write(previous.join("private.json"), "unrelated").unwrap();
     fs::write(previous.join("apps-cache.json.tmp"), "partial").unwrap();
@@ -121,7 +122,7 @@ fn partial_stage_is_never_used_as_a_source() {
     let target = root.path().join("data");
     fs::create_dir(&stage).unwrap();
     fs::write(stage.join("apps-cache.json"), "partial").unwrap();
-    fs::write(root.path().join("apps-cache.json"), "original").unwrap();
+    write_fixture(root.path().join("apps-cache.json"), "original").unwrap();
     assert_eq!(copy_documents(&target, root.path()).unwrap(), 1);
     assert_eq!(
         fs::read(target.join("apps-cache.json")).unwrap(),

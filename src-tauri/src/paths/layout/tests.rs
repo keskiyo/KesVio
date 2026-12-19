@@ -1,4 +1,5 @@
 use super::*;
+use crate::platform::windows::storage_owner::write_fixture;
 
 #[test]
 fn upgrade_preserves_both_generations_and_reopens_only_local_state() {
@@ -17,11 +18,11 @@ fn upgrade_preserves_both_generations_and_reopens_only_local_state() {
                 r#"{"version":1,"binding":{"ctrl":false,"alt":false,"win":true,"shift":true,"key":"KeyQ"}}"#
             }
         };
-        fs::write(data.join(name), text).unwrap();
+        write_fixture(data.join(name), text).unwrap();
     }
     fs::create_dir(data.join("icons")).unwrap();
     let icon = format!("icons/{}-{}.png", "a".repeat(64), "b".repeat(64));
-    fs::write(data.join(&icon), b"icon").unwrap();
+    write_fixture(data.join(&icon), b"icon").unwrap();
     fs::write(data.join("icons/other.png"), b"unrelated").unwrap();
     let lease = prepare(&root, &previous, temp.path(), true, true).unwrap();
     assert_eq!(fs::read(root.join("data").join(&icon)).unwrap(), b"icon");
@@ -84,15 +85,15 @@ fn broken_source_never_publishes_and_retry_uses_the_backup() {
     let legacy = temp.path().join("KesVioData");
     let data = legacy.join("data");
     fs::create_dir_all(&data).unwrap();
-    fs::write(data.join("apps-cache.json"), "bad").unwrap();
+    write_fixture(data.join("apps-cache.json"), "bad").unwrap();
     assert!(prepare(&root, &legacy, temp.path(), true, true).is_err());
     assert!(!root.join("data").exists());
-    fs::write(
+    write_fixture(
         data.join("apps-cache.json.bak"),
         r#"{"schemaVersion":12,"generation":1,"apps":[]}"#,
     )
     .unwrap();
-    fs::write(data.join("window-state.json"), r#"{"version":999}"#).unwrap();
+    write_fixture(data.join("window-state.json"), r#"{"version":999}"#).unwrap();
     assert!(prepare(&root, &legacy, temp.path(), true, true).is_err());
     assert!(!root.join("data").exists());
     fs::write(data.join("window-state.json"), r#"{"version":1}"#).unwrap();
@@ -126,7 +127,7 @@ fn roaming_upgrade_keeps_original_settings_and_future_fields() {
     let roaming = temp.path().join("Roaming");
     fs::create_dir(&roaming).unwrap();
     let record = br#"{"autoScanFixedDrives":false,"future":{"custom":true}}"#;
-    fs::write(roaming.join("scan-settings.json"), record).unwrap();
+    write_fixture(roaming.join("scan-settings.json"), record).unwrap();
     drop(prepare(&local, &old, &roaming, false, true).unwrap());
     assert_eq!(
         fs::read(local.join("data/scan-settings.json")).unwrap(),

@@ -107,7 +107,9 @@ For reporting vulnerabilities, see [SECURITY.md](../SECURITY.md). For the user p
   and the strongest version of not being scored for it is not doing it.
 - The application no longer probes the install folder for write access. Migration
   reads only known documents from the previous profile and checks the owner SID
-  of source handles. A test workspace must match its executable and local root.
+  of source handles. New migration documents and their receipt are created with
+  the current user as owner, even when Windows defaults to a group. Existing
+  files owned by another user or a group are rejected. A test workspace must match its executable and local root.
   Disk cache cleanup accepts no caller-supplied path or browser data flags.
 
 ## Native capabilities

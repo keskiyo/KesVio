@@ -1,5 +1,6 @@
 use super::*;
 use crate::paths::layout::prepare;
+use crate::platform::windows::storage_owner::write_fixture;
 use std::process::Command;
 
 const CUT: &str = "KESVIO_TEST_INTERRUPT_AT";
@@ -48,7 +49,7 @@ fn retry_after_process_exit() {
         let new = base.join("Local/data");
         fs::create_dir_all(&old).unwrap();
         for (name, bytes) in DOCUMENTS.iter().zip(records) {
-            fs::write(old.join(name), bytes).unwrap();
+            write_fixture(old.join(name), bytes).unwrap();
         }
         let child = Command::new(std::env::current_exe().unwrap())
             .args([
@@ -82,7 +83,7 @@ fn disk_full_before_publication_leaves_originals_for_retry() {
     fs::create_dir(base.join("Local")).unwrap();
     let bytes = br#"{"autoScanFixedDrives":false,"extra":"kept"}"#;
     let name = "scan-settings.json";
-    fs::write(old.join(name), bytes).unwrap();
+    write_fixture(old.join(name), bytes).unwrap();
     let err = migrate(&new, Some(&old), b"test", |stage| {
         assert_eq!(fs::read(stage.join(name))?, bytes);
         Err(ErrorKind::StorageFull.into())
