@@ -12,6 +12,8 @@ function catalogCountText(primaryAppCount: number, auxiliaryToolCount: number) {
 }
 
 function statusText({
+	activeFilter,
+	showCatalogTotal,
 	primaryAppCount,
 	auxiliaryToolCount,
 	visibleCount,
@@ -21,6 +23,8 @@ function statusText({
 	bestMatch,
 }: Pick<
 	HeaderProps,
+	| 'activeFilter'
+	| 'showCatalogTotal'
 	| 'primaryAppCount'
 	| 'auxiliaryToolCount'
 	| 'visibleCount'
@@ -32,16 +36,18 @@ function statusText({
 		if (!scanProgress) return 'Scanning applications…'
 		return `${scanProgress.stage}${scanProgress.location ? ` · ${scanProgress.location}` : ''}${scanProgress.totalRoots > 0 ? ` · ${scanProgress.completedRoots}/${scanProgress.totalRoots}` : ''}`
 	}
-	if (query.trim() && bestMatch) {
+	if (activeFilter || (query.trim() && bestMatch)) {
 		return countLabel(visibleCount, 'match')
 	}
 	if (query.trim()) {
 		return `${countLabel(visibleCount, 'match')} in ${catalogCountText(primaryAppCount, auxiliaryToolCount)}`
 	}
+	if (!showCatalogTotal) return ''
 	return `${catalogCountText(primaryAppCount, auxiliaryToolCount)} found`
 }
 
 export function Header({
+	showCatalogTotal = true,
 	primaryAppCount,
 	auxiliaryToolCount,
 	visibleCount,
@@ -62,11 +68,14 @@ export function Header({
 }: HeaderProps) {
 	const fallbackRef = useRef<HTMLInputElement>(null)
 	const searchRef = searchInputRef ?? fallbackRef
+	const filteredCount = activeFilter && !isRefreshing
 	const enterTarget =
 		query.trim() && !(isRefreshing && scanProgress)
 			? searchLaunch?.bestMatch
 			: null
 	const status = statusText({
+		activeFilter,
+		showCatalogTotal,
 		primaryAppCount,
 		auxiliaryToolCount,
 		visibleCount,
@@ -104,14 +113,24 @@ export function Header({
 						onCancelScan={onCancelScan}
 					/>
 				</div>
-				<div className="app-header-status flex min-w-0 items-center gap-2 px-1">
+				<div className="app-header-status @container flex min-w-0 items-center gap-2 px-1">
 					<p
 						role="status"
 						aria-live="polite"
 						aria-atomic="true"
-						className={`max-w-[70%] min-w-0 truncate text-xs ${isRefreshing ? 'text-violet-700' : 'text-(--text-muted)'}`}
+						title={filteredCount ? status : undefined}
+						className={`max-w-[70%] min-w-0 truncate text-xs empty:hidden ${filteredCount ? 'shrink-0' : ''} ${isRefreshing ? 'text-violet-700' : 'text-(--text-muted)'}`}
 					>
-						{status}
+						{filteredCount ? (
+							<>
+								{visibleCount}
+								<span className="sr-only @min-[22rem]:not-sr-only">
+									{status.slice(String(visibleCount).length)}
+								</span>
+							</>
+						) : (
+							status
+						)}
 						{enterTarget && (
 							<span className="sr-only">{` · Enter opens ${enterTarget}`}</span>
 						)}

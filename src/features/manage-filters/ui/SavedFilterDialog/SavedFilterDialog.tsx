@@ -95,7 +95,7 @@ export function SavedFilterDialog({
 							{error && (
 								<p
 									role="alert"
-									className="text-sm text-red-700"
+									className="text-sm text-(--text-danger)"
 								>
 									{error}
 								</p>

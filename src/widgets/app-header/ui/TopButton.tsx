@@ -22,7 +22,7 @@ export function TopButton({ focusTarget, onScrollToTop }: TopButtonProps) {
 			<ArrowUp
 				size={14}
 				aria-hidden="true"
-				className="motion-safe:transition-transform motion-safe:group-hover:-translate-y-0.5"
+				className="motion-safe:transition-transform motion-safe:duration-(--motion-fast) motion-safe:group-hover:-translate-y-0.5"
 			/>
 			Top
 		</button>

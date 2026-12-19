@@ -24,7 +24,8 @@ export function TitleBar({
 			<button
 				type="button"
 				aria-label="Go back"
-				title="Go back"
+				aria-keyshortcuts="Alt+ArrowLeft"
+				title="Go back (Alt+←)"
 				onClick={onGoBack}
 				disabled={!onGoBack}
 				className="ml-1 grid h-8 w-11 shrink-0 place-items-center rounded-lg text-slate-400 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent) enabled:hover:bg-slate-700/70 enabled:hover:text-white disabled:opacity-50"

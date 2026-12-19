@@ -25,17 +25,14 @@ export function PublisherGroup({
 		() => publisherGroupLabel(publisher, apps),
 		[publisher, apps],
 	)
-	const icons = useMemo(
-		() =>
-			[
-				...new Set(
-					apps
-						.map(app => app.iconBase64)
-						.filter((icon): icon is string => Boolean(icon)),
-				),
-			].slice(0, 4),
-		[apps],
-	)
+	const icons = useMemo(() => {
+		const preview = new Set<string>()
+		for (const { iconBase64 } of apps) {
+			if (iconBase64) preview.add(iconBase64)
+			if (preview.size === 4) break
+		}
+		return [...preview]
+	}, [apps])
 	const close = useCallback(() => {
 		if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
 			setOpen(false)
@@ -79,9 +76,9 @@ export function PublisherGroup({
 							aria-hidden="true"
 						/>
 					)}
-					<span className="publisher-stack-mark" />
+					<span className="publisher-count">{apps.length}</span>
 				</span>
-				<span className="app-card-name publisher-group-name w-full font-medium">
+				<span className="app-card-name w-full font-semibold">
 					{label}
 				</span>
 			</button>

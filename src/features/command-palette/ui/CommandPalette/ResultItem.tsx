@@ -20,9 +20,9 @@ export function ResultItem({
 			aria-disabled={disabled || undefined}
 			onMouseMove={onHover}
 			onClick={disabled ? undefined : onActivate}
-			className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${selected ? 'palette-result-selected' : 'text-slate-700 hover:bg-slate-500/10'}`}
+			className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${selected ? 'palette-result-selected' : 'text-(--text-secondary) hover:bg-(--surface-raised)'}`}
 		>
-			<span className="grid size-7 shrink-0 place-items-center rounded-md bg-white/70 ring-1 ring-slate-200 ring-inset">
+			<span className="grid size-7 shrink-0 place-items-center rounded-md bg-(--surface-inset)">
 				{icon ? (
 					<img src={icon} alt="" className="size-5 object-contain" />
 				) : (
@@ -47,7 +47,7 @@ export function ResultItem({
 			</span>
 			<CornerDownLeft
 				size={14}
-				className={`shrink-0 text-violet-100 ${selected && !disabled ? '' : 'invisible'}`}
+				className={`shrink-0 text-(--accent-strong) ${selected && !disabled ? '' : 'invisible'}`}
 				aria-hidden="true"
 			/>
 		</li>

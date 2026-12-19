@@ -183,6 +183,10 @@ describe('UX quality — first impressions', () => {
 		await userEvent.click(btn)
 		// Button must be disabled or aria-busy while the promise is pending
 		expect(btn).toBeDisabled()
+		expect(btn).toHaveTextContent('Steam')
+		expect(btn.querySelectorAll('.launch-indicator')).toHaveLength(1)
+		expect(document.querySelector('.activity-bar')).toBeNull()
+		expect(screen.queryByText('Launching Steam…')).toBeNull()
 		resolveFirst()
 	})
 
@@ -255,7 +259,10 @@ describe('UX quality — keyboard & native (round 3)', () => {
 		})
 		await userEvent.type(input, 'steam')
 		await userEvent.keyboard('{Enter}')
-		expect(client.launchApp).toHaveBeenCalledWith({ id: 'steam' })
+		expect(client.launchApp).toHaveBeenCalledWith({
+			id: 'steam',
+			requestId: expect.any(Number),
+		})
 		expect(
 			screen.queryByRole('dialog', { name: 'Quick launch' }),
 		).not.toBeInTheDocument()

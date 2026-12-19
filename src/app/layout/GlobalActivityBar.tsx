@@ -1,7 +1,6 @@
-import { Loader2 } from 'lucide-react'
 import type { GlobalActivityBarProps } from '../types'
 
-export function GlobalActivityBar({ active, label }: GlobalActivityBarProps) {
+export function GlobalActivityBar({ active }: GlobalActivityBarProps) {
 	if (!active) return null
 	return (
 		<div className="pointer-events-none fixed inset-x-0 top-9 z-400 flex flex-col items-center">
@@ -11,20 +10,6 @@ export function GlobalActivityBar({ active, label }: GlobalActivityBarProps) {
 			>
 				<span className="activity-bar-fill block h-full w-1/3 bg-violet-500" />
 			</div>
-			{label && (
-				<div
-					role="status"
-					aria-live="polite"
-					className="mt-2 flex items-center gap-2 rounded-full border border-violet-400/30 bg-slate-900/70 px-3.5 py-1.5 text-xs font-medium text-violet-100 shadow-lg backdrop-blur"
-				>
-					<Loader2
-						size={13}
-						className="animate-spin"
-						aria-hidden="true"
-					/>
-					{label}
-				</div>
-			)}
 		</div>
 	)
 }

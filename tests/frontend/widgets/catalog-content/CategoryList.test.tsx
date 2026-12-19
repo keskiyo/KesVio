@@ -306,6 +306,26 @@ describe('CategoryList', () => {
 		).toBeInTheDocument()
 	})
 
+	it('shows the full group count and the first four distinct icons in order', () => {
+		renderList(
+			['a', 'a', null, 'b', 'c', 'd', 'e'].map((iconBase64, i) => ({
+				...rufus,
+				id: String(i),
+				name: 'Tool ' + i,
+				path: 'F:/app' + i + '.exe',
+				publisher: 'Vendor',
+				iconBase64,
+			})),
+		)
+		const group = screen.getByRole('button', { name: 'Vendor, 7 apps' })
+		expect(group).toHaveTextContent('7')
+		expect(
+			Array.from(group.querySelectorAll('img'), img =>
+				img.getAttribute('src'),
+			),
+		).toEqual(['a', 'b', 'c', 'd'])
+	})
+
 	it('does not group entries outside All Apps', () => {
 		const first = { ...rufus, id: 'one', name: 'One', publisher: 'Vendor' }
 		const second = {
@@ -363,6 +383,7 @@ describe('CategoryList', () => {
 			},
 		])
 		const trigger = screen.getByRole('button', { name: 'Vendor, 2 apps' })
+		expect(trigger).toHaveTextContent('2')
 		await user.click(trigger)
 		const dialog = screen.getByRole('dialog', { name: 'Vendor' })
 		await user.click(dialog)

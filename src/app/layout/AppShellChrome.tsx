@@ -6,7 +6,6 @@ import type { AppShellChromeProps } from '../types'
 
 export function AppShellChrome({
 	activityActive,
-	activityLabel,
 	preferencesPersisted,
 	staleCopy,
 	update,
@@ -35,7 +34,7 @@ export function AppShellChrome({
 				/>
 			)}
 			{!preferencesPersisted && <PreferencesNotSavedBanner />}
-			<GlobalActivityBar active={activityActive} label={activityLabel} />
+			<GlobalActivityBar active={activityActive} />
 		</>
 	)
 }

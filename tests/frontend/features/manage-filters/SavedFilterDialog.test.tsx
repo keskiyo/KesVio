@@ -16,6 +16,7 @@ describe('saved filter editor', () => {
 				onClose={onClose}
 			/>,
 		)
+		await screen.findByRole('dialog')
 		expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus()
 		await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Work')
 		await user.click(screen.getByRole('button', { name: /Publisher/ }))
@@ -41,6 +42,7 @@ describe('saved filter editor', () => {
 				onClose={vi.fn()}
 			/>,
 		)
+		await screen.findByRole('dialog')
 
 		const publisherToggle = screen.getByRole('button', {
 			name: /Publisher/,
@@ -82,6 +84,7 @@ describe('saved filter editor', () => {
 				onClose={vi.fn()}
 			/>,
 		)
+		await screen.findByRole('dialog')
 
 		const toggle = screen.getByRole('button', { name: /Launch target/ })
 		expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -93,7 +96,7 @@ describe('saved filter editor', () => {
 	})
 	// A source is where a record was discovered; the Steam choice also covers the client, which is a
 	// Start Menu entry, so the label says both and the hint says what a source is.
-	it('names the Steam source as client and library and says what a source is', () => {
+	it('names the Steam source as client and library and says what a source is', async () => {
 		render(
 			<SavedFilterDialog
 				filter={null}
@@ -102,6 +105,7 @@ describe('saved filter editor', () => {
 				onClose={vi.fn()}
 			/>,
 		)
+		await screen.findByRole('dialog')
 
 		expect(
 			screen.getByRole('checkbox', {
@@ -134,6 +138,7 @@ describe('saved filter editor', () => {
 				onClose={vi.fn()}
 			/>,
 		)
+		await screen.findByRole('dialog')
 
 		const button = screen.getByRole('button', { name: 'Delete filter' })
 		expect(button).toHaveTextContent('Delete')
@@ -171,6 +176,7 @@ describe('saved filter editor', () => {
 				onClose={onClose}
 			/>,
 		)
+		await screen.findByRole('dialog')
 		await user.click(screen.getByRole('button', { name: 'Create filter' }))
 		expect(screen.getByRole('alert')).toHaveTextContent(
 			'Storage unavailable',

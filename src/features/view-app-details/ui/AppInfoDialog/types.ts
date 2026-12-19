@@ -4,6 +4,7 @@ import type { AppDetails, AppInfo, AppsClient } from '../../../../entities/app'
 import type { CategoryDefinition } from '../../../../entities/category'
 
 export interface AppInfoDialogProps {
+	onMove?(id: string, category: string): void
 	app: AppInfo
 	categories: CategoryDefinition[]
 	appsClient: Pick<AppsClient, 'getAppDetails' | 'measureAppFolder'>
@@ -26,6 +27,7 @@ export interface AppIdentityHeaderProps {
 }
 
 export interface AppInformationCardsProps {
+	onMove?: AppInfoDialogProps['onMove']
 	app: AppInfo
 	categories: CategoryDefinition[]
 	details: AppDetails | null

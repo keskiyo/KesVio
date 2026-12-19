@@ -21,7 +21,6 @@ import { AppShellChrome } from './layout/AppShellChrome'
 import { AppToaster } from './layout/AppToaster'
 import { Header, UtilityHeader } from '../widgets/app-header'
 import { useAppFeedback } from './model/useAppFeedback'
-import { useActivityStatus } from './model/useActivityStatus'
 import { useAppDerivations } from './model/useAppDerivations'
 import { useCatalogDialogs } from './model/useCatalogDialogs'
 import { useNavigationIdentity } from './model/useNavigationIdentity'
@@ -177,6 +176,7 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 		onElevate: keyboard.elevateById,
 	})
 	useGlobalShortcuts({
+		onBack: navigation.canGoBack ? navigation.goBack : undefined,
 		onToggleQuickLaunch: dialogs.palette.toggle,
 		onToggleScenarios: dialogs.scenarioLauncher.toggle,
 		onSearchFromShortcut: search.select,
@@ -234,15 +234,20 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 		dialogs,
 	})
 
-	const activity = useActivityStatus({
-		apps: state.apps,
-		launchingIds: state.launchingIds,
-		isRefreshing: state.isRefreshing,
-	})
 	const updater = useUpdater()
 	const identity = useNavigationIdentity({ systemClient, updater })
 	useUpdateFailureNotice({ systemClient, updater })
 	const { dismiss: dismissStaleCopy, staleCopy } = useStaleCopy(systemClient)
+	const showFilters =
+		state.savedFilters.length > 0 || state.query.trim().length > 0
+	function deleteFilter(id: string) {
+		state.deleteSavedFilter(id)
+		if (state.savedFilters.length === 1 && !state.query.trim()) {
+			queueMicrotask(() =>
+				search.searchInputRef.current?.focus({ preventScroll: true }),
+			)
+		}
+	}
 
 	return (
 		<AppStoreProvider store={store}>
@@ -251,8 +256,7 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 				className="app-shell theme-graphite-surface flex h-screen flex-col overflow-hidden"
 			>
 				<AppShellChrome
-					activityActive={activity.active}
-					activityLabel={activity.label}
+					activityActive={state.isRefreshing}
 					preferencesPersisted={preferencesPersisted}
 					staleCopy={staleCopy}
 					update={identity.update}
@@ -274,6 +278,7 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 					<div className="catalog-canvas row-span-2 grid min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-subgrid overflow-hidden">
 						{catalogActive || desktopNavigation ? (
 							<Header
+								showCatalogTotal={activeView === 'all'}
 								primaryAppCount={navigationProps.appCount}
 								auxiliaryToolCount={counts.auxiliaryCount}
 								visibleCount={filteredApps.length}
@@ -284,7 +289,8 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 									catalogActive ? activeFilterChip : undefined
 								}
 								filterControl={
-									catalogActive && (
+									catalogActive &&
+									showFilters && (
 										<SavedFilters
 											filters={state.savedFilters}
 											activeId={state.activeSavedFilterId}
@@ -295,7 +301,7 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 											onCreate={
 												dialogs.savedFilterEditor.create
 											}
-											onDelete={state.deleteSavedFilter}
+											onDelete={deleteFilter}
 										/>
 									)
 								}
@@ -392,6 +398,8 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 					paletteApps={primaryApps}
 					onLaunchElevated={app => void keyboard.elevate(app)}
 					paletteSuggestions={catalog.paletteSuggestions}
+					appLaunchStats={state.appLaunchStats}
+					moveApp={state.moveApp}
 					paletteIconHydration={{
 						generation: state.catalogGeneration,
 						request: hydrateVisibleIcons,
@@ -402,10 +410,10 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 						dialogs.scenarioLauncher.requestCreation()
 					}}
 					savedFilterEditor={{
-						publishers: derivations.publishers,
+						apps: catalogApps,
 						onCreate: state.createSavedFilter,
 						onUpdate: state.updateSavedFilter,
-						onDelete: state.deleteSavedFilter,
+						onDelete: deleteFilter,
 					}}
 					onError={dialogs.reportFailure}
 				/>

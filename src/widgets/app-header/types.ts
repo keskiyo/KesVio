@@ -8,6 +8,7 @@ export interface ActiveFilterChip {
 }
 
 export interface HeaderProps {
+	showCatalogTotal?: boolean
 	primaryAppCount: number
 	auxiliaryToolCount: number
 	visibleCount: number

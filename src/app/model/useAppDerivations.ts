@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import {
 	type AppInfo,
 	appIdentity,
-	catalogPublishers,
 	selectRecentApps,
 	selectUnclassifiedApps,
 } from '../../entities/app'
@@ -49,9 +48,5 @@ export function useAppDerivations({
 		}))
 	}, [catalogApps, firstSeenAt])
 
-	const publishers = useMemo(
-		() => catalogPublishers(catalogApps),
-		[catalogApps],
-	)
-	return { unclassifiedApps, favoriteScenarios, recentApps, publishers }
+	return { unclassifiedApps, favoriteScenarios, recentApps }
 }

@@ -8,6 +8,7 @@ import type { CommandPaletteProps, PaletteResult } from './types'
 export function CommandPalette({
 	apps,
 	suggestions,
+	appLaunchStats,
 	scenarioSearch,
 	iconHydration,
 	onLaunch,
@@ -71,7 +72,7 @@ export function CommandPalette({
 					if (confirmation) setConfirmId(null)
 					else onClose()
 				}}
-				className="motion-panel flex h-[min(22rem,calc(100vh-7rem))] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-white/90 bg-slate-50 shadow-(--shadow-palette)"
+				className="motion-panel flex h-[min(22rem,calc(100vh-7rem))] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-(--border-neutral) bg-(--surface-panel) shadow-(--shadow-palette)"
 			>
 				<div
 					className={
@@ -81,6 +82,7 @@ export function CommandPalette({
 					<PaletteMatches
 						apps={apps}
 						suggestions={suggestions}
+						appLaunchStats={appLaunchStats}
 						scenarioSearch={scenarioSearch}
 						iconHydration={iconHydration}
 						inputRef={inputRef}

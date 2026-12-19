@@ -57,7 +57,7 @@ export function CategoryList(props: AppGridProps) {
 		<div
 			ref={list}
 			aria-label="Applications by category"
-			className="space-y-5"
+			className="space-y-4"
 		>
 			{visibleCategories.map(category => {
 				const definition = props.categories.find(

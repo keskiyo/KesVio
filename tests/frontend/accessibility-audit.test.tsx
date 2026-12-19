@@ -144,6 +144,10 @@ describe('accessibility audit — audit-cycle flows', () => {
 	it('opens the filter editor from Filters and returns focus to the catalog trigger', async () => {
 		renderApp()
 		await screen.findByText('Steam')
+		await userEvent.type(
+			screen.getByPlaceholderText('Search apps…'),
+			'steam',
+		)
 		const trigger = screen.getByRole('button', { name: 'Filters' })
 		await userEvent.click(trigger)
 		const filters = screen.getByRole('dialog', {

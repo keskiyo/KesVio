@@ -14,6 +14,7 @@ export function AppInfoDialog({
 	app,
 	categories,
 	appsClient,
+	onMove,
 	onClose,
 }: AppInfoDialogProps) {
 	const dialogRef = useRef<HTMLElement>(null)
@@ -83,6 +84,14 @@ export function AppInfoDialog({
 						</p>
 					) : null}
 					<AppInformationCards
+						onMove={
+							onMove
+								? (id, category) => {
+										onMove(id, category)
+										onClose()
+									}
+								: undefined
+						}
 						app={app}
 						categories={categories}
 						details={details}

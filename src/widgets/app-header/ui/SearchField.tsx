@@ -35,7 +35,13 @@ export function SearchField({
 					value={query}
 					onChange={event => onQueryChange(event.target.value)}
 					onKeyDown={event => {
-						if (event.nativeEvent.isComposing) return
+						if (
+							event.nativeEvent.isComposing ||
+							event.shiftKey ||
+							event.altKey ||
+							event.metaKey
+						)
+							return
 						if (event.key === 'Escape' && query) {
 							event.preventDefault()
 							onQueryChange('')
@@ -45,8 +51,6 @@ export function SearchField({
 						} else if (
 							event.key === 'Enter' &&
 							!event.repeat &&
-							!event.altKey &&
-							!event.shiftKey &&
 							searchLaunch?.bestMatch
 						) {
 							event.preventDefault()
@@ -55,7 +59,7 @@ export function SearchField({
 					}}
 					placeholder="Search apps…"
 					aria-describedby="search-hint"
-					className={`search-input h-11 w-full rounded-xl border border-white/90 bg-slate-100/75 pl-11 text-sm text-slate-800 outline-none placeholder:text-slate-500 ${query.length > 0 ? 'pr-11' : 'pr-11 sm:pr-[4.75rem]'}`}
+					className={`search-input h-11 w-full rounded-xl border border-(--border-neutral) bg-(--surface-inset) pl-11 text-sm text-(--text-primary) outline-none placeholder:text-(--text-subtle) ${query.length > 0 ? 'pr-11' : 'pr-11 sm:pr-[4.75rem]'}`}
 				/>
 				{query.length === 0 && (
 					<kbd

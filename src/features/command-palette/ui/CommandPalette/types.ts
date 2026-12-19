@@ -1,4 +1,4 @@
-import type { AppInfo } from '../../../../entities/app'
+import type { AppInfo, AppLaunchStats } from '../../../../entities/app'
 import type { Scenario } from '../../../../entities/scenario'
 
 export interface PaletteScenarioSearch {
@@ -21,6 +21,7 @@ export type PaletteResult =
 export interface CommandPaletteProps {
 	apps: AppInfo[]
 	suggestions: AppInfo[]
+	appLaunchStats?: AppLaunchStats
 	scenarioSearch?: PaletteScenarioSearch
 	iconHydration?: PaletteIconHydration
 	onLaunch(app: AppInfo): Promise<void>

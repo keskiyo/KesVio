@@ -1,8 +1,8 @@
-import { Filter, Pencil, X } from 'lucide-react'
+import { Pencil, X } from 'lucide-react'
 import type { FilterChipProps } from '../types'
 
 const CHIP_BUTTON =
-	'grid size-6 place-items-center rounded-md text-(--text-muted) hover:bg-(--surface-raised) hover:text-(--text-primary) focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--accent-strong)'
+	'grid size-6 shrink-0 place-items-center rounded-md text-(--text-muted) hover:bg-(--surface-raised) hover:text-(--text-primary) focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--accent-strong)'
 
 export function FilterChip({ filter }: FilterChipProps) {
 	return (
@@ -11,8 +11,9 @@ export function FilterChip({ filter }: FilterChipProps) {
 			aria-label={`Filter ${filter.name}`}
 			className="inline-flex min-w-0 items-center gap-1 rounded-lg border border-(--border-neutral) bg-(--surface-inset) pr-0.5 pl-2 text-xs text-(--text-primary)"
 		>
-			<Filter size={13} aria-hidden="true" className="shrink-0" />
-			<span className="truncate">{filter.name}</span>
+			<span className="truncate" title={filter.name}>
+				{filter.name}
+			</span>
 			<button
 				type="button"
 				aria-label={`Edit filter ${filter.name}`}

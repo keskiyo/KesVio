@@ -31,7 +31,6 @@ export interface AppProps {
 
 export interface AppShellChromeProps {
 	activityActive: boolean
-	activityLabel: string
 	preferencesPersisted: boolean
 	staleCopy: StaleCopyInfo | null
 	update?: UpdatePillProps | null
@@ -54,7 +53,7 @@ export interface ScenarioLauncherControl {
 }
 
 export interface SavedFilterEditorControl {
-	publishers: string[]
+	apps: AppInfo[]
 	onCreate(name: string, criteria: SavedFilterCriteria): SaveFilterResult
 	onUpdate(
 		id: string,
@@ -71,6 +70,8 @@ export interface AppDialogsProps {
 	trayPins?: Omit<TrayPinsDialogProps, 'onClose'>
 	paletteApps: AppInfo[]
 	paletteSuggestions: AppInfo[]
+	appLaunchStats: AppState['appLaunchStats']
+	moveApp: AppState['moveApp']
 	paletteIconHydration: PaletteIconHydration
 	onLaunchElevated(app: AppInfo): void
 	scenarioLauncher: ScenarioLauncherControl
@@ -98,5 +99,4 @@ export interface AppViewsProps {
 
 export interface GlobalActivityBarProps {
 	active: boolean
-	label: string
 }

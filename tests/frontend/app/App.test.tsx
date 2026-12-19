@@ -271,6 +271,41 @@ describe('App', () => {
 		)
 	})
 
+	it('offers the first filter during search and hides it on clearing the query', async () => {
+		renderApp()
+		await screen.findByText('Steam')
+		const button = () => screen.queryByRole('button', { name: 'Filters' })
+		const input = screen.getByPlaceholderText('Search apps…')
+		expect(button()).toBeNull()
+		await userEvent.type(input, ' ')
+		expect(button()).toBeNull()
+		await userEvent.type(input, 'steam')
+		await userEvent.click(button()!)
+		expect(screen.getByRole('button', { name: 'New filter' })).toBeVisible()
+		await userEvent.keyboard('{Escape}')
+		await userEvent.clear(input)
+		expect(button()).toBeNull()
+	})
+
+	it('returns focus to search when deleting the last preset removes the trigger', async () => {
+		const { store } = renderApp()
+		await screen.findByText('Steam')
+		act(() => {
+			store.getState().createSavedFilter('Work', EMPTY_CRITERIA)
+		})
+		await userEvent.click(screen.getByRole('button', { name: 'Filters' }))
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Delete Work filter' }),
+		)
+		await userEvent.click(
+			within(screen.getByRole('alertdialog')).getByRole('button', {
+				name: 'Delete filter',
+			}),
+		)
+		expect(screen.queryByRole('button', { name: 'Filters' })).toBeNull()
+		expect(screen.getByPlaceholderText('Search apps…')).toHaveFocus()
+	})
+
 	it('uses permanent navigation at 1024px and hides the burger', async () => {
 		setDesktopNavigation(true)
 		renderApp()
@@ -1284,7 +1319,10 @@ describe('App', () => {
 
 		await userEvent.keyboard('{Enter}')
 		await waitFor(() =>
-			expect(client.launchApp).toHaveBeenCalledWith({ id: 'code' }),
+			expect(client.launchApp).toHaveBeenCalledWith({
+				id: 'code',
+				requestId: expect.any(Number),
+			}),
 		)
 	})
 
@@ -1343,7 +1381,10 @@ describe('App', () => {
 				name: 'Launch Visual Studio Code',
 			}),
 		)
-		expect(client.launchApp).toHaveBeenCalledWith({ id: 'code' })
+		expect(client.launchApp).toHaveBeenCalledWith({
+			id: 'code',
+			requestId: expect.any(Number),
+		})
 	})
 
 	it('adds an app to favorites without launching it', async () => {

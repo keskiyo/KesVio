@@ -84,8 +84,15 @@ export function useCatalogView(state: CatalogViewState) {
 				scopedApps,
 				deferredQuery,
 				state.categories,
+				state.appLaunchStats,
 			),
-		[scopedApps, deferredQuery, state.categories, search],
+		[
+			scopedApps,
+			deferredQuery,
+			state.categories,
+			state.appLaunchStats,
+			search,
+		],
 	)
 	const filteredApps = useMemo(
 		() =>

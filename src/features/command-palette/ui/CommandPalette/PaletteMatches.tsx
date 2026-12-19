@@ -8,7 +8,11 @@ import { usePaletteIcons } from './usePaletteIcons'
 
 interface PaletteMatchesProps extends Pick<
 	CommandPaletteProps,
-	'apps' | 'suggestions' | 'scenarioSearch' | 'iconHydration'
+	| 'apps'
+	| 'suggestions'
+	| 'scenarioSearch'
+	| 'iconHydration'
+	| 'appLaunchStats'
 > {
 	inputRef: RefObject<HTMLInputElement>
 	suspended: boolean
@@ -18,6 +22,7 @@ interface PaletteMatchesProps extends Pick<
 export function PaletteMatches({
 	apps,
 	suggestions,
+	appLaunchStats,
 	scenarioSearch,
 	iconHydration,
 	inputRef,
@@ -32,12 +37,17 @@ export function PaletteMatches({
 		const term = query.trim()
 		return paletteResults(
 			term
-				? search.rankAppsByQueryTop(apps, term, MAX_RESULTS)
+				? search.rankAppsByQueryTop(
+						apps,
+						term,
+						MAX_RESULTS,
+						appLaunchStats,
+					)
 				: suggestions.slice(0, MAX_RESULTS),
 			term,
 			scenarioSearch,
 		)
-	}, [apps, query, scenarioSearch, search, suggestions])
+	}, [apps, query, scenarioSearch, search, suggestions, appLaunchStats])
 	const index = Math.max(
 		0,
 		results.findIndex(result => result.key === selectedKey),
@@ -48,7 +58,13 @@ export function PaletteMatches({
 	usePaletteIcons(suspended ? undefined : iconHydration, results)
 
 	function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-		if (event.nativeEvent.isComposing) return
+		if (
+			event.nativeEvent.isComposing ||
+			event.shiftKey ||
+			event.altKey ||
+			event.metaKey
+		)
+			return
 		if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
 			event.preventDefault()
 			if (!results.length) return

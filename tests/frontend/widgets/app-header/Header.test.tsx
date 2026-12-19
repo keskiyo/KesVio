@@ -28,6 +28,18 @@ function header(
 	)
 }
 
+it('omits global totals outside All Apps but keeps scan and search feedback', () => {
+	const props = { ...header().props, showCatalogTotal: false }
+	const view = render(<Header {...props} />)
+	expect(screen.getByRole('status')).toBeEmptyDOMElement()
+	view.rerender(<Header {...props} isRefreshing />)
+	expect(screen.getByRole('status')).toHaveTextContent(
+		'Scanning applications',
+	)
+	view.rerender(<Header {...props} query="notes" />)
+	expect(screen.getByRole('status')).toHaveTextContent('12 matches')
+})
+
 function launchingHeader(query: string, bestMatch: string | null) {
 	const searchLaunch = {
 		bestMatch,
@@ -149,6 +161,7 @@ describe('Header', () => {
 		rerender(
 			<Header
 				{...props}
+				visibleCount={2}
 				activeFilter={{
 					name: 'Work',
 					onEdit: vi.fn(),
@@ -165,7 +178,9 @@ describe('Header', () => {
 		expect(status.nextElementSibling).toBe(chip)
 		expect(status).not.toHaveClass('flex-1')
 		expect(status).not.toContainElement(chip)
-		expect(status).toHaveTextContent(/^12 apps · 3 tools found$/)
+		expect(status).toHaveTextContent(/^2 matches$/)
+		expect(status).toHaveAttribute('title', '2 matches')
+		expect(chip).toHaveTextContent('Work')
 	})
 
 	it('keeps navigation, search, scan controls, and catalog result available together', () => {

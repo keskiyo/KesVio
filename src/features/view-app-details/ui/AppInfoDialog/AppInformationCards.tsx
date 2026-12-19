@@ -1,5 +1,6 @@
 import { Box, FolderOpen, Search, ShieldCheck } from 'lucide-react'
 import { categoryLabel } from '../../../../entities/category'
+import { Classification } from './Classification'
 import { buildDetectionRows, launchTargetValue, launchTypeLabel } from './data'
 import { DetailRows } from './DetailRows'
 import { availability, signature, valueOrUnavailable } from './detailValues'
@@ -11,6 +12,7 @@ export function AppInformationCards({
 	categories,
 	details,
 	isLoading,
+	onMove,
 }: AppInformationCardsProps) {
 	const hasKnownPackageInstallLocation =
 		app.sourceKind === 'msix' && Boolean(app.installLocation?.trim())
@@ -63,6 +65,12 @@ export function AppInformationCards({
 			</InfoCard>
 			<InfoCard icon={Search} title="Detection">
 				<DetailRows rows={buildDetectionRows(app)} />
+				<Classification
+					key={app.id}
+					app={app}
+					categories={categories}
+					onMove={onMove}
+				/>
 			</InfoCard>
 		</div>
 	)

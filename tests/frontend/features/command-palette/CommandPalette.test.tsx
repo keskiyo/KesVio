@@ -77,6 +77,24 @@ beforeAll(() => {
 	})
 })
 
+it('does not launch on a modified, composing or repeating Enter', () => {
+	const { onLaunch, onLaunchElevated, onClose } = renderScenarios()
+	const input = screen.getByLabelText('Quick launch search')
+	for (const flags of [
+		{ shiftKey: true },
+		{ altKey: true },
+		{ metaKey: true },
+		{ ctrlKey: true, altKey: true },
+		{ repeat: true },
+		{ isComposing: true },
+	]) {
+		fireEvent.keyDown(input, { key: 'Enter', ...flags })
+	}
+	expect(onLaunch).not.toHaveBeenCalled()
+	expect(onLaunchElevated).not.toHaveBeenCalled()
+	expect(onClose).not.toHaveBeenCalled()
+})
+
 afterEach(() => {
 	installKnownPackageEntries([])
 })

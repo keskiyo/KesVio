@@ -107,6 +107,41 @@ afterEach(() => {
 })
 
 describe('AppInfoDialog', () => {
+	it('keeps a suggested device category pending until Apply', async () => {
+		const user = userEvent.setup()
+		const onMove = vi.fn()
+		const onClose = vi.fn()
+		render(
+			<AppInfoDialog
+				app={{
+					...app,
+					category: 'other',
+					categoryReasons: ['rule=possible-device'],
+				}}
+				categories={[
+					{ id: 'other', label: 'Other', builtIn: true },
+					{ id: 'utilities', label: 'Tools', builtIn: true },
+				]}
+				appsClient={{
+					getAppDetails: vi.fn().mockResolvedValue(details),
+				}}
+				onClose={onClose}
+				onMove={onMove}
+			/>,
+		)
+		await user.click(await screen.findByText('Classification'))
+		const picker = screen.getByRole('combobox', {
+			name: 'Move to category',
+		})
+		expect(picker).toHaveValue('utilities')
+		await user.selectOptions(picker, 'other')
+		expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled()
+		await user.selectOptions(picker, 'utilities')
+		expect(onMove).not.toHaveBeenCalled()
+		await user.click(screen.getByRole('button', { name: 'Apply' }))
+		expect(onMove).toHaveBeenCalledWith(app.id, 'utilities')
+		expect(onClose).toHaveBeenCalledOnce()
+	})
 	it('loads details, runs information actions and toggles additional information', async () => {
 		const user = userEvent.setup()
 		const writeText = vi.fn().mockResolvedValue(undefined)
