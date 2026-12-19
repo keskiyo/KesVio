@@ -42,7 +42,8 @@ function decodeRecord(
 	if (!Array.isArray(record) || record.length < 7) return null
 	const [id, names, soloNames, publishers, families, executables, aliases] =
 		record
-	if (typeof strings[id] !== 'string') return null
+	const packageId = strings[id]
+	if (typeof packageId !== 'string') return null
 	const text = (indexes: number[]) =>
 		Array.isArray(indexes)
 			? indexes
@@ -54,7 +55,10 @@ function decodeRecord(
 	const anyOf: MatchClause[] = []
 	const publisherTokens = text(publishers)
 	const familyList = text(families)
-	const executableList = text(executables)
+	const executableList = text(executables).filter(
+		file =>
+			file !== 'aida64.exe' || !packageId.startsWith('FinalWire.AIDA64.'),
+	)
 	const nameList = text(names)
 	if (familyList.length > 0) anyOf.push({ packageFamily: familyList })
 	if (executableList.length > 0 && publisherTokens.length > 0)
@@ -83,7 +87,7 @@ function decodeRecord(
 	)
 		return null
 	return {
-		id: `winget:${strings[id]}`,
+		id: `winget:${packageId}`,
 		match: nameOnly.length > 0 ? { anyOf, nameOnly } : { anyOf },
 		aliases: decodedAliases,
 		source: 'external',

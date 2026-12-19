@@ -1,5 +1,6 @@
 import { isWithinOneEdit } from '../../../../shared/lib/searchQueryVariants'
 import { MIN_FUZZY_LENGTH, type SearchFields } from './searchFields'
+import type { PreparedQuery, QueryToken } from './query'
 import type { AliasConfidence } from './types'
 
 export const SEARCH_SCORE = {
@@ -23,11 +24,6 @@ export const SEARCH_SCORE = {
 } as const
 
 const MIN_SECONDARY_LENGTH = 3
-
-export interface QueryToken {
-	value: string
-	variants: string[]
-}
 
 const EXACT_ALIAS_SCORE: Record<AliasConfidence, number> = {
 	strong: SEARCH_SCORE.strongAliasExact,
@@ -94,19 +90,13 @@ function tokenScore(fields: SearchFields, token: QueryToken): number {
 	return 0
 }
 
-function phraseVariants(tokens: QueryToken[]): string[] {
-	const depth = Math.max(...tokens.map(token => token.variants.length))
-	const phrases: string[] = []
-	for (let index = 0; index < depth; index += 1)
-		phrases.push(
-			tokens.map(token => token.variants[index] ?? token.value).join(' '),
-		)
-	return phrases
-}
-
-function phraseScore(fields: SearchFields, tokens: QueryToken[]): number {
+function phraseScore(
+	fields: SearchFields,
+	variants: string[],
+	count: number,
+): number {
 	if (fields.phrases.length === 0) return 0
-	const variants = phraseVariants(tokens)
+
 	let best = 0
 	for (let index = 0; index < variants.length; index += 1) {
 		const phrase = variants[index]
@@ -119,7 +109,7 @@ function phraseScore(fields: SearchFields, tokens: QueryToken[]): number {
 					: 0
 			if (perToken === 0) continue
 			const total =
-				tokens.length * (perToken + variantBonus(index)) +
+				count * (perToken + variantBonus(index)) +
 				(exact ? SEARCH_SCORE.phraseBonus : 0)
 			if (total > best) best = total
 		}
@@ -127,7 +117,10 @@ function phraseScore(fields: SearchFields, tokens: QueryToken[]): number {
 	return best
 }
 
-export function scoreApp(fields: SearchFields, tokens: QueryToken[]): number {
+export function scoreApp(
+	fields: SearchFields,
+	{ tokens, phrases, purposes }: PreparedQuery,
+): number {
 	let total = 0
 	for (const token of tokens) {
 		const score = tokenScore(fields, token)
@@ -137,6 +130,11 @@ export function scoreApp(fields: SearchFields, tokens: QueryToken[]): number {
 		}
 		total += score
 	}
-	if (tokens.length === 1) return total
-	return Math.max(total, phraseScore(fields, tokens))
+	const direct =
+		tokens.length === 1
+			? total
+			: Math.max(total, phraseScore(fields, phrases, tokens.length))
+	if (direct || !fields.purposes || tokens.length === 0) return direct
+	for (const term of purposes) if (fields.purposes.has(term)) return 1
+	return 0
 }

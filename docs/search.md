@@ -87,8 +87,9 @@ Empty user categories are not rendered while a query is active. The command
 palette opened with an empty query lists favorites first, then the apps
 launched most through KesVio — launch count weighted by how recent the last
 launch was — then recently added applications
-(`src/widgets/catalog-content/lib/paletteSuggestions.ts`). Launch history never
-changes how a typed query ranks.
+(`src/widgets/catalog-content/lib/paletteSuggestions.ts`). In typed catalog and Quick launch results, local launch count (capped at 20) breaks equal scores before name length and alphabetical order. Pickers keep deterministic ordering independent of usage.
+
+Query tokens, phrase variants and purpose candidates are prepared once per ranking call. After normal matching, English and Russian purpose queries can add recognized applications at the bottom of the results. For example, `запись экрана` finds OBS Studio and `archiver` finds 7-Zip. Recognized printer names also contribute model terms such as `m428` and `hp428`. Auxiliary records and installers receive no extra terms. Purpose words can be reordered and one can be shortened to at least four characters. Each word must still be accounted for. A space or hyphen in a model query such as `hp-428` is optional.
 
 Quick launch loads missing icons for its current app results, including apps
 outside the open catalog view. Moving the pointer highlights a row. The

@@ -51,7 +51,38 @@ export function matchedKnownEntries(
 		const strength = matchKnownEntry(entry, facts)
 		if (strength !== 'none') matches.push({ entry, strength })
 	}
-	return matches
+	if (!facts.pathExecutable || matches.length < 2) return matches
+	const shared = matches.filter(
+		({ entry }) =>
+			entry.source === 'external' &&
+			entry.match.anyOf.some(
+				clause =>
+					'allOf' in clause &&
+					clause.allOf.some(
+						part =>
+							'executable' in part &&
+							part.executable.includes(
+								facts.pathExecutable ?? '',
+							),
+					),
+			),
+	)
+	if (shared.length < 2) return matches
+	const named = shared.filter(({ entry }) =>
+		entry.match.anyOf.some(
+			clause =>
+				'allOf' in clause &&
+				clause.allOf.some(
+					part =>
+						'name' in part &&
+						part.name.some(name => facts.names.includes(name)),
+				),
+		),
+	)
+	if (named.length !== 1) return matches
+	return matches.filter(
+		match => !shared.includes(match) || named.includes(match),
+	)
 }
 
 export function resolveSearchAliases(app: AppInfo): SearchAlias[] {

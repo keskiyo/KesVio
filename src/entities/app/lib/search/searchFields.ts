@@ -1,3 +1,4 @@
+import { purposeTerms } from './purpose'
 import type { AppInfo } from '../../model/app.types'
 import { knownPackageGeneration } from './knownPackageIndex'
 import { resolveSearchAliases } from './resolveSearchAliases'
@@ -7,6 +8,7 @@ export const MIN_FUZZY_LENGTH = 4
 export const MIN_STRONG_ALIAS_FUZZY_LENGTH = 5
 
 export interface SearchFields {
+	purposes?: ReadonlySet<string>
 	name: string
 	nameWords: string[]
 	product: string
@@ -42,6 +44,7 @@ export function fieldsFor(app: AppInfo): SearchFields {
 		if (alias.value.includes(' ')) phrases.push(alias)
 	}
 	const fields: SearchFields = {
+		purposes: purposeTerms(app),
 		name,
 		nameWords: name.split(/[\s\-_.()[\]]+/),
 		product,

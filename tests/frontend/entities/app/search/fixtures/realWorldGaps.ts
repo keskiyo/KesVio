@@ -26,6 +26,23 @@ export interface RealWorldGap {
 // paths trimmed to what the alias engine reads. Add a row before touching any rule.
 export const REAL_WORLD_GAPS: RealWorldGap[] = [
 	{
+		query: 'aida64business',
+		catalog: [
+			app({
+				id: 'extreme',
+				name: 'AIDA64 Extreme',
+				productName: 'AIDA64 Extreme',
+				publisher: 'FinalWire Ltd.',
+				originalFilename: 'aida64.exe',
+				path: String.raw`C:\Apps\AIDA64\aida64.exe`,
+			}),
+		],
+		expectedTop: null,
+		mustNotOwn: ['aida64-business', 'aida64business'],
+		classification: 'EXTERNAL_IDENTITY_FAILED',
+		why: 'Business and Extreme share a publisher and executable.',
+	},
+	{
 		query: 'windows sdk',
 		catalog: [
 			app({

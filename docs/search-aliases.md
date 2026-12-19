@@ -129,6 +129,13 @@ invalidates the entry — `searchFieldsCache.test.ts` pins that from both sides)
 | 2    | external known-package index (`search/generated/knownPackages.json`) | normal (weak when shared by two or three packages, or by name alone) | `packageFamily`; `executable` + `publisherContains`; `name` + `publisherContains`; a `nameOnly` fallback that grants weak when a specific, corpus-unique name matches without any corroborating evidence | generated from a pinned `microsoft/winget-pkgs` snapshot, governed by `knownPackageGovernance.test.ts` |
 | 3    | generated from the record (`generatedAliases.ts`)                    | normal (acronyms weak)                                               | the record itself                                                                                                                                                                                        | derived at resolve time                                                                                |
 
+When multiple external entries match the same launch executable, a unique exact catalog name (including the version-stripped form) breaks the tie. For example, Code::Blocks does not inherit the MinGW package aliases. Curated entries keep their priority.
+
+FinalWire ships multiple AIDA64 editions with the same publisher and
+`aida64.exe`. The external index decoder ignores that executable for these
+packages. The catalog name distinguishes the editions. The curated aliases
+`aida` and `aida64` still cover the family.
+
 The external index is built offline by `scripts/search-aliases/` from the
 manifests of [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs)
 (MIT licence; only `PackageIdentifier`, `PackageName`, `Publisher`, `Moniker`,

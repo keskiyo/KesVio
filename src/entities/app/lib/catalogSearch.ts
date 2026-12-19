@@ -1,42 +1,50 @@
 import type { AppInfo } from '../model/app.types'
+import { appIdentity } from './appIdentity'
+import type { AppLaunchStats } from './launchHistory'
 import type { CategoryDefinition } from '../../category'
-import { queryTokenVariants } from '../../../shared/lib/searchQueryVariants'
+import { prepareQuery } from './search/query'
 import { fieldsFor } from './search/searchFields'
-import { type QueryToken, scoreApp } from './search/scoring'
-
-function queryTokens(query: string): QueryToken[] {
-	return query
-		.trim()
-		.toLocaleLowerCase()
-		.split(/\s+/)
-		.filter(Boolean)
-		.map(value => ({ value, variants: queryTokenVariants(value) }))
-}
+import { scoreApp } from './search/scoring'
 
 export function filterAppsByQuery(apps: AppInfo[], query: string): AppInfo[] {
-	const tokens = queryTokens(query)
-	if (tokens.length === 0) return apps
-	return apps.filter(app => scoreApp(fieldsFor(app), tokens) > 0)
+	const prepared = prepareQuery(query)
+	if (prepared.tokens.length === 0) return apps
+	return apps.filter(app => scoreApp(fieldsFor(app), prepared) > 0)
 }
 
 interface ScoredApp {
 	app: AppInfo
 	score: number
+	uses: number
 }
 
 function compareRanked(left: ScoredApp, right: ScoredApp): number {
 	return (
 		right.score - left.score ||
+		right.uses - left.uses ||
 		left.app.name.length - right.app.name.length ||
 		left.app.name.localeCompare(right.app.name)
 	)
 }
 
-export function rankAppsByQuery(apps: AppInfo[], query: string): AppInfo[] {
-	const tokens = queryTokens(query)
-	if (tokens.length === 0) return apps
+function ranked(
+	app: AppInfo,
+	score: number,
+	stats?: AppLaunchStats,
+): ScoredApp {
+	const uses = score > 0 && stats ? (stats[appIdentity(app)]?.count ?? 0) : 0
+	return { app, score, uses: Math.min(uses, 20) }
+}
+
+export function rankAppsByQuery(
+	apps: AppInfo[],
+	query: string,
+	stats?: AppLaunchStats,
+): AppInfo[] {
+	const prepared = prepareQuery(query)
+	if (prepared.tokens.length === 0) return apps
 	return apps
-		.map(app => ({ app, score: scoreApp(fieldsFor(app), tokens) }))
+		.map(app => ranked(app, scoreApp(fieldsFor(app), prepared), stats))
 		.filter(entry => entry.score > 0)
 		.sort(compareRanked)
 		.map(entry => entry.app)
@@ -46,8 +54,9 @@ export function rankAppsByQueryAndCategory(
 	apps: AppInfo[],
 	query: string,
 	categories: CategoryDefinition[],
+	stats?: AppLaunchStats,
 ): AppInfo[] {
-	const ranked = rankAppsByQuery(apps, query)
+	const ranked = rankAppsByQuery(apps, query, stats)
 	const needle = query.trim().toLocaleLowerCase()
 	if (!needle) return ranked
 	const named = new Set(
@@ -71,15 +80,16 @@ export function rankAppsByQueryTop(
 	apps: AppInfo[],
 	query: string,
 	limit: number,
+	stats?: AppLaunchStats,
 ): AppInfo[] {
 	if (limit <= 0) return []
-	const tokens = queryTokens(query)
-	if (tokens.length === 0) return apps.slice(0, limit)
+	const prepared = prepareQuery(query)
+	if (prepared.tokens.length === 0) return apps.slice(0, limit)
 	const top: ScoredApp[] = []
 	for (const app of apps) {
-		const score = scoreApp(fieldsFor(app), tokens)
+		const score = scoreApp(fieldsFor(app), prepared)
 		if (score === 0) continue
-		const entry = { app, score }
+		const entry = ranked(app, score, stats)
 		if (top.length === limit && compareRanked(entry, top[limit - 1]) >= 0)
 			continue
 		let low = 0

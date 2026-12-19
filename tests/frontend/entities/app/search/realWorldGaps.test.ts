@@ -3,6 +3,7 @@ import { rankAppsByQuery } from '../../../../../src/entities/app/lib/catalogSear
 import { loadKnownPackageIndex } from '../../../../../src/entities/app/lib/search/knownPackageIndex'
 import { resolveSearchAliases } from '../../../../../src/entities/app/lib/search/resolveSearchAliases'
 import { REAL_WORLD_GAPS } from './fixtures/realWorldGaps'
+import { app, shortcut } from './fixtures/app'
 
 // The regression corpus of the search-gap workflow (docs/search-aliases.md, "Search gap triage").
 // Every row started as a reproduced real query; a row with expectedTop null pins a false
@@ -33,6 +34,32 @@ describe('real-world search gaps', () => {
 					` owns ${value}`,
 				).not.toContain(value)
 	})
+
+	it.each(['Business', 'Extreme', 'Engineer'])(
+		'keeps the %s alias on its own executable and shortcut',
+		edition => {
+			const records = [app, shortcut].flatMap(create =>
+				['Business', 'Extreme', 'Engineer', ''].map(label =>
+					create({
+						id: label || 'generic',
+						name: `AIDA64 ${label}`.trim(),
+						publisher: 'FinalWire Ltd.',
+						originalFilename: 'aida64.exe',
+						...(create === app && {
+							path: String.raw`C:\Apps\AIDA64\aida64.exe`,
+						}),
+					}),
+				),
+			)
+			for (const record of records) {
+				const aliases = resolveSearchAliases(record).map(a => a.value)
+				expect(aliases.includes(`aida64${edition.toLowerCase()}`)).toBe(
+					record.id === edition,
+				)
+				expect(aliases).toContain('aida')
+			}
+		},
+	)
 
 	it('never grants a strong alias to a record outside the curated dictionary', () => {
 		for (const gap of REAL_WORLD_GAPS)
