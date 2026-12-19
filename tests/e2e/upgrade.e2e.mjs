@@ -26,6 +26,54 @@ const current = process.env.KESVIO_E2E_APP ?? defaults.application
 const driver = process.env.KESVIO_E2E_DRIVER ?? defaults.nativeDriver
 const key = 'kesvio.preferences.v1'
 
+async function verifyFirstStarts(run) {
+	const folders = protectedFolders()
+	const before = folders.map(folderStamp)
+	for (const executable of [current, previous]) {
+		const candidate = executable === current
+		const workspace = prepareWorkspace(executable)
+		const data = candidate
+			? join(workspace.root, 'LocalAppData', 'keskiyo.kesvio', 'data')
+			: join(workspace.root, 'App', 'KesVioData', 'data')
+		try {
+			await run(
+				data,
+				async browser => {
+					assert.equal(
+						await browser.execute(() => document.title),
+						'KesVio',
+					)
+				},
+				workspace,
+			)
+			const after = folders.map(folderStamp)
+			if (candidate || before[1] !== 'absent') {
+				assert.deepEqual(after, before)
+			} else {
+				assert.deepEqual(after, [before[0], '0', before[2]])
+				assert.deepEqual(readdirSync(folders[1]), [])
+			}
+			console.log(
+				JSON.stringify({
+					firstStart: candidate ? 'candidate' : '0.6.1',
+					before,
+					after,
+				}),
+			)
+		} finally {
+			removeWorkspace(workspace)
+		}
+	}
+}
+
+function removeWorkspace(ws) {
+	if (
+		!process.env.KESVIO_E2E_KEEP &&
+		!otherKesVioProcesses().includes(ws.executable)
+	)
+		rmSync(ws.root, { recursive: true, force: true, maxRetries: 5 })
+}
+
 test('upgrade an isolated previous executable and reopen the same WebView2 profile', async () => {
 	assert.ok(
 		previous && existsSync(previous),
@@ -33,7 +81,6 @@ test('upgrade an isolated previous executable and reopen the same WebView2 profi
 	)
 	assert.ok(existsSync(current) && existsSync(driver))
 	assert.deepEqual(otherKesVioProcesses(), [])
-	const baseline = protectedFolders().map(folderStamp)
 	let originalId
 	const ws = prepareWorkspace(previous)
 	const old = join(ws.root, 'App', 'KesVioData', 'data')
@@ -84,15 +131,15 @@ test('upgrade an isolated previous executable and reopen the same WebView2 profi
 			assert.equal(prefs.appLaunchStats[originalId].count, 7)
 		}
 	}
-	async function run(folder, action) {
+	async function run(folder, action, workspace = ws) {
 		const socket = createServer()
 		await new Promise(resolve => socket.listen(0, '127.0.0.1', resolve))
 		const debugPort = socket.address().port
 		await new Promise(resolve => socket.close(resolve))
-		const app = spawn(ws.executable, [], {
+		const app = spawn(workspace.executable, [], {
 			env: {
 				...process.env,
-				...ws.environment,
+				...workspace.environment,
 				WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
 					'--remote-debugging-port=' + debugPort,
 			},
@@ -113,7 +160,9 @@ test('upgrade an isolated previous executable and reopen the same WebView2 profi
 				if (ready) break
 			}
 			assert.ok(ready, 'WebView2 debugger unavailable')
-			assert.ok(existsSync(ws.environment.WEBVIEW2_USER_DATA_FOLDER))
+			assert.ok(
+				existsSync(workspace.environment.WEBVIEW2_USER_DATA_FOLDER),
+			)
 			browser = await remote({
 				hostname: '127.0.0.1',
 				port,
@@ -163,6 +212,8 @@ test('upgrade an isolated previous executable and reopen the same WebView2 profi
 	}
 	try {
 		await delay(1000)
+		await verifyFirstStarts(run)
+		const baseline = protectedFolders().map(folderStamp)
 		await run(old, async browser => {
 			expectedApps = fixtureApps(old)
 			assert.equal(expectedApps.length, 2)
@@ -331,10 +382,6 @@ test('upgrade an isolated previous executable and reopen the same WebView2 profi
 		assert.deepEqual(protectedFolders().map(folderStamp), baseline)
 	} finally {
 		service.kill()
-		if (
-			!process.env.KESVIO_E2E_KEEP &&
-			!otherKesVioProcesses().includes(ws.executable)
-		)
-			rmSync(ws.root, { recursive: true, force: true, maxRetries: 5 })
+		removeWorkspace(ws)
 	}
 })
