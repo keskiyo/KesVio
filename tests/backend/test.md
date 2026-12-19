@@ -1,5 +1,7 @@
 # Backend test map
 
+`catalog/classify/recovery/tests.rs` checks the unresolved-category pass, print and scanner applications, negative matches, packaging and component inheritance. The regular Rust CI suite runs this matrix alongside the original category and golden fixtures.
+
 The Rust backend has no external integration-test crate. Tests live next to the
 modules they exercise in `#[cfg(test)]` blocks so they can validate private and
 `pub(crate)` behaviour without widening production APIs.
@@ -24,12 +26,11 @@ src-tauri/Cargo.toml` is the count, and the script at the end prints the
   and `storage/cache/` proves the cumulative cache migrations preserve supported
   documents through schema 12 while dropping the legacy stored command
   without touching the flag. The schema 12 coverage also checks cache identity
-  stability when metadata arrives after a scan. Moving every store beside the executable added
-  `paths/`, where `portable.rs` proves that a root is created and probed once and
-  adopted without probing afterwards, that a debug build creates none, and that
-  an occupied name is declined; `adopt.rs` proves the one-way copy never refills
-  a destination that already exists; and `mod.rs` proves an unmanaged or
-  unresolved location defers to the Tauri per-user folder.
+  stability when metadata arrives after a scan. Storage selection lives in
+  `paths/`. Layout tests exercise exclusive access, cold starts, recovery
+  and protection against incompatible data. Profile tests verify test workspace
+  selection. Migration tests cover source locks, retries and backup preservation.
+  `adopt.rs` covers retired files.
   `catalog/platform_kind.rs` maps a source or its Battle.net evidence to the
   badge the card shows. Several modules became directories and carry their
   cases in a `tests.rs` beside the code: `catalog/dedup/merge/`,
@@ -224,7 +225,7 @@ the marker split reads `DiskInfo64A`, `gpushark_x64` and `wish86` and leaves
 `scan/incremental/mod.rs` proves that a
 directory record reused from the index takes its display name from the current
 naming rules rather than from the name cached with it, without reading the
-executable again, and that the rebuilt index carries the corrected name.
+executable again, and that the rebuilt index carries the corrected name. A nested 128-app fixture compares IDs and paths after warm reuse and after replacing a subdirectory against a forced scan.
 
 Classification is proved by the fixture corpus rather than by hand-written
 cases, so a new rule is a data change with a named record behind it.
@@ -267,7 +268,7 @@ corpus entry can pin down on its own.
 - [`catalog/scan/hydration/queue.rs`](../../src-tauri/src/catalog/scan/hydration/queue.rs)
 - [`catalog/scan/hydration/sources.rs`](../../src-tauri/src/catalog/scan/hydration/sources.rs)
 - [`catalog/scan/incremental/mod.rs`](../../src-tauri/src/catalog/scan/incremental/mod.rs)
-- [`catalog/scan/incremental/walk.rs`](../../src-tauri/src/catalog/scan/incremental/walk.rs)
+- [`catalog/scan/incremental/directory.rs`](../../src-tauri/src/catalog/scan/incremental/directory.rs)
 - [`catalog/scan/settings.rs`](../../src-tauri/src/catalog/scan/settings.rs)
 - [`catalog/sources/installer_cache.rs`](../../src-tauri/src/catalog/sources/installer_cache.rs)
 - [`catalog/sources/portable.rs`](../../src-tauri/src/catalog/sources/portable.rs)
@@ -376,8 +377,7 @@ without a close, the tray menu never receives more entries than it shows nor
 a label it cannot render, a tray search click raised before the interface
 listened is honoured once, the diagnostics export stays well-formed and bounded,
 autostart hides only after tray setup succeeds, an exact `--autostart` argument
-is required, and every store beside the executable is created, adopted and
-declined by the rules `paths/` names.
+is required, and storage preparation precedes opening the catalog.
 
 - [`app_state/catalog_memory.rs`](../../src-tauri/src/app_state/catalog_memory.rs)
 - [`app_state/catalog_generation.rs`](../../src-tauri/src/app_state/catalog_generation.rs)
@@ -390,6 +390,7 @@ declined by the rules `paths/` names.
 - [`commands/details.rs`](../../src-tauri/src/commands/details.rs)
 - [`commands/diagnostics.rs`](../../src-tauri/src/commands/diagnostics.rs)
 - [`commands/icons.rs`](../../src-tauri/src/commands/icons.rs)
+- [`commands/launch/feedback.rs`](../../src-tauri/src/commands/launch/feedback.rs) covers unconfirmed input idle and launch request correlation.
 - [`commands/launch.rs`](../../src-tauri/src/commands/launch.rs)
 - [`commands/mod.rs`](../../src-tauri/src/commands/mod.rs)
 - [`commands/settings.rs`](../../src-tauri/src/commands/settings.rs)
@@ -418,8 +419,14 @@ declined by the rules `paths/` names.
 - [`lifecycle/window_state/mod.rs`](../../src-tauri/src/lifecycle/window_state/mod.rs), [`window_state/geometry.rs`](../../src-tauri/src/lifecycle/window_state/geometry.rs) and [`window_state/store.rs`](../../src-tauri/src/lifecycle/window_state/store.rs)
 - [`lifecycle/window_state/tests.rs`](../../src-tauri/src/lifecycle/window_state/tests.rs), [`window_state/store/tests.rs`](../../src-tauri/src/lifecycle/window_state/store/tests.rs) and [`window_state/writer/tests.rs`](../../src-tauri/src/lifecycle/window_state/writer/tests.rs)
 - [`paths/adopt.rs`](../../src-tauri/src/paths/adopt.rs)
-- [`paths/mod.rs`](../../src-tauri/src/paths/mod.rs)
-- [`paths/portable.rs`](../../src-tauri/src/paths/portable.rs)
+- [`paths/migration/tests.rs`](../../src-tauri/src/paths/migration/tests.rs)
+- [`paths/migration/interruption.rs`](../../src-tauri/src/paths/migration/interruption.rs)
+- [`paths/layout/tests.rs`](../../src-tauri/src/paths/layout/tests.rs)
+- [`paths/layout/isolation.rs`](../../src-tauri/src/paths/layout/isolation.rs)
+- [`paths/tests.rs`](../../src-tauri/src/paths/tests.rs)
+- [`commands/browser_cache.rs`](../../src-tauri/src/commands/browser_cache.rs)
+- [`paths/layout/tests.rs`](../../src-tauri/src/paths/layout/tests.rs)
+- [`paths/profile.rs`](../../src-tauri/src/paths/profile.rs)
 
 ## Refreshing this map
 

@@ -71,7 +71,7 @@ async function openNavigationItem(label) {
 		reverse: true,
 		timeout: 5_000,
 	})
-	const selector = `nav[aria-label="App navigation"] button[title="${label}"]`
+	const selector = `nav[aria-label="App navigation"] button[aria-label="${label}"], nav[aria-label="App navigation"] button[aria-label^="${label} "]`
 	if (!(await (await browser.$(selector)).isDisplayed()))
 		await (await browser.$('button[aria-label="Open navigation"]')).click()
 	const item = await browser.$(selector)
@@ -172,8 +172,8 @@ describe('KesVio desktop smoke', () => {
 						readFileSync(
 							join(
 								workspace.root,
-								'App',
-								'KesVioData',
+								'LocalAppData',
+								'keskiyo.kesvio',
 								'data',
 								'apps-cache.json',
 							),
@@ -273,6 +273,31 @@ describe('KesVio desktop smoke', () => {
 			'[role="group"][aria-label="Global shortcut"]',
 		)
 		assert.match(await binding.getText(), /\w\+\w/)
+	})
+
+	it('clears only browser cache and keeps local storage', async () => {
+		const button = await browser.$('button=Clear browser cache')
+		await button.scrollIntoView()
+		await browser.execute(() =>
+			localStorage.setItem('kesvio-e2e-sentinel', 'keep'),
+		)
+		await button.click()
+		await browser.waitUntil(
+			() =>
+				browser.execute(() =>
+					document.body.innerText.includes('Cleanup completed.'),
+				),
+			{ timeout: 25000 },
+		)
+		assert.equal(
+			await browser.execute(() =>
+				localStorage.getItem('kesvio-e2e-sentinel'),
+			),
+			'keep',
+		)
+		await browser.execute(() =>
+			localStorage.removeItem('kesvio-e2e-sentinel'),
+		)
 	})
 
 	it('restores Settings scroll with Back and returns to the top without moving the toolbar', async () => {
@@ -429,13 +454,23 @@ describe('KesVio desktop smoke', () => {
 				timeoutMsg: 'Catalog search did not receive focus from More',
 			},
 		)
-		await (await browser.$('button[aria-label="Filters"]')).click()
+		const funnel = await browser.$('button[aria-label="Filters"]')
+		assert.equal(await funnel.isExisting(), false)
+		const search = await browser.$('input[placeholder="Search apps…"]')
+		await search.setValue('test')
+		await funnel.waitForDisplayed({ timeout: 5000 })
+		await funnel.click()
 		const filters = await browser.$(
 			'[role="dialog"][aria-labelledby="saved-filters-title"]',
 		)
 		await filters.waitForDisplayed({ timeout: 5_000 })
 		await browser.keys(['Escape'])
 		await filters.waitForDisplayed({ reverse: true, timeout: 5_000 })
+		await search.click()
+		await browser.keys(['Control', 'a'])
+		await browser.keys('Backspace')
+		assert.equal(await search.getValue(), '')
+		await funnel.waitForDisplayed({ reverse: true, timeout: 5000 })
 		await (await browser.$('button[aria-label="Go back"]')).click()
 		await (
 			await browser.$('button[aria-label="Search catalog"]')
@@ -547,7 +582,22 @@ describe('KesVio desktop smoke', () => {
 				const scenarios = document
 					.querySelector('button[aria-label^="Scenarios"]')
 					.getBoundingClientRect()
+				const cards = Array.from(
+					document.querySelectorAll(
+						'[aria-labelledby="more-catalog-title"] > div > section',
+					),
+					card => card.getBoundingClientRect(),
+				)
 				return {
+					stackedIndependently:
+						cards.length === 4 &&
+						cards.slice(0, 2).every((card, index) => {
+							const next = cards[index + 2]
+							const gap = next.top - card.bottom
+							return (
+								next.left === card.left && gap >= 0 && gap <= 16
+							)
+						}),
 					maintenance:
 						left.top === right.top &&
 						left.right <= right.left &&
@@ -558,7 +608,11 @@ describe('KesVio desktop smoke', () => {
 						scenarios.right <= panel.right,
 				}
 			})
-			assert.deepEqual(columns, { maintenance: true, catalog: true })
+			assert.deepEqual(columns, {
+				maintenance: true,
+				catalog: true,
+				stackedIndependently: true,
+			})
 		} finally {
 			await browser.setWindowSize(original.width, original.height)
 		}

@@ -53,7 +53,7 @@ export function prepareWorkspace(application) {
 	const dataDirectory = join(appDirectory, 'KesVioData', 'data')
 	const fixtureDirectory = join(root, 'Fixtures', 'Portable')
 	mkdirSync(dataDirectory, { recursive: true })
-	mkdirSync(join(appDirectory, 'KesVioData', 'logs'), { recursive: true })
+	mkdirSync(join(root, 'LocalAppData'), { recursive: true })
 	const executable = join(appDirectory, basename(application))
 	copyFileSync(application, executable)
 	for (const [folder, name, source] of FIXTURES) {
@@ -82,6 +82,7 @@ export function prepareWorkspace(application) {
 		root,
 		executable,
 		environment: {
+			KESVIO_TEST_WORKSPACE: root,
 			WEBVIEW2_USER_DATA_FOLDER: join(root, 'WebView2'),
 			LOCALAPPDATA: join(root, 'LocalAppData'),
 		},

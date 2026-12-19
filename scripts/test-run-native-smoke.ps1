@@ -13,7 +13,9 @@ $source = [IO.File]::ReadAllText($smokePath, [Text.Encoding]::UTF8)
 # the per-user stores solely to prove they were left alone.
 foreach ($requiredPattern in @(
   '\$workspace = Join-Path \$WorkspaceRoot \$stamp',
-  '\$dataRoot = Join-Path \$appDirectory "KesVioData"',
+  '\$legacyData = Join-Path \$appDirectory "KesVioData\\data"',
+  '\$dataRoot = Join-Path \$workspace "LocalAppData\\keskiyo\.kesvio"',
+  'Add-Result -Step "verified migration marker"',
   'if \(-not \$livePath\.StartsWith\(\$appDirectory, \[StringComparison\]::OrdinalIgnoreCase\)\) \{\s*throw "Refusing to stop a process outside the smoke workspace"',
   'Remove-Item -LiteralPath \$workspace -Recurse -Force',
   'perUserData = Join-Path \$env:APPDATA "keskiyo\.kesvio"',

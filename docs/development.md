@@ -105,8 +105,8 @@ installer and application `FileVersion` and `ProductVersion` with that value.
 The [Windows integration and updates](desktop-operations.md#windows-integration-and-updates)
 section describes the setup and update screens.
 
-A passing unit suite does not replace native smoke or the reference-machine
-soak. A blocked executable leaves native verification incomplete even when its
+Run native smoke in addition to the unit suite. Use the reference-machine
+soak for extended diagnostics when included in the release plan. A blocked executable leaves native verification incomplete even when its
 installer was bundled. A local build without the updater signature is not a
 publishable release. Retain the failing command and the exact artifact hash;
 do not reuse a scan verdict from another build or change security settings to
@@ -125,6 +125,9 @@ cargo test --manifest-path src-tauri/Cargo.toml
 
 `CI Verify` (`verify.yml`) runs on pull requests and `master`:
 
+- Windows upgrade from 0.6.1 and rollback using an isolated profile, as described
+  under [Storage release checks](#storage-release-checks).
+
 - frontend: `npm ci`, lint, formatting check, typecheck, coverage test run,
   production build and the entry bundle budget (`npm run verify:bundle`: the
   module entry named in `dist/index.html` must stay within 600 kB; lazy page
@@ -136,6 +139,24 @@ cargo test --manifest-path src-tauri/Cargo.toml
   tests, dependency audit gates and the third-party license gate, including
   updater-signature fixtures, and the safety contract of the native smoke
   harness.
+
+The frontend suite includes `tests/frontend/entities/app/search/catalogQuality.test.ts` for direct hits, function and model queries, editions and launch-count ties. The backend runs `src-tauri/src/catalog/classify/recovery/tests.rs` for classification regressions. Each labeled case must pass. These fixtures measure known examples, not population accuracy.
+
+### Storage release checks
+
+For each release compare the installer destination, effective data and log roots, WebView2 profile and origin, migration versions and uninstall actions with the previous published build. Record the comparison against the candidate commit and installer SHA-256. Include a restart with saved preferences and a check that a normal update keeps them. Apply the [storage change policy](ipc-and-data.md#storage-change-policy).
+
+When any of these contracts changes, run the following in disposable Windows profiles with synthetic records. Keep the result of each case, Windows and WebView2 versions, package hashes and sanitized before/after inventories. Distinguish an installed update from a test that launches a copied executable.
+
+| Case                                    | Required evidence                                                                                                                                               |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Clean install, default and custom paths | Expected files after two starts, no unplanned writes outside the declared roots.                                                                                |
+| Previous stable to candidate            | Installer and updater routes preserve the chosen install path, startup choice, preferences, backups, history, catalog metadata, scan settings and shortcut.     |
+| Interrupted migration                   | A retry after each interrupted phase converges to the same data. Conflicting, unreadable or newer records remain recoverable.                                   |
+| Isolation                               | A second account, a developer run and an unrelated sentinel outside the root remain unchanged. Test a redirected directory and a read-only source.              |
+| Maintenance and uninstall               | Verify cache cleanup, update, uninstall with retention, explicit deletion and reinstall independently. Reinstall after deletion must not revive discarded data. |
+
+Record failures and untested routes explicitly. Data loss, cross-user access, writes outside the agreed roots or an unverified recovery path block a storage change. Keep the current shipped behavior documented until its replacement passes these checks.
 
 ### Documentation gate
 
@@ -166,11 +187,10 @@ exits 0 checks nothing.
 `cargo build --release --features tauri/custom-protocol` binary; a plain
 `cargo build` binary is a dev-mode build that expects the Vite dev server). It
 copies the executable into `%TEMP%\kesvio-smoke\<stamp>\App`, pre-creates
-`KesVioData\data` and `KesVioData\logs` beside it so the portable data root is
-adopted and nothing under the user's profile is written, seeds an empty
+`KesVioData\data` to simulate an older installation, seeds an empty
 catalog so the interface requests the ordinary startup scan, points the scan
 settings at a fixture folder of copied System32 executables, and then proves
-state from the log and the cache: the data folder beside the executable, the
+state from the log and the cache: the migrated data folder in the isolated local profile, the
 tray icon, the volume watcher, a published generation with fixture records and
 a `portable` snapshot, a visible `KesVio` window that `WM_CLOSE` hides while
 the process lives, a second launch that exits and is forwarded to the first
@@ -190,6 +210,25 @@ Evidence is written to `.1localDocuments/native-smoke-<stamp>.json`. It stops
 only the process it started, after checking its path lies in the workspace,
 and deletes only that workspace; `scripts/test-run-native-smoke.ps1` holds it
 to that. The installer, the signed update and tray clicks remain manual.
+
+In CI, `scripts/test-upgrade-baseline.ps1` checks the pinned SHA256 digests of
+the public 0.6.1 installer and extracted executable. It uses 7-Zip and a
+Microsoft-signed WebDriver matching the installed WebView2 build. A missing
+or mismatched prerequisite fails the job. The candidate is built without
+packaging or signing. When changing the baseline, verify both hashes and
+update the job label and migration assertions together.
+
+The upgrade check uses a trusted previous executable at `KESVIO_PREVIOUS_APP`,
+the candidate at `KESVIO_E2E_APP` and a matching `KESVIO_E2E_DRIVER`.
+Run `node --test tests/e2e/upgrade.e2e.mjs` with KesVio closed. It uses a temporary
+WebView2 profile, checks primary and backup preferences, replaces only the copied
+executable and reopens it ten times. Each restart samples private bytes, icon count
+and document size after a refresh. It compares both portable fixtures by ID
+and path, plus custom category assignments, saved filters, launch history,
+favorites, scenarios and tray pins. The test switches back to the previous EXE,
+then reopens the candidate. It checks shared preferences and compares the inactive
+version's documents byte for byte. The isolated run bypasses interactive source
+selection and does not exercise NSIS or signature checks.
 
 ### Desktop E2E smoke
 
@@ -237,6 +276,8 @@ as one `KESVIO_PERF` JSON line, release profile by default) and
 catalog), and writes `.1localDocuments/perf/perf-<stamp>.json`. Bench files
 under `tests/perf/` are never part of `npm test` and assert no threshold; a
 regression is judged by comparing artifacts of the same profile and machine.
+The separate warm-search test checks top-eight parity and a coarse time limit during normal tests. In PowerShell, set `$env:KESVIO_SEARCH_BUDGET='1'` and run `npm test -- tests/frontend/entities/app/search/searchPerformance.test.ts` in isolation for p95 limits of 10, 25, 50 and 100 ms at 500, 2000, 5000 and 10000 synthetic records. Remove the environment variable before parallel runs. This measures ranking only.
+
 The log line `Frontend ready: N ms after the window was prepared` is the
 clock for the native cached-startup measurement.
 

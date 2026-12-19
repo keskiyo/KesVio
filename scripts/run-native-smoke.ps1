@@ -56,7 +56,8 @@ $evidenceDirectory = Join-Path $repoRoot ".1localDocuments"
 $stamp = [DateTime]::UtcNow.ToString("yyyyMMdd-HHmmss")
 $workspace = Join-Path $WorkspaceRoot $stamp
 $appDirectory = Join-Path $workspace "App"
-$dataRoot = Join-Path $appDirectory "KesVioData"
+$legacyData = Join-Path $appDirectory "KesVioData\data"
+$dataRoot = Join-Path $workspace "LocalAppData\keskiyo.kesvio"
 $dataDirectory = Join-Path $dataRoot "data"
 $logDirectory = Join-Path $dataRoot "logs"
 $fixtureDirectory = Join-Path $workspace "Fixtures\Portable"
@@ -212,7 +213,7 @@ foreach ($entry in $protectedFolders.GetEnumerator()) {
   $baseline[$entry.Key] = Get-FolderStamp -Path $entry.Value
 }
 
-[IO.Directory]::CreateDirectory($dataDirectory) | Out-Null
+[IO.Directory]::CreateDirectory($legacyData) | Out-Null
 [IO.Directory]::CreateDirectory($logDirectory) | Out-Null
 Copy-Item -LiteralPath $executable -Destination (Join-Path $appDirectory ([IO.Path]::GetFileName($executable)))
 $smokeExecutable = Join-Path $appDirectory ([IO.Path]::GetFileName($executable))
@@ -243,10 +244,10 @@ $settings = [ordered]@{
   catalogTargetAvailabilityV1 = $true
   catalogPortableFingerprintV1 = $true
 }
-[IO.File]::WriteAllText((Join-Path $dataDirectory "scan-settings.json"), ($settings | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))
+[IO.File]::WriteAllText((Join-Path $legacyData "scan-settings.json"), ($settings | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))
 # A profile with no catalog waits for the user's explicit first scan; an empty published catalog
 # is what makes the interface request the ordinary startup scan on its own.
-[IO.File]::WriteAllText((Join-Path $dataDirectory "apps-cache.json"), '{"schemaVersion":11,"generation":0,"apps":[]}', [Text.UTF8Encoding]::new($false))
+[IO.File]::WriteAllText((Join-Path $legacyData "apps-cache.json"), '{"schemaVersion":11,"generation":0,"apps":[]}', [Text.UTF8Encoding]::new($false))
 
 $startedAt = [DateTime]::UtcNow
 $exitCode = 1
@@ -259,7 +260,8 @@ try {
   }
   $text = Wait-LogLine -Pattern "Scan finished: mode=startup" -TimeoutSeconds $StartupTimeoutSeconds
   $dataLine = [regex]::Match($text, "Data folder: ([^\r\n]+)")
-  Add-Result -Step "data folder beside the executable" -Passed ($dataLine.Success -and $dataLine.Groups[1].Value.Trim().Equals($dataDirectory, [StringComparison]::OrdinalIgnoreCase)) -Detail ($(if ($dataLine.Success) { $dataLine.Groups[1].Value.Trim() } else { "no Data folder line" }))
+  Add-Result -Step "verified migration marker" -Passed (Test-Path -LiteralPath (Join-Path $dataDirectory "layout.json")) -Detail "local data"
+  Add-Result -Step "data folder inside isolated local profile" -Passed ($dataLine.Success -and $dataLine.Groups[1].Value.Trim().Equals($dataDirectory, [StringComparison]::OrdinalIgnoreCase)) -Detail ($(if ($dataLine.Success) { $dataLine.Groups[1].Value.Trim() } else { "no Data folder line" }))
   Add-Result -Step "tray icon created" -Passed ($text -match "Tray icon created: id=kesvio") -Detail "log reports the tray icon"
   Add-Result -Step "volume watcher started" -Passed ($text -match "Volume watcher started") -Detail "log reports the watcher"
   $profileFiles = @(Get-ChildItem -LiteralPath $webViewProfile -Recurse -File -ErrorAction SilentlyContinue).Count
