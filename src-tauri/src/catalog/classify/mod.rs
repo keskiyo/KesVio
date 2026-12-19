@@ -1,3 +1,5 @@
+mod recovery;
+pub(super) use recovery::classify_unresolved;
 mod score;
 mod signals;
 mod tables;

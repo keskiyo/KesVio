@@ -185,9 +185,10 @@ pub(crate) fn retain_present_targets(
 
 pub(crate) fn attach_category_reasons(apps: &mut [AppInfo]) {
     let associations = machine::Associations::current();
-    for app in apps {
+    for app in apps.iter_mut() {
         app.category_reasons = classify::category_reasons(app, &associations);
     }
+    classify::classify_unresolved(apps);
 }
 
 fn legacy_target_is_present(app: &AppInfo) -> bool {

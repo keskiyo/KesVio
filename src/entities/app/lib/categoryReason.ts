@@ -1,4 +1,5 @@
 const FIELD_LABELS: Record<string, string> = {
+	association: 'registered file association',
 	name: 'display name',
 	product: 'product name',
 	exe: 'executable',
@@ -9,6 +10,11 @@ const FIELD_LABELS: Record<string, string> = {
 }
 
 const STANDALONE_LABELS: Record<string, string> = {
+	'rule=device-utility': 'Device maker and printer or scanner features match',
+	'rule=known-product': 'Recognized product name or executable',
+	'rule=product-component':
+		'Same product, publisher and folder as the main app',
+	'rule=possible-device': 'Device tool name without a confirmed manufacturer',
 	'user=category': 'Category chosen by you',
 	'source=steam': 'Installed through Steam',
 	'rule=wsl-start-app': 'A WSL distribution',

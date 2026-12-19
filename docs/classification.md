@@ -209,6 +209,14 @@ Prefer deterministic generic evidence over a growing table of product names. Mac
 
 Artifact, visibility, and category decisions remain separate even when one UI view presents them together. Drive-root grouping is a presentation override owned by catalog selection, not a rewrite of the backend classifier.
 
+## Unresolved records
+
+After deduplication and visibility decisions, `catalog/classify/recovery.rs` revisits only Other. The main ranking, identifiers, visibility and user overrides are unchanged. Existing cache entries receive these rules on the next scan.
+
+Specific product names, a publisher paired with a name, or a confirmed executable can identify an application. Shared SFX packaging metadata does not identify a product. For print and scan utilities the fallback counts a manufacturer once (35), a device family once (45) and a function or service once (40). It requires at least 75 points and either a manufacturer or a device family with a matching function. Matching uses complete words. Antivirus, network scanner and virtual printer names are excluded. A generic printer utility can stay in Other with a suggestion.
+
+Only an auxiliary product component can inherit a category. The executable folder, publisher and product must agree with a primary application. Ambiguous parents, generic packaging and missing metadata do not qualify. No files are opened and no additional sources are scanned.
+
 ## Related documentation
 
 - [Catalog](catalog.md)
