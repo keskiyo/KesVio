@@ -66,6 +66,27 @@ describe('useUpdater', () => {
 		expect(check).toHaveBeenCalledTimes(1)
 	})
 
+	it('checks on return only when due and enabled', async () => {
+		check.mockResolvedValue(null)
+		const key = 'kesvio.last-update-check'
+		localStorage.setItem(key, String(Date.now()))
+		const view = renderHook(() => useUpdater())
+		const focus = () =>
+			act(async () => {
+				window.dispatchEvent(new Event('focus'))
+			})
+		await focus()
+		expect(check).not.toHaveBeenCalled()
+		localStorage.setItem(key, '1')
+		await focus()
+		await focus()
+		expect(check).toHaveBeenCalledOnce()
+		act(() => view.result.current.setAutomaticChecks(false))
+		localStorage.setItem(key, '1')
+		await focus()
+		expect(check).toHaveBeenCalledOnce()
+		view.unmount()
+	})
 	it('checks again once the interval has passed', async () => {
 		check.mockResolvedValue(null)
 		const stale = Date.now() - 5 * 60 * 60 * 1000

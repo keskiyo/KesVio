@@ -84,14 +84,19 @@ export function useUpdateCheck(
 	)
 
 	useEffect(() => {
-		if (!autoCheck || !automaticChecks || !automaticCheckIsDue(Date.now()))
-			return
+		if (!autoCheck || !automaticChecks) return
 		let active = true
-		void requestCheck(false, () => active)
+		function checkIfDue() {
+			if (!resource.get() && automaticCheckIsDue(Date.now()))
+				void requestCheck(false, () => active)
+		}
+		checkIfDue()
+		window.addEventListener('focus', checkIfDue)
 		return () => {
 			active = false
+			window.removeEventListener('focus', checkIfDue)
 		}
-	}, [autoCheck, automaticChecks, requestCheck])
+	}, [autoCheck, automaticChecks, requestCheck, resource])
 
 	const checkNow = useCallback(() => requestCheck(true), [requestCheck])
 	const setAutomaticChecks = useCallback((enabled: boolean) => {
