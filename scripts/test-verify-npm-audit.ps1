@@ -76,11 +76,32 @@ try {
   if ((Invoke-Gate -AuditJsonPath $clean -ExceptionsPath $noExceptions -Today "2026-07-31") -ne 0) {
     throw "Clean audit was rejected"
   }
+  foreach ($invalid in @(
+    @{ error = @{ code = "E503" } }
+    @{ error = @{ code = "E503" }; vulnerabilities = @{} }
+    @{ metadata = @{} }
+    @{ vulnerabilities = $null }
+    @{ vulnerabilities = @() }
+    @{ vulnerabilities = @{ example = @{ severity = "high" } } }
+  )) {
+    $invalidPath = Write-Fixture -Name "invalid.json" -Content $invalid
+    if ((Invoke-Gate -AuditJsonPath $invalidPath -ExceptionsPath $noExceptions -Today "2026-07-31") -eq 0) {
+      throw "Invalid npm audit response was accepted: $(Get-Content $invalidPath -Raw)"
+    }
+  }
   if ((Invoke-Gate -AuditJsonPath $high -ExceptionsPath $noExceptions -Today "2026-07-31") -eq 0) {
     throw "Undocumented high advisory was accepted"
   }
   if ((Invoke-Gate -AuditJsonPath $high -ExceptionsPath $current -Today "2026-07-31") -ne 0) {
     throw "Documented, unexpired exception was rejected"
+  }
+  foreach ($field in @('package', 'severity')) {
+    $different = New-Exception -Advisory "GHSA-aaaa-bbbb-cccc" -ReviewBy "2026-12-31"
+    $different[$field] = if ($field -eq 'package') { 'another-tool' } else { 'moderate' }
+    $differentPath = Write-Fixture -Name "different.json" -Content @{ exceptions = @($different) }
+    if ((Invoke-Gate -AuditJsonPath $high -ExceptionsPath $differentPath -Today "2026-07-31") -eq 0) {
+      throw "Exception was accepted for a different $field"
+    }
   }
   if ((Invoke-Gate -AuditJsonPath $high -ExceptionsPath $expired -Today "2026-07-31") -eq 0) {
     throw "Expired exception was accepted"

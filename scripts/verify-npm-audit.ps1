@@ -29,18 +29,30 @@ if ($AuditJsonPath) {
   $previous = $ErrorActionPreference
   $ErrorActionPreference = "Continue"
   $auditText = (& npm audit --json 2>$null) -join "`n"
+  $auditExit = $LASTEXITCODE
   $ErrorActionPreference = $previous
+  if ($auditExit -notin @(0, 1)) {
+    throw "npm audit exited with code $auditExit"
+  }
 }
 if (-not $auditText.Trim()) {
   throw "npm audit produced no output"
 }
 $audit = $auditText | ConvertFrom-Json
+if (-not $auditText.TrimStart().StartsWith('{') -or
+    $audit.PSObject.Properties.Name -contains 'error' -or
+    $audit.vulnerabilities -isnot [pscustomobject]) {
+  throw "Invalid npm audit response: expected a vulnerabilities object and no error"
+}
 
 # `via` holds either a dependency name (an indirect entry that repeats a downstream advisory) or
 # the advisory object itself. Only the objects carry a GHSA identifier, so only they are reported.
 $reported = @{}
-if ($audit.PSObject.Properties.Name -contains 'vulnerabilities' -and $audit.vulnerabilities) {
+if ($audit.vulnerabilities) {
   foreach ($entry in $audit.vulnerabilities.PSObject.Properties) {
+    if ($entry.Value.via -isnot [array] -or $entry.Value.via.Count -eq 0) {
+      throw "Invalid npm audit entry for $($entry.Name): missing advisory chain"
+    }
     foreach ($via in @($entry.Value.via)) {
       if ($via -is [string]) {
         continue
@@ -89,6 +101,9 @@ foreach ($exception in $exceptions) {
   }
   if (-not $reported.ContainsKey($exception.advisory)) {
     $failures.Add("Exception '$($exception.advisory)' no longer matches any reported advisory; remove it")
+  } elseif ($reported[$exception.advisory].Package -cne $exception.package -or
+            $reported[$exception.advisory].Severity -cne $exception.severity) {
+    $failures.Add("Exception '$($exception.advisory)' does not match the reported package and severity")
   }
 }
 

@@ -1,4 +1,35 @@
 {
-	"$comment": "Temporary, reviewed exceptions for scripts/verify-npm-audit.ps1. Runtime dependencies are never eligible: they are gated separately by `npm audit --omit=dev --audit-level=high`, which accepts no exceptions. An entry that no longer matches a reported advisory, or whose reviewBy date has passed, fails the gate. The list is empty because the tree is clean — that is the intended steady state, not a placeholder.",
-	"exceptions": []
+	"$comment": "Temporary development-only exceptions reviewed on 2026-12-26. The separate runtime audit accepts no exceptions. Remove each entry when its advisory disappears.",
+	"exceptions": [
+		{
+			"advisory": "GHSA-67qx-9g9r-35qr",
+			"package": "domutils",
+			"severity": "high",
+			"chain": "webdriverio@10.1.0 > cheerio@1.2.0 > domutils@3.2.2",
+			"reason": "Nested feed items can amplify memory use in getFeed. KesVio uses WebdriverIO for isolated local smoke and upgrade fixtures, with no external feed input. This package is absent from the runtime tree.",
+			"owner": "keskiyo",
+			"reviewBy": "2027-01-09",
+			"remediation": "Recheck the Cheerio dependency range and adopt a compatible test stack resolving domutils >=4.1.0. Remove this exception and rerun the audit and WebdriverIO fixtures."
+		},
+		{
+			"advisory": "GHSA-42h4-gpjh-8xhf",
+			"package": "domutils",
+			"severity": "high",
+			"chain": "webdriverio@10.1.0 > cheerio@1.2.0 (including cheerio-select, css-select and htmlparser2) > domutils@3.2.2",
+			"reason": "Large or deeply nested documents can exhaust CPU in removeSubsets. Automation may parse local page markup. Limit runs to controlled synthetic fixtures because untrusted documents could stall CI. This package is absent from the runtime tree.",
+			"owner": "keskiyo",
+			"reviewBy": "2027-01-09",
+			"remediation": "Recheck Cheerio and selector dependencies for compatible domutils >=4.1.0 throughout the tree. Remove this exception after the lockfile and automation tests confirm the fix."
+		},
+		{
+			"advisory": "GHSA-wp8c-jm64-5g84",
+			"package": "parse5",
+			"severity": "high",
+			"chain": "webdriverio@10.1.0 > cheerio@1.2.0 (directly and via parse5-htmlparser2-tree-adapter and parse5-parser-stream) > parse5@7.3.0",
+			"reason": "Malformed Unicode in HTML can stall parsing. WebdriverIO uses local synthetic fixtures and may parse page HTML during error handling. Only the Cheerio 7.x dependency paths remain affected. The jsdom path uses parse5 8.1.1 and the runtime tree contains neither version.",
+			"owner": "keskiyo",
+			"reviewBy": "2027-01-09",
+			"remediation": "Track a patched 7.x release or compatible Cheerio and adapter releases supporting parse5 >=8.1.1. Verify all three paths, rerun the audit and upgrade fixtures, then remove this exception."
+		}
+	]
 }
