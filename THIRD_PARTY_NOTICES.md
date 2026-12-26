@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-This inventory describes the 312 third-party packages in KesVio v0.6.2. It was verified on 2026-12-18 against the installed npm runtime tree and the locked Windows x64 Cargo normal/build graph. Required license texts, copyright notices, and MPL source availability are included in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt), installed alongside the application.
+This inventory describes the 312 third-party packages in the KesVio v0.6.3 npm runtime and Rust normal/build dependency graphs. The generated runtime SBOM covers 275 components; the inventory also includes 37 Rust build-time or procedural-macro packages. It was verified on 2026-12-26 against the installed npm runtime tree and the locked Windows x64 Cargo normal/build graph. Required license texts, copyright notices, and MPL source availability are included in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt), installed alongside the application.
 
 ## npm dependencies
 
