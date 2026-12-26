@@ -70,22 +70,15 @@ describe('HiddenGrid', () => {
 		)
 		render(<HiddenGrid {...props(apps)} />)
 		expect(screen.getAllByRole('article')).toHaveLength(48)
-		await userEvent.click(
-			screen.getByRole('button', { name: 'Show 48 more' }),
-		)
-		expect(screen.getAllByRole('article')).toHaveLength(96)
-		await userEvent.click(
-			screen.getByRole('button', { name: 'Show 48 more' }),
-		)
-		expect(screen.getAllByRole('article')).toHaveLength(144)
-		await userEvent.click(
-			screen.getByRole('button', { name: 'Show 48 more' }),
-		)
-		expect(screen.getAllByRole('article')).toHaveLength(192)
-		await userEvent.click(
-			screen.getByRole('button', { name: 'Show 8 more' }),
-		)
-		expect(screen.getAllByRole('article')).toHaveLength(200)
+		for (const total of [96, 144, 192, 200]) {
+			const label = total === 200 ? 'Show 8 more' : 'Show 48 more'
+			const more = screen.getByText(label, { selector: 'button' })
+			expect(more).toBeVisible()
+			expect(more).toHaveRole('button')
+			expect(more).toHaveAccessibleName(label)
+			await userEvent.click(more)
+			expect(screen.getAllByRole('article')).toHaveLength(total)
+		}
 		expect(
 			screen.queryByRole('button', { name: /Show .* more/ }),
 		).toBeNull()
