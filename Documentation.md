@@ -36,6 +36,7 @@ The webview sends bounded intent and catalog IDs. Rust resolves native targets f
 1. Start with the row matching the task.
 2. Read that domain document's ownership block and current contract.
 3. Follow its Main code and Main tests entry points instead of searching the whole repository first.
+   For colocated Rust tests, use the [backend test map](tests/backend/test.md).
 4. Read linked domains only when the change crosses their boundary.
 5. Update the owner document when behavior changes; use cross-links instead of copying its detailed rule elsewhere.
 

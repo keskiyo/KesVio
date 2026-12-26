@@ -84,8 +84,8 @@ A change under `src-tauri/` also needs the backend gate, `npm run verify:rust`, 
 
 ```bash
 cargo fmt --manifest-path src-tauri/Cargo.toml --check
-cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-cargo test --manifest-path src-tauri/Cargo.toml
+cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo test --locked --manifest-path src-tauri/Cargo.toml
 ```
 
 `.github/workflows/verify.yml` runs the same gates plus the boundary and release-contract checks.

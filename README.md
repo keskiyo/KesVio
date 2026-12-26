@@ -28,7 +28,7 @@
 
 ![KesVio catalog with developer tools, browsers, and media apps](.github/images/catalog.png)
 
-_Screenshots show KesVio 0.6.2 with an example catalog._
+_Screenshots show KesVio 0.6.3 with an example catalog._
 
 ## Install
 
@@ -37,13 +37,15 @@ _Screenshots show KesVio 0.6.2 with an example catalog._
 
 Setup downloads Microsoft Edge WebView2 if it is missing. Once installed, the catalog works offline. Windows SmartScreen may show a reputation warning because the installer lacks an Authenticode signature. [Verify the installer](docs/development.md#verifying-a-downloaded-installer)
 
-To update an installed copy, use the update button beside the version or open **Settings → Updates & links → Check updates**.
+To update an installed copy, use the update button in place of the version in the title bar or open **Settings → Updates & links → Check updates**.
 
 **Upgrading from 0.6.1?** If KesVio asks to restore your catalog on first launch, choose **Yes** to keep your scan folders and settings. If it finds two different copies, choose the one you used or select **Cancel** to check them first. Keep the [original files](PRIVACY.md#what-kesvio-stores-and-where) until you’ve checked your catalog.
 
 ## Open an app from the keyboard
 
-Press **Win+Shift+Q** to open KesVio from anywhere in Windows. Press **Ctrl+F**, type `firefox`, `vscode`, or `cmd` and press **Enter** to open the best match. You can change the global shortcut in Settings.
+While KesVio is running (including in the tray), its default global shortcut **Win+Shift+Q** brings it back from anywhere in Windows. If the combination is unavailable, choose another in Settings. Press **Ctrl+F**, type `firefox`, `vscode`, or `cmd` and press **Enter** to open the best match.
+
+Search also recognizes aliases and common app purposes (for example, `archiver` can find 7-Zip), with English/Russian keyboard-layout correction and Cyrillic-to-Latin transliteration.
 
 Press **Ctrl+K**, select **Quick launch** at the bottom of the desktop sidebar, or use **Quick launch…** in the tray. The same panel searches apps and scenarios.
 
@@ -55,9 +57,12 @@ Press **Ctrl+K**, select **Quick launch** at the bottom of the desktop sidebar, 
 
 - **Categories.** Open a complete category from its preview or the sidebar. Use **Back** to return to the same spot.
 - **Favorites and tray pins.** Star the apps you use most. Pin up to three apps or scenarios for one-click access from the tray.
+- **Saved filters.** Use **Filters** at the right edge of catalog search, even before typing. Save a preset by source, publisher, availability, or time added to the catalog or last launched through KesVio; the active preset is shown beside the match count.
+- **Hidden and tools.** Hide apps from the catalog without uninstalling them, then restore them from **More → Hidden**. Helper programs, installers and documents have their own lists in More.
 - **Scenarios.** Open your browser and editor together. A scenario can also request a graceful close for apps you no longer need.
 - **Portable drives.** Browse saved entries while a tracked drive is disconnected. Your categories and favorites follow the drive if its letter changes.
-- **Missing apps.** **Find missing app → Check now** refreshes the catalog and keeps your query. In **Catalog Health**, **Show in catalog** opens the matching card from a scan change.
+- **Missing apps.** **Find missing app → Check now** refreshes the catalog and keeps your query. See source status and diagnostics in **More → Catalog Health**; **Show in catalog** opens the matching card from a scan change.
+- **Backup & Restore.** In More, export or recover settings such as categories, favorites, scenarios, and filters. Backups exclude scan folders, tray behavior and Windows startup settings; they do not contain the applications themselves.
 
 <details>
   <summary>See Favorites and More</summary>
@@ -68,6 +73,8 @@ Press **Ctrl+K**, select **Quick launch** at the bottom of the desktop sidebar, 
 </details>
 
 Your catalog stays on your PC. No account or telemetry. [Privacy](PRIVACY.md) · [Security](SECURITY.md)
+
+Need help? See [Troubleshooting](docs/troubleshooting.md) or [open an issue](https://github.com/keskiyo/KesVio/issues).
 
 ## Development
 

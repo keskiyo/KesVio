@@ -114,7 +114,7 @@ Domain documents describe current behavior. This document retains only history t
 
 **Reason:** Two surfaces and a confirmation step said the same thing three times; the pill is always visible where the version already is.
 
-**Current consequence:** The pill appears under the KesVio name in wide windows and in the title bar in compact windows. The failure toast links to the GitHub release notes. See [Windows integration and updates](desktop-operations.md#windows-integration-and-updates).
+**Current consequence:** The pill replaces the installed version in the title bar at every window width. The failure toast links to the GitHub release notes. See [Windows integration and updates](desktop-operations.md#windows-integration-and-updates).
 
 ## Artifact placement expands in place
 
@@ -134,7 +134,7 @@ Domain documents describe current behavior. This document retains only history t
 
 **Reason:** The three catalog utility views represent the same kind of record and should scan and respond consistently.
 
-**Current consequence:** Since 2 October 2026 each of the three views shows its main action on the row through one shared `AppRow` slot (Restore, Restore, Folder) and the ⋮ menu no longer repeats it, so the rows stay alike while the action that justifies each page is one click away; Hidden and Auxiliary menus keep App info, Open folder and Copy path (since 8 October 2026, when those two left the App info dialog for the card menu), and destructive or inapplicable actions stay absent. See [More and catalog utility pages](ui-and-workflows.md#more-and-catalog-utility-pages).
+**Current consequence:** Since 2 October 2026 each of the three views shows its main action on the row through one shared `AppRow` slot (To catalog, Restore, Folder) and the ⋮ menu no longer repeats it, so the rows stay alike while the action that justifies each page is one click away; Hidden and Auxiliary menus keep App info, Open folder and Copy path (since 8 October 2026, when those two left the App info dialog for the card menu), and destructive or inapplicable actions stay absent. See [More and catalog utility pages](ui-and-workflows.md#more-and-catalog-utility-pages).
 
 ## Scenario import is part of full backup recovery
 

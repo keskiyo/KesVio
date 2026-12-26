@@ -93,8 +93,8 @@ Frontend slices and what each owns:
 | Slice                        | Owns                                                                                                                                                                                                                                                                                                                                                                                         |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `app/model`                  | One hook per concern: bootstrap and re-hydration, dialogs, global shortcuts, search access, scenario/tray integration, navigation props, brand identity (version and update pill), update-failure notice, activity status, derivations                                                                                                                                                       |
-| `app/layout`                 | Title bar, activity bar, banners, the four view branches (`AppViews`), dialogs host, toaster                                                                                                                                                                                                                                                                                                 |
-| `app/store`                  | `appStore.ts` assembly; `actions/*` per owner; `catalogGeneration.ts` (generation order, held records, diagnostics); `reconciliation.ts` (marks) with `markResolution.ts` (one mark kind resolved against the catalog); `firstSeen.ts` (first-seen stamps and removable volumes); `driveCategories.ts`; `identityRekey.ts`; `transaction.ts`/`undo.ts`; `preferences/*`                      |
+| `app/layout`                 | Title bar, activity bar, banners, the catalog and five secondary view branches (`AppViews`), dialogs host, toaster                                                                                                                                                                                                                                                                           |
+| `app/store`                  | `appStore.ts` assembly; `actions/*` per owner; `catalogGeneration.ts` (generation order, held records, diagnostics); `reconciliation.ts` (marks) with `markResolution.ts` (shared ID index and lazy legacy lookups); `firstSeen.ts` (first-seen stamps and removable volumes); `driveCategories.ts`; `identityRekey.ts`; `transaction.ts`/`undo.ts`; `preferences/*`                         |
 | `pages/*`                    | Catalog, Settings (`ui/sections`, page-local `ui/components`), Scenarios, More, Catalog Health (`catalog-health`: source health, last scan, diagnostics log), Backup & Restore (`backup-restore`: preferences export, import and local recovery)                                                                                                                                             |
 | `widgets/app-header`         | Header, search field, scan button, active-filter chip                                                                                                                                                                                                                                                                                                                                        |
 | `widgets/catalog-content`    | Grids and rows (`AppRow` shared by Auxiliary tools, Hidden and Installers & Docs), `useCatalogView`, More previews                                                                                                                                                                                                                                                                           |
@@ -108,14 +108,13 @@ preference schema, normalization and storage live in `preferences/`, behind the
 existing `preferences.ts` facade (`preferencesFields.ts` keeps `custom:*` and
 `drive:*` category ids as user-defined). Component-only props stay with their
 component.
-Settings, Scenarios, Catalog Health and Backup & Restore load as separate chunks
+Settings, Scenarios, More, Catalog Health and Backup & Restore load as separate chunks
 through `src/app/layout/lazyPages.ts`, behind one `Suspense` boundary in
 `AppViews`; `usePreloadSecondaryPages` fetches them 1.5 s after the catalog is
-ready, so the first paint parses less script and a later visit does not wait.
-The catalog, Favorites and More stay in the entry chunk because they are what
+ready, along with App Info, so the first paint parses less script and a later visit usually does not wait.
+The catalog and Favorites stay in the entry chunk because they are what
 the first paint shows.
-The saved-filter editor loads on demand. Only an open editor needs to
-deduplicate and sort the current catalog's publishers.
+The saved-filter editor loads on demand. Only an open editor needs to deduplicate and sort the current catalog's publishers. The tray-pins editor and scenario launcher dialog also load on demand; the scenario launcher reports loading and recovers focus on failure.
 The stylesheet entry `src/app/styles/index.css` imports tokens, navigation, base,
 notifications, surfaces, theme, catalog and motion in cascade order. Theme rules
 match whole class tokens rather than arbitrary substrings.
@@ -130,7 +129,7 @@ edges, private slice entry points and cycles. Its regression fixtures run with
 
 Updater orchestration lives in `features/update-app/model/useUpdater.ts`;
 checking, installation, preferences and native-resource ownership have separate
-modules, and `ui/UpdatePill.tsx` is its only surface. Concurrent checks share one
+modules. Settings controls checks and `ui/UpdatePill.tsx` handles installation in the title bar. Concurrent checks share one
 request. Replaced and late results close their native Update resource once; an
 active download/install retains its handle until the operation settles. Unmount
 prevents starting the next installation or relaunch step. Only the version
@@ -153,14 +152,24 @@ Shared owners centralize behavior that applies across several call sites:
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/shared/hooks/useModalDialog.ts`                         | Shared modal lifecycle primitive; [UI and workflows](ui-and-workflows.md#destructive-confirmations-and-focus) owns the interaction contract                                           |
 | `src/pages/settings/ui/components/SettingsSectionHeader.tsx` | The icon tile, heading and description shared by every settings card; `src/shared/ui/PanelHeader.tsx` is its token-coloured twin for the Catalog Health and Backup & Restore surfaces |
+| `src/shared/ui/InlineNameEditor.tsx`                         | Category and scenario name editing share keyboard handling, error announcements and focus recovery. Each feature supplies its action labels and appearance.                           |
 | `src/shared/ui/buttonVariants.ts`                            | `ACTION_BUTTON` and its primary, quiet, neutral and danger variants plus `ACTION_ROW`; Settings, Catalog Health and Backup & Restore all derive their card actions from it            |
+
+Each call to `reconcileMarks` shares one app ID index across selections and
+category overrides. It builds separate lookups for canonical and migrated keys
+on demand. A duplicate key stays unresolved. Category grids reuse one favorite
+set per list, and changing favorites alone preserves the More preview.
 
 The backend groups each large module by reason to change rather than by file
 size. `catalog/sync/` splits source scanning (`scan_sources/`), per-source
 health (`health.rs`), the catalog delta (`delta.rs`) and cache assembly
-(`assemble.rs`), leaving `synchronize` as orchestration. `catalog/scan/`
+(`assemble.rs`), leaving `synchronize` as orchestration. Delta calculation
+borrows IDs for membership checks and sorting. Publication sorts again only
+when it appends changes in target availability. Cache projection normalizes
+configured roots once per projection and keeps the original stored paths.
+`catalog/scan/`
 separates the filesystem walk from the index model and executable fingerprints,
-and hydration from icon extraction. `app_state/` separates catalog memory,
+and hydration from icon extraction. `app_state/` separates catalog memory from
 launch-wait limiting. `platform/windows/icon_extractor/`
 separates image decoding, GDI bitmap encoding, shell icons and AppUserModelId
 lookups, so each `unsafe` block sits next to the ownership rules it depends on.

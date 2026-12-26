@@ -4,8 +4,7 @@ These screenshots stay outside `public/` so Vite does not bundle them with the a
 
 ## Current README
 
-Captured from the v0.6.2 working tree on 2026-12-19. The frames render the
-application components with an isolated example catalog in the dark theme.
+Captured from the v0.6.3 working tree on 2026-12-26. The frames render the production frontend in the dark theme using an isolated Chromium profile, a synthetic example catalog, and mocked Tauri IPC. They do not show a real user catalog or certify the native installer.
 
 | File               | Size       | Content                                                 |
 | ------------------ | ---------- | ------------------------------------------------------- |

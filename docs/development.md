@@ -31,7 +31,7 @@
 
 ## Verifying a downloaded installer
 
-Three independent checks, none of which requires trusting the author:
+Three complementary checks for the downloaded artifact:
 
 - `gh attestation verify KesVio_<version>_x64-setup.exe --repo keskiyo/KesVio`
   — GitHub's own record that this file was produced by `release.yml` in this
@@ -41,10 +41,12 @@ Three independent checks, none of which requires trusting the author:
   the release workflow generates from the collected installer and
   `verify-release-assets.ps1` re-checks against that same file, so a stale or
   mismatched checksum fails the release rather than reaching the release page.
-- The detached `.sig`, verified with `minisign` against the public key in
-  `tauri.conf.json`. This is the same signature the in-app updater checks.
+- The detached updater `.sig`, verified by `scripts/verify-updater-signature.ps1`
+  against the public key in `tauri.conf.json`. The script unwraps the Base64-encoded
+  Minisign documents and verifies the actual installer bytes. This is the same
+  signature the in-app updater checks.
 
-These checks establish release origin and integrity. They do not guarantee that
+The checksum checks published-byte consistency; the attestation and signature establish provenance and integrity. They do not guarantee that
 the file is safe or that SmartScreen or an antivirus will accept it. Antivirus
 reports require review of the exact file, as described in
 [Security Policy](../SECURITY.md#antivirus-detections).
@@ -59,7 +61,8 @@ approval. [Architecture](architecture.md) states which layer owns what, and the 
 the reference a clone actually carries.
 
 New frontend behavior receives a lowest-level regression test. Frontend tests
-use typed complete client fakes and query observable behavior. Rust unit tests
+use typed complete client fakes and query observable behavior. The accessibility and UX suites
+share `tests/frontend/renderTestApp.tsx` and override only the methods they exercise. Rust unit tests
 remain colocated where private crate contracts require them. Performance tests
 assert bounded semantic work rather than wall-clock thresholds.
 
@@ -75,10 +78,11 @@ npm test
 npm run build
 ```
 
-`npm run verify` runs that whole frontend gate in order and adds the repository
-checks below, so a contributor needs one command before opening a pull request;
-`npm run verify:rust` is its backend counterpart (format, Clippy with warnings
-denied, tests, all `--locked`). The parts are also available on their own as
+`npm run verify` runs lint, formatting, typecheck, tests and the production build,
+then checks the bundle, catalog diagnosis, documentation and boundaries. It does
+not start either development server. `npm run verify:rust` checks formatting,
+then runs Clippy with warnings denied and the Rust tests. Both Cargo commands
+after formatting use `--locked`. The repository checks are also available as
 `npm run verify:bundle`, `npm run verify:catalog-diagnose`,
 `npm run verify:docs` and `npm run verify:boundaries`.
 
@@ -119,13 +123,13 @@ Clippy with warnings denied, and relevant/full Rust tests:
 
 ```powershell
 cargo fmt --manifest-path src-tauri/Cargo.toml --check
-cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-cargo test --manifest-path src-tauri/Cargo.toml
+cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo test --locked --manifest-path src-tauri/Cargo.toml
 ```
 
 `CI Verify` (`verify.yml`) runs on pull requests and `master`:
 
-- Windows upgrade from 0.6.1 and rollback using an isolated profile, as described
+- Separate Windows upgrade and rollback jobs for 0.6.1 and 0.6.2 using isolated profiles, as described
   under [Storage release checks](#storage-release-checks).
 
 - frontend: `npm ci`, lint, formatting check, typecheck, coverage test run,
@@ -135,7 +139,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 - backend: tests on `windows-latest` and `windows-2022`, plus format and Clippy;
 - MSRV: compile at the `rust-version` declared in `src-tauri/Cargo.toml`;
 - contracts: frontend/platform boundaries, the `// SAFETY:` rationale beside
-  every `unsafe` (`scripts/verify-unsafe-safety.ps1`), the documentation gate, release-script
+  every `unsafe` (`scripts/verify-unsafe-safety.ps1`), the documentation gate, catalog-diagnosis and release-script
   tests, dependency audit gates and the third-party license gate, including
   updater-signature fixtures, and the safety contract of the native smoke
   harness.
@@ -214,7 +218,7 @@ and deletes only that workspace; `scripts/test-run-native-smoke.ps1` holds it
 to that. The installer, the signed update and tray clicks remain manual.
 
 In CI, `scripts/test-upgrade-baseline.ps1` checks the pinned SHA256 digests of
-the public 0.6.1 installer and extracted executable. It uses 7-Zip and a
+the public 0.6.1 and 0.6.2 installers and extracted executables, using the single trusted baseline table in `tests/e2e/trusted-baselines.json`. Hosted CI runs each previous version in its own matrix job. It uses 7-Zip and a
 Microsoft-signed WebDriver matching the installed WebView2 build. A missing
 or mismatched prerequisite fails the job. The candidate is built without
 packaging or signing. When changing the baseline, verify both hashes and
@@ -229,8 +233,20 @@ and document size after a refresh. It compares both portable fixtures by ID
 and path, plus custom category assignments, saved filters, launch history,
 favorites, scenarios and tray pins. The test switches back to the previous EXE,
 then reopens the candidate. It checks shared preferences and compares the inactive
-version's documents byte for byte. The isolated run bypasses interactive source
-selection and does not exercise NSIS or signature checks.
+legacy documents byte for byte. Scan settings keep all old fields, including
+unknown extras; only the normalized fixture-volume binding may be added. The
+binding and tracked mounted volume must both match the independently captured fixture drive serial before the candidate starts, and settings remain byte-stable on subsequent
+restarts. The synthetic assertion tests reject missing or wrong bindings.
+
+For the 0.6.2 in-place layout, also set `KESVIO_PREVIOUS_VERSION=0.6.2`
+and `KESVIO_PREVIOUS_SHA256` to the independently verified digest of the explicit
+previous executable. The old release migrates the schema-12 beside-executable seed itself and produces its own layout receipt before in-place upgrading. The same command checks storage in LocalAppData, including
+hidden marks, window and shortcut preferences, while retaining a pre-upgrade
+snapshot. Rollback opens a disposable copy of the upgraded profile; the candidate
+snapshot is restored before re-opening. This is **not** a supported in-place
+downgrade: the old scan-settings writer can discard the new volume bindings.
+No startup registration changes are tested on the host. The isolated run
+bypasses interactive source selection and does not exercise NSIS or signature checks.
 
 ### Desktop E2E smoke
 
@@ -244,7 +260,7 @@ shortcut, and the title bar's Back button restores the visit and scroll position
 from More. **Top** returns to the start without shifting the search shortcut.
 At desktop width, More shares the catalog toolbar, and its destinations use the
 single title-bar Back button. Ctrl+F
-from More focuses the catalog search, and Filters opens from the catalog header.
+from More focuses the catalog search. The Filters button is available at the right edge of catalog search before typing and remains available after clearing the query.
 The header remains clickable after revealing the shortcut control and resizing to
 the minimum window. At that width, the More actions stack before the catalog
 views, a long unrecognised app name wraps, and its category control fits the card
@@ -265,7 +281,13 @@ equals the installed WebView2 runtime, placed at
 `src-tauri/target/e2e/msedgedriver.exe` (or named by `KESVIO_E2E_DRIVER`).
 Build the executable with `npm run e2e:build` (frontend build plus
 `cargo build --release --features tauri/custom-protocol`), or point
-`KESVIO_E2E_APP` at another one. The suite is local only: it is not part of
+`KESVIO_E2E_APP` at another one. Use the same WebView2 build for the Microsoft-signed
+driver; keep development drivers in ignored target directories and verify the
+publisher and version before using them. The real-window suite requires a
+standard user and no other KesVio instance. It uses synthetic fixture apps and
+blocks real application launch and close requests. It does not certify physical
+drive removal, actual elevated execution, or a signed installer update.
+The suite is local only: it is not part of
 `npm test`, `npm run verify` or any workflow, because the hosted runners carry
 their own WebView2 version and the driver must match it.
 
@@ -288,8 +310,8 @@ distinct from `THIRD_PARTY_NOTICES.md`, which is the human-readable inventory.
 It is generated by `scripts/generate-third-party-licenses.ps1` from
 `npm ls --omit=dev --all` and from `cargo tree -e normal,build --target
 x86_64-pc-windows-msvc`, takes each package's text from what upstream actually
-ships, falls back to `scripts/license-texts/` for the fourteen packages that ship
-none, and fails rather than emitting a package with no license at all. Identical
+ships, falls back to `scripts/license-texts/` for packages that ship no license file,
+and fails rather than emitting a package with no license at all. Identical
 texts are printed once and referenced by id. MPL-2.0 dependencies get a source
 availability section naming the repository each one is obtained from, which is
 what section 3.2 requires of a distributor of executables.
@@ -319,15 +341,18 @@ The separate MSRV job builds with Rust `1.90.0`, the declared minimum for the
 current Tauri stack.
 
 Release preparation also provides `scripts/run-release-soak.ps1`.
-It binds to one exact application PID and executable path, records operator-confirmed
-Refresh/Cancel outcomes, samples memory during the idle/watcher window, and writes
-local evidence under `.1localDocuments`. It never controls or terminates the target
+It binds to one exact application PID, executable path and UTC process creation time, records operator-confirmed
+Refresh/Cancel outcomes separately from aggregate log milestones, samples memory, handles, threads and CPU during the idle/watcher window, and writes
+local evidence under `.1localDocuments` with start/end source and executable fingerprints. Supply only the explicitly isolated log directory; without one no logs are read. It never controls or terminates the target
 process. This record is reference-machine evidence, not a replacement for CI or the
 clean Windows acceptance matrix.
 
 Runtime `npm audit --omit=dev --audit-level=high` admits no exceptions. High or
 critical development-only advisories require dated entries in
 `.github/npm-audit-exceptions.json`; stale or undocumented exceptions fail CI.
+`scripts/verify-npm-audit.ps1` rejects registry errors, missing vulnerability
+reports and entries without an advisory chain. Retry a failed registry request
+before evaluating the reported advisories.
 The Rust side follows the same rule: every advisory ignored in
 `src-tauri/.cargo/audit.toml` sits under a `reviewBy` date, and
 `scripts/verify-cargo-audit-ignores.ps1` fails the `contracts` job and the weekly
@@ -335,17 +360,27 @@ security audit once that date has passed or an entry has none
 (`scripts/test-verify-cargo-audit-ignores.ps1` pins the gate).
 
 Release is tag-only: a `v*` tag on the exact `master` SHA triggers
-`release.yml`. Version values must agree across npm/Cargo manifests, lockfiles
-and `tauri.conf.json`. The release workflow reruns critical gates — lint,
-formatting, both boundary scripts, the frontend and Rust suites, the build, and
-the third-party license check, because that file is bundled into the installer
-and a tag can be pushed from a commit `verify.yml` never covered — builds and
-signs the NSIS bundle, verifies its detached updater signature against the
-configured public key, creates/verifies `latest.json`, then publishes the draft.
+`release.yml`. The latest master-push `CI Verify` run for that SHA must be
+completed successfully before the tag build starts. The public GitHub Actions
+workflow-run API is read without requesting additional token permissions;
+missing, failed, pending, malformed, or inaccessible status blocks publication. The run response requires exact scalar fields and unique numeric run numbers before latest-run selection. Retry the
+release workflow after CI succeeds, rather than moving the tag. Version values
+must agree across npm/Cargo manifests, lockfiles and `tauri.conf.json`.
+The tag workflow independently reruns critical gates — lint, formatting,
+both boundary scripts, the frontend and locked Rust suites, catalog-diagnosis,
+build, and third-party license checks. It builds and signs the NSIS bundle with
+locked Rust dependencies, verifies its detached updater signature against the
+configured public key, and creates/verifies `latest.json`. Draft cleanup requires exact tag and expected title; an ambiguous draft or incomplete list blocks cleanup before any delete. Each failed native
+upload stops the workflow, and the draft must contain all five nonempty uploaded
+assets (installer, detached signature, manifest, checksum, SBOM) with matching
+sizes and SHA-256 digests of the verified local files before it is published.
+The workflow-contract tests exercise the actual shell blocks with
+synthetic API results and failed upload responses. Draft cleanup validates all pages and unique numeric IDs, exact tag/title/draft, duplicate JSON members, and the same exact record on a fresh GET before deletion. Publication validates raw JSON draft and asset types, duplicate members, and all required local digests before marking the release published; ambiguous data fails closed.
+
 It also publishes `KesVio_<version>_sbom.cdx.json`, a CycloneDX 1.5 inventory of
-the npm packages and crates the installer ships, written by
-`scripts/generate-sbom.ps1` from `npm ls --omit=dev` and the normal Windows x64 Cargo
-graph. The bundled license inventory also covers Cargo build dependencies
+the npm runtime packages and the normal Windows x64 Cargo dependency graph,
+written by `scripts/generate-sbom.ps1` using `npm ls --omit=dev` and Cargo.
+The bundled license inventory is broader: it also covers Cargo build dependencies
 (`npm sbom --omit=dev` drops react, which the lockfile also reaches through
 development tooling). `verify-release-assets.ps1`
 refuses a release without it and `scripts/test-generate-sbom.ps1` pins its
@@ -357,7 +392,22 @@ source is MIT-licensed; third-party notices are recorded in
 
 ## Runtime measurement
 
-`scripts/measure-runtime.ps1` prints one JSON line with the private memory and working set of KesVio plus its own `msedgewebview2` processes; applications KesVio launched are its children too and are excluded. Pass `-ProcessName app` for a dev build and `-LogDirectory <folder>` to add the last `Frontend ready: Nms` value from the log. The numbers are reported in change notes and compared before and after a change; tests never assert timings or memory.
+`scripts/measure-runtime.ps1` prints one JSON line with two identity-bound samples. Pass the
+exact PID, executable path and UTC process start time for either dev or release:
+`-ProcessId <PID> -ProcessPath <EXE> -ProcessStartTimeUtc <ISO UTC timestamp>`.
+Use only an isolated run's explicit `-LogDirectory <folder>` for timestamped startup
+and scan milestones. It includes KesVio and its own WebView2 descendants (not
+applications launched by KesVio), marks unavailable CIM evidence incomplete, and
+omits total memory and CPU when attribution is incomplete. CPU is an endpoint-matched
+sampled process estimate normalized by
+elapsed monotonic time and logical processor count, and requires unchanged process
+identities at both sample endpoints. Processes born and terminated within an interval
+are not included; this is not continuous process-tree CPU accounting. Estimated and
+unavailable intervals are counted separately. Record private bytes, working set, handles, threads,
+sample timestamps and the source/executable fingerprint. The source fingerprint is
+the checkout at measurement time, not proof of which source built the executable.
+Compare equivalent workloads and profiles; synthetic tests assert arithmetic and
+attribution, not machine-specific timings or memory targets.
 
 ## Search-alias maintenance
 

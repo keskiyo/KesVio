@@ -55,11 +55,8 @@ invalidates the entry — `searchFieldsCache.test.ts` pins that from both sides)
   `productName` + `publisherContains` → strong, `nameStartsWith` +
   `publisherContains` → normal). `exclude` clauses veto the entry on any
   match. A **helper record** never matches any entry: an installer or
-  documentation artifact, a launch or original file name that is a known host
-  or helper (`update.exe`, `setup.exe`, `chrome_proxy.exe`,
-  `msedgewebview2.exe`, any stem containing `setup`/`install`/`updat`/`svc`, a
-  release file name such as `ProtonVPN_v4.2.1_x64.exe` that carries an
-  architecture token and digits), or a name carrying a helper word (`update`,
+  documentation artifact, a launch file name in the helper executable set (`update.exe`, `setup.exe`, `chrome_proxy.exe`, `msedgewebview2.exe`), a launch or original file name containing `setup`/`install`/`updat` or matching the bounded `svc` pattern, a release launch file name such as `ProtonVPN_v4.2.1_x64.exe` that carries an
+  architecture token and digits, or a name carrying a helper word (`update`,
   `helper`, `agent`, `service`, `webview2`, `bootstrapper`, `add-in`, `tunnel`,
   `proxy`, «деинсталлировать», «обновление», …; `sdk` is not one, because
   Google Cloud SDK and Android SDK are products). The granted confidence is
@@ -68,7 +65,7 @@ invalidates the entry — `searchFieldsCache.test.ts` pins that from both sides)
   only a name matched (a Start Menu shortcut before hydration).
   `knownAliasIndex.ts` keys entries by their exact values and by the first two
   characters of their prefix rules, so a record is tested against a handful
-  of entries (cold resolution of 2000 records: 11 ms).
+  of entries (an earlier synthetic cold resolution measurement for 2000 records was 11 ms).
 - `generatedAliases.ts` derives conservative aliases from the record itself:
   the versionless name (`stripTrailingVersion`: `PostgreSQL 17` →
   `postgresql`, `7-Zip` stays `7-Zip`); and, for non-helper records only, the
@@ -101,8 +98,7 @@ invalidates the entry — `searchFieldsCache.test.ts` pins that from both sides)
   «Блокнот», «Ножницы»…) because a Russian Windows names them so. The registry
   is `rule → aliases`, never `alias → app`.
 - `knownPackageIndex.ts` holds the **external known-package index** described
-  under _Alias sources_ below: a generated, read-only corpus of about 7 800
-  winget packages decoded into the same `KnownAppAliasEntry` shape with
+  under _Alias sources_ below: a generated, read-only corpus of 7,756 winget packages (the `runtimeRecords` count in the pinned snapshot's `report.json`) decoded into the same `KnownAppAliasEntry` shape with
   `source: 'external'`, loaded once at startup through a lazy chunk and
   merged into the reverse index behind a generation counter. `SearchFields`
   are rebuilt when the generation changes, and `useSearchIndex()` (the
@@ -110,8 +106,7 @@ invalidates the entry — `searchFieldsCache.test.ts` pins that from both sides)
   ranking of an open view, so a query typed before the chunk arrived shows
   the external hits on its own — no extra keystroke, no reopen.
   `knownPackageIndexStatus()` reports `idle | loading | ready | failed`; a
-  missing, malformed or differently versioned chunk installs an empty tier
-  and search continues with the curated and generated aliases.
+  missing chunk, invalid index header or unsupported version installs an empty tier; malformed individual records are skipped. Search continues with the curated and generated aliases.
 - `resolveSearchAliases.ts` merges the three sources in trust order. A curated
   match decides every value it names (`aliases` and `blockedAliases`); an
   external match may add values the curated entry did not decide, capped at
@@ -148,8 +143,8 @@ module header. Manifests are untrusted build input: they are parsed by the
 `yaml` dev dependency in its default safe mode (core schema, no custom tags,
 no code), every field is read through a typed accessor that bounds string and
 list length, nothing from a manifest is executed or used as a file path, and
-`update-source` accepts only a full commit sha, downloads only from
-`codeload.github.com/microsoft/winget-pkgs/…` and refuses redirects. Update
+`update-source` resolves a requested ref through the GitHub API (default: master), or accepts a full commit SHA directly. Archive downloads require a full commit SHA and use only
+`codeload.github.com/microsoft/winget-pkgs/…` with redirects refused. Update
 procedure, expected about quarterly or when a golden query names a package the
 corpus lacks:
 
@@ -157,7 +152,7 @@ corpus lacks:
 npm run aliases:update-source
 ```
 
-downloads the current default-branch commit as a tarball into
+downloads the current master commit as a tarball into
 `%LOCALAPPDATA%\kesvio-dev\winget-pkgs` (override with `KESVIO_ALIAS_CACHE`)
 and rewrites the lock;
 
@@ -222,9 +217,9 @@ packages copied verbatim and four synthetic ones covering awkward YAML and
 version families) whose recorded output `expected-index.json` is re-recorded
 only with `KESVIO_ALIAS_FIXTURE_UPDATE=1` and reviewed as a diff.
 
-Runtime cost of the external tier (`tests/perf/externalAliases.bench.ts` and
+Historical runtime measurements of the external tier (`tests/perf/externalAliases.bench.ts` and
 `scripts/search-aliases/measure-webview.mjs`, a developer-only CDP benchmark
-against the dev app started with `--remote-debugging-port`): the lazy chunk is
+against the dev app started with `--remote-debugging-port`). These are earlier Node 22 and WebView2 observations, not native release qualification for v0.6.3. The measured lazy chunk was
 1.16 MB raw / 343 KB gzip; in Node 22 `JSON.parse` + decode take about 19 ms
 cold and 2.7 ms warm, the reverse index build about 2 ms, and a warm keystroke
 over 2000 records stays at 0.9–1.4 ms. Inside the WebView2 of the running
@@ -249,10 +244,9 @@ id) as the record its installer would register — no strong outside the curated
 dictionary, no semantic or host value, at least 90 % of the records that carry
 an alias beyond their own name resolving one of them, every one that does not
 being a helper record by name, and a name-only match never reaching normal. The
-external golden corpus (`fixtures/externalAliasGoldenQueries.ts`, 123 queries
+external golden corpus (`fixtures/externalAliasGoldenQueries.ts`, 120 queries
 over `fixtures/catalogs/externalOnly.ts`, at least 80 of them values the
-curated dictionary never had) must rank its app first with top-1 accuracy of
-97 % or better, `externalAliasNegativeQueries.test.ts` proves that hosted,
+curated dictionary never had) requires each expected app to be within its recorded top-1 or top-3 limit and overall top-1 accuracy of 97 % or better, `externalAliasNegativeQueries.test.ts` proves that hosted,
 helper, runtime, installer and sibling records never borrow a package's alias,
 and `tests/frontend/features/command-palette/CommandPalette.test.tsx` proves
 that a query typed before the index lands updates on its own once it does.
@@ -322,8 +316,7 @@ characters or fewer) satisfy `publisherContains` by substring, which can only
 matter when a local record also carries the identical name — no real case;
 versioned name forms of uncollapsed families (`azul zulu jdk 17`,
 `ares-commander-2024`, 477 aliases) are the products' own names or monikers
-and equal the local name when it matters; 5 458 derived identifier tokens
-(`visualstudiocode`, `adguardhome`) are exact-only and unique; "Geek
+and equal the local name when it matters; the pinned report lists 5,450 derived identifier aliases (`visualstudiocode`, `adguardhome`), subject to the same external confidence and prefix/exact matching rules as other aliases; "Geek
 Uninstaller", "Advanced Installer", "Datadog Agent" and other products whose
 name ends in a helper word are not shipped by the generator and get no
 external aliases locally, but every one of them is still found by its own name

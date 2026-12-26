@@ -1,6 +1,6 @@
 # Fixture corpus
 
-`manifests/` holds 29 package manifests copied verbatim from
+`manifests/` holds manifests for 29 packages copied verbatim from
 [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) at commit
 `0a5a7ba57e69adc0a8016154b5b1d7eaae82f916` (MIT licence, © Microsoft Corporation and
 contributors) plus four synthetic packages (`WeirdCorp.Tool`, `Vendor.Product.7`,

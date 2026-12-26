@@ -40,8 +40,7 @@ them will be closed as intended behaviour:
   project, so SmartScreen warns on first run. Verify a download with `SHA256SUMS.txt` and the build
   provenance attestation published with every release instead.
 - **KesVio enumerates and can terminate processes**, and launches applications and installers
-  through the shell, including **Run as administrator**, which always goes through the Windows
-  consent prompt. These are documented features the user triggers.
+  through the shell, including **Run as administrator**, which uses the Windows Shell’s elevation verb; Windows/UAC policy decides whether and how to prompt. These are documented features the user triggers.
 - **If Force close after 5 seconds is enabled, Scenario close can terminate applications that
   ignore a close request**, which can discard unsaved work. New scenarios default to graceful close, and
   the selected policy is stated in the interface before the action runs.
@@ -59,20 +58,19 @@ also be submitted to the antivirus vendor for analysis.
 
 ## What the project already does
 
-- The webview is untrusted: IPC accepts catalog IDs only, and the Rust side resolves every target
-  from trusted state. Internal paths, command lines and upstream errors never cross IPC.
-- KesVio cannot remove software: there is no uninstall capability, and no code path starts a removal.
+- The webview is untrusted. For catalog actions, Rust resolves IDs against trusted state and
+  checks the expected identity where required. Display paths cannot select execution targets.
+  Internal command lines and raw upstream errors stay on the native side.
+- KesVio has no dedicated software removal operation and never executes a registered uninstall command through the Uninstall action; it opens Windows Settings.
 - Windows APIs live behind `src-tauri/src/platform/windows/`, enforced by
   `scripts/verify-platform-boundaries.ps1`.
 - Releases are built by `.github/workflows/release.yml` on GitHub-hosted runners, and each installer
   is published with a minisign updater signature, a SHA-256 checksum, and a build provenance
   attestation. The updater verifies the signature against the public key in `tauri.conf.json`
   before installing anything.
-- GitHub Actions are pinned by commit SHA, secret scanning and push protection are enabled, and
-  dependency advisories are triaged by `.github/workflows/security-audit.yml`.
+- GitHub Actions are pinned by commit SHA, and dependency advisories are triaged by `.github/workflows/security-audit.yml`. GitHub secret scanning and push protection are repository settings managed separately from the checked-in workflow.
 
-KesVio is local-first: no telemetry, no accounts, and no catalog uploads. The only network requests
-it makes are update checks and downloads against this repository's Releases.
+KesVio is local-first: no telemetry, no accounts, and no catalog uploads. Its direct update traffic uses this repository’s Releases. User-selected network folders and external browser/Shell actions are separate; see the [privacy policy](PRIVACY.md).
 
 Implementation trust boundaries and native capability constraints are documented in the
 [technical security model](docs/security.md).
