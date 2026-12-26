@@ -1,50 +1,35 @@
 param(
-  [string]$ProcessName = 'KesVio',
-  [string]$LogDirectory = ''
+  [Parameter(Mandatory = $true)]
+  [int]$ProcessId,
+  [Parameter(Mandatory = $true)]
+  [string]$ProcessPath,
+  [Parameter(Mandatory = $true)]
+  [datetime]$ProcessStartTimeUtc,
+  [string]$LogDirectory = '',
+  [ValidateRange(1,60)]
+  [int]$SampleIntervalSeconds = 1
 )
 $ErrorActionPreference = 'Stop'
-
-$root = Get-Process -Name $ProcessName -ErrorAction SilentlyContinue |
-  Sort-Object StartTime |
-  Select-Object -First 1
-if (-not $root) {
-  throw "Process '$ProcessName' is not running."
-}
-
-$all = @(Get-CimInstance Win32_Process)
-$tree = New-Object System.Collections.Generic.List[int]
-$tree.Add([int]$root.Id)
-do {
-  $added = @(
-    $all | Where-Object {
-      $tree.Contains([int]$_.ParentProcessId) -and
-      -not $tree.Contains([int]$_.ProcessId) -and
-      $_.Name -eq 'msedgewebview2.exe'
-    }
-  )
-  foreach ($process in $added) { $tree.Add([int]$process.ProcessId) }
-} while ($added.Count -gt 0)
-
-$processes = @($tree | ForEach-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue })
-$private = ($processes | Measure-Object PrivateMemorySize64 -Sum).Sum
-$working = ($processes | Measure-Object WorkingSet64 -Sum).Sum
-
-$frontendReady = $null
-if ($LogDirectory -and (Test-Path -LiteralPath $LogDirectory)) {
-  $log = Get-ChildItem -LiteralPath $LogDirectory -Filter '*.log' |
-    Sort-Object LastWriteTime -Descending |
-    Select-Object -First 1
-  if ($log) {
-    $match = Select-String -LiteralPath $log.FullName -Pattern 'Frontend ready: (\d+)ms' |
-      Select-Object -Last 1
-    if ($match) { $frontendReady = [int]$match.Matches[0].Groups[1].Value }
-  }
-}
-
-[pscustomobject]@{
-  measuredAt      = (Get-Date).ToString('s')
-  processes       = $processes.Count
-  privateMB       = [math]::Round($private / 1MB, 1)
-  workingSetMB    = [math]::Round($working / 1MB, 1)
-  frontendReadyMs = $frontendReady
-} | ConvertTo-Json -Compress
+. (Join-Path $PSScriptRoot 'runtime-measurement.ps1')
+$expectedPath = [IO.Path]::GetFullPath($ProcessPath)
+$startUtc = $ProcessStartTimeUtc.ToUniversalTime()
+$sample1 = Get-RuntimeSample $ProcessId $expectedPath $startUtc $null
+$fingerprint = Get-RuntimeFingerprint $expectedPath (Split-Path -Parent $PSScriptRoot)
+Start-Sleep -Seconds $SampleIntervalSeconds
+$sample2 = Get-RuntimeSample $ProcessId $expectedPath $startUtc $sample1
+$files = @(Get-RuntimeLogEvidence $LogDirectory $ProcessId $startUtc)
+$events = Get-RuntimeEvents $files $startUtc ([datetime]::UtcNow)
+[ordered]@{
+  measuredAt = $sample2.observedAt
+  process = @{ id = $ProcessId; path = $expectedPath; startUtc = $startUtc.ToString('o') }
+  fingerprint = $fingerprint
+  sampleCount = 2
+  samples = @($sample1,$sample2)
+  processes = if ($sample2.complete) { $sample2.processSamples.Count } else { $null }
+  privateMB = if ($sample2.complete) { [math]::Round($sample2.totalPrivateMemoryBytes / 1MB, 1) } else { $null }
+  workingSetMB = if ($sample2.complete) { [math]::Round($sample2.totalWorkingSetBytes / 1MB, 1) } else { $null }
+  cpuPercent = $sample2.cpuPercent
+  cpuCoverage = Get-RuntimeCpuCoverage @($sample1,$sample2)
+  frontendReadyMs = $events.frontendReadyMs
+  logs = @{ directory = $LogDirectory; files = $files; observedMilestones = $events }
+} | ConvertTo-Json -Compress -Depth 8

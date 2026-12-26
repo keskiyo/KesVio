@@ -1,14 +1,16 @@
+import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import {
 	copyFileSync,
 	existsSync,
 	mkdirSync,
+	mkdtempSync,
+	lstatSync,
 	readdirSync,
-	statSync,
 	writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, join, resolve } from 'node:path'
+import { basename, join, relative, resolve } from 'node:path'
 
 const repoRoot = resolve(import.meta.dirname, '..', '..')
 
@@ -46,12 +48,14 @@ export function otherKesVioProcesses() {
 		.filter(Boolean)
 }
 
-export function prepareWorkspace(application) {
-	const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-	const root = join(tmpdir(), 'kesvio-e2e', stamp)
+export function prepareWorkspace(application, { seedSchema = 11 } = {}) {
+	const parent = join(tmpdir(), 'kesvio-e2e')
+	mkdirSync(parent, { recursive: true })
+	const root = mkdtempSync(join(parent, 'fixture-'))
 	const appDirectory = join(root, 'App')
 	const dataDirectory = join(appDirectory, 'KesVioData', 'data')
 	const fixtureDirectory = join(root, 'Fixtures', 'Portable')
+	mkdirSync(appDirectory, { recursive: true })
 	mkdirSync(dataDirectory, { recursive: true })
 	mkdirSync(join(root, 'LocalAppData'), { recursive: true })
 	const executable = join(appDirectory, basename(application))
@@ -76,7 +80,11 @@ export function prepareWorkspace(application) {
 	)
 	writeFileSync(
 		join(dataDirectory, 'apps-cache.json'),
-		'{"schemaVersion":11,"generation":0,"apps":[]}',
+		JSON.stringify({
+			schemaVersion: seedSchema,
+			generation: 0,
+			apps: [],
+		}),
 	)
 	return {
 		root,
@@ -91,16 +99,28 @@ export function prepareWorkspace(application) {
 
 export function folderStamp(path) {
 	if (!existsSync(path)) return 'absent'
-	let newest = 0
+	const digest = createHash('sha256')
+	let entries = 0
 	const visit = directory => {
-		for (const entry of readdirSync(directory, { withFileTypes: true })) {
+		for (const entry of readdirSync(directory, {
+			withFileTypes: true,
+		}).sort((a, b) => a.name.localeCompare(b.name))) {
 			const full = join(directory, entry.name)
+			const metadata = lstatSync(full)
+			entries++
+			digest.update(
+				JSON.stringify([
+					relative(path, full),
+					metadata.mode,
+					metadata.size,
+					metadata.mtimeMs,
+				]),
+			)
 			if (entry.isDirectory()) visit(full)
-			else newest = Math.max(newest, statSync(full).mtimeMs)
 		}
 	}
 	visit(path)
-	return String(newest)
+	return entries ? digest.digest('hex') : '0'
 }
 
 export function protectedFolders() {

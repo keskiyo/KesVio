@@ -5,6 +5,11 @@ param(
   [Parameter(Mandatory = $true)]
   [string]$ProcessPath,
 
+  [Parameter(Mandatory = $true)]
+  [datetime]$ProcessStartTimeUtc,
+
+  [string]$LogDirectory = '',
+
   [ValidateRange(1, 1000)]
   [int]$RefreshCancelCycles = 100,
 
@@ -25,90 +30,12 @@ $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $evidenceDirectory = Join-Path $repoRoot ".1localDocuments"
 $expectedProcessPath = [IO.Path]::GetFullPath($ProcessPath)
-$logsDirectory = Join-Path $env:LOCALAPPDATA "keskiyo.kesvio\logs"
-
-function Get-TargetProcess {
-  try {
-    $target = Get-Process -Id $ProcessId -ErrorAction Stop
-    $actualProcessPath = [IO.Path]::GetFullPath($target.Path)
-    if (-not $actualProcessPath.Equals($expectedProcessPath, [StringComparison]::OrdinalIgnoreCase)) {
-      throw "Unexpected process path"
-    }
-    return $target
-  } catch {
-    throw "Release soak target unavailable"
-  }
-}
-
-function Get-DescendantWorkingSet {
-  param([int]$RootProcessId)
-
-  $seen = [Collections.Generic.HashSet[int]]::new()
-  [void]$seen.Add($RootProcessId)
-  $pending = [Collections.Generic.Queue[int]]::new()
-  $pending.Enqueue($RootProcessId)
-  $totalBytes = [long]0
-  $privateBytes = [long]0
-  $processCount = 0
-
-  while ($pending.Count -gt 0) {
-    $parentProcessId = $pending.Dequeue()
-    try {
-      $children = @(Get-CimInstance -ClassName Win32_Process -Filter "ParentProcessId = $parentProcessId" -ErrorAction Stop)
-    } catch {
-      $children = @()
-    }
-    foreach ($child in $children) {
-      $childProcessId = [int]$child.ProcessId
-      if (-not $seen.Add($childProcessId)) {
-        continue
-      }
-      $pending.Enqueue($childProcessId)
-      $processCount += 1
-      if ($null -ne $child.WorkingSetSize) {
-        $totalBytes += [long]$child.WorkingSetSize
-      }
-      if ($null -ne $child.PrivatePageCount) {
-        $privateBytes += [long]$child.PrivatePageCount
-      }
-    }
-  }
-
-  return [ordered]@{
-    bytes = $totalBytes
-    privateBytes = $privateBytes
-    count = $processCount
-  }
-}
+$targetStartUtc = $ProcessStartTimeUtc.ToUniversalTime()
+. (Join-Path $PSScriptRoot 'runtime-measurement.ps1')
 
 function Get-MemorySample {
-  $target = Get-TargetProcess
-  $descendants = Get-DescendantWorkingSet -RootProcessId $target.Id
-  return [ordered]@{
-    observedAt = [DateTime]::UtcNow.ToString("o")
-    workingSetBytes = $target.WorkingSet64
-    privateMemoryBytes = $target.PrivateMemorySize64
-    virtualMemoryBytes = $target.VirtualMemorySize64
-    childWorkingSetBytes = $descendants.bytes
-    childPrivateMemoryBytes = $descendants.privateBytes
-    childProcessCount = $descendants.count
-    totalWorkingSetBytes = [long]$target.WorkingSet64 + $descendants.bytes
-    totalPrivateMemoryBytes = [long]$target.PrivateMemorySize64 + $descendants.privateBytes
-  }
-}
-
-function Get-LogFileEvidence {
-  if (-not (Test-Path -LiteralPath $logsDirectory -PathType Container)) {
-    return @()
-  }
-
-  return @(Get-ChildItem -LiteralPath $logsDirectory -File -ErrorAction Stop | ForEach-Object {
-    [ordered]@{
-      path = $_.FullName
-      sizeBytes = $_.Length
-      lastWriteAt = $_.LastWriteTimeUtc.ToString("o")
-    }
-  })
+  $previous = if ($samples.Count) { $samples[$samples.Count - 1] } else { $null }
+  return Get-RuntimeSample $ProcessId $expectedProcessPath $targetStartUtc $previous
 }
 
 function Read-CycleOutcome {
@@ -119,19 +46,22 @@ function Read-CycleOutcome {
     if ($outcome -in @("success", "cancel", "error")) {
       return $outcome
     }
-    Write-Output "Enter success, cancel or error"
+    Write-Host "Enter success, cancel or error"
   }
 }
 
-$target = Get-TargetProcess
+$target = Get-RuntimeTarget $ProcessId $expectedProcessPath $targetStartUtc
+$fingerprint = Get-RuntimeFingerprint $expectedProcessPath $repoRoot
 $samples = [Collections.Generic.List[object]]::new()
 $samples.Add((Get-MemorySample))
 $outcomes = [ordered]@{ success = 0; cancel = 0; error = 0 }
+$cycleEvidence = @()
 $startedAt = [DateTime]::UtcNow
 
 for ($cycle = 1; $cycle -le $RefreshCancelCycles; $cycle += 1) {
   $outcome = Read-CycleOutcome -Cycle $cycle
   $outcomes[$outcome] += 1
+  $cycleEvidence += [ordered]@{ cycle = $cycle; observedAt = [datetime]::UtcNow.ToString("o"); outcome = $outcome; evidence = "operator-confirmed" }
   $samples.Add((Get-MemorySample))
 }
 
@@ -148,17 +78,28 @@ $finalWorkingSet = $samples[$samples.Count - 1].workingSetBytes
 $workingSetGrowthPercent = if ($initialWorkingSet -eq 0) { $null } else { (($finalWorkingSet - $initialWorkingSet) / $initialWorkingSet) * 100 }
 $initialTotalWorkingSet = $samples[0].totalWorkingSetBytes
 $finalTotalWorkingSet = $samples[$samples.Count - 1].totalWorkingSetBytes
-$totalWorkingSetGrowthPercent = if ($initialTotalWorkingSet -eq 0) { $null } else { (($finalTotalWorkingSet - $initialTotalWorkingSet) / $initialTotalWorkingSet) * 100 }
+$totalWorkingSetGrowthPercent = if (-not $samples[0].complete -or -not $samples[$samples.Count - 1].complete -or $initialTotalWorkingSet -eq 0) { $null } else { (($finalTotalWorkingSet - $initialTotalWorkingSet) / $initialTotalWorkingSet) * 100 }
+$files = @(Get-RuntimeLogEvidence $LogDirectory $ProcessId $targetStartUtc)
+$finishedAt = [datetime]::UtcNow
+$endFingerprint = Get-RuntimeFingerprint $expectedProcessPath $repoRoot
 $record = [ordered]@{
-  sourceCommit = (& git -C $repoRoot rev-parse HEAD).Trim()
+  sourceCommit = $fingerprint.sourceCommit
+  fingerprint = $fingerprint
+  endFingerprint = $endFingerprint
+  fingerprintUnchanged = ($fingerprint.sourceCommit -eq $endFingerprint.sourceCommit -and $fingerprint.dirtySha256 -eq $endFingerprint.dirtySha256 -and $fingerprint.exeSha256 -eq $endFingerprint.exeSha256)
   process = [ordered]@{
     id = $target.Id
     path = $expectedProcessPath
+    startUtc = $targetStartUtc.ToString("o")
   }
   startedAt = $startedAt.ToString("o")
-  finishedAt = [DateTime]::UtcNow.ToString("o")
+  finishedAt = $finishedAt.ToString("o")
   refreshCancelCycles = $RefreshCancelCycles
   outcomes = $outcomes
+  outcomeEvidence = $cycleEvidence
+  completeSampleCount = @($samples | Where-Object { $_.complete }).Count
+  sampleCount = $samples.Count
+  cpuCoverage = Get-RuntimeCpuCoverage $samples
   idleMinutes = $IdleMinutes
   sampleIntervalSeconds = $SampleIntervalSeconds
   measurements = [ordered]@{
@@ -170,8 +111,9 @@ $record = [ordered]@{
   }
   memorySamples = $samples
   logs = [ordered]@{
-    directory = $logsDirectory
-    files = Get-LogFileEvidence
+    directory = $LogDirectory
+    files = $files
+    observedMilestones = Get-RuntimeEvents $files $startedAt $finishedAt
   }
 }
 

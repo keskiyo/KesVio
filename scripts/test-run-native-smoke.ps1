@@ -16,7 +16,13 @@ foreach ($requiredPattern in @(
   '\$legacyData = Join-Path \$appDirectory "KesVioData\\data"',
   '\$dataRoot = Join-Path \$workspace "LocalAppData\\keskiyo\.kesvio"',
   'Add-Result -Step "verified migration marker"',
-  'if \(-not \$livePath\.StartsWith\(\$appDirectory, \[StringComparison\]::OrdinalIgnoreCase\)\) \{\s*throw "Refusing to stop a process outside the smoke workspace"',
+  'Add-Result -Step "original window restored"',
+  'Complete-SmokeCleanup -Second \$second -Primary \$smokeProcess -Results \$results',
+  '\$process\.Handle',
+  'if \(\$cleanupSucceeded -and -not \$KeepWorkspace',
+  '\[Guid\]::NewGuid\(\)\.ToString\("N"\)',
+  '\$livePath\.Equals\(\$smokeExecutable, \[StringComparison\]::OrdinalIgnoreCase\)',
+  '\$live\.StartTime -ne \$Target\.StartTime',
   'Remove-Item -LiteralPath \$workspace -Recurse -Force',
   'perUserData = Join-Path \$env:APPDATA "keskiyo\.kesvio"',
   'installedCopy = Join-Path \$env:LOCALAPPDATA "KesVio"',
@@ -39,9 +45,9 @@ if ($source -match 'notmatch\s+''\\\\EBWebView\\\\''') {
   throw "Native smoke harness must not exclude the WebView2 profile from the untouched-store check"
 }
 
-$stopCalls = [regex]::Matches($source, 'Stop-Process[^\r\n]*')
-if ($stopCalls.Count -ne 1 -or $stopCalls[0].Value -ne 'Stop-Process -Id $Target.Id -Force') {
-  throw "Native smoke harness must stop only the process it started, by the id it recorded"
+$stopCalls = [regex]::Matches($source, '\$Target\.Kill\(\)')
+if ($stopCalls.Count -ne 1 -or $source -match 'Stop-Process') {
+  throw "Native smoke harness must stop only the original process object it started"
 }
 $removeCalls = [regex]::Matches($source, 'Remove-Item[^\r\n]*')
 if ($removeCalls.Count -ne 1 -or $removeCalls[0].Value -notmatch '^Remove-Item -LiteralPath \$workspace ') {
@@ -101,4 +107,43 @@ try {
   Remove-Item -LiteralPath $resolved -Recurse -Force
 }
 
+# Execute only the cleanup coordinator function with synthetic stop results; never start/stop processes.
+$cleanupFunction = $ast.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Complete-SmokeCleanup' }, $true)
+if (-not $cleanupFunction) { throw 'Native smoke needs a behaviorally testable cleanup coordinator' }
+Invoke-Expression $cleanupFunction.Extent.Text
+$script:stopCallsFixture = [Collections.Generic.List[string]]::new()
+$script:stopFailureFixture = ''
+function Stop-Smoke($Target) {
+  $script:stopCallsFixture.Add($Target)
+  if ($Target -eq $script:stopFailureFixture) { throw 'Synthetic refusal' }
+}
+foreach ($failure in @('', 'second', 'primary')) {
+  $script:stopFailureFixture = $failure
+  $script:stopCallsFixture.Clear()
+  $results = [Collections.Generic.List[object]]::new()
+  $clean = Complete-SmokeCleanup -Second 'second' -Primary 'primary' -Results $results
+  if (($script:stopCallsFixture -join ',') -ne 'second,primary') { throw 'Cleanup must check both processes' }
+  if ($clean -ne ($failure -eq '')) { throw 'Cleanup must refuse workspace removal when either process cannot be verified stopped' }
+  if ($results.Count -ne [int]($failure -ne '')) { throw 'Cleanup failure evidence must be recorded' }
+}
+# A newer file must not hide deletion/modification of an older protected file.
+$stampFunction = $ast.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-FolderStamp' }, $true)
+Invoke-Expression $stampFunction.Extent.Text
+$stampRoot = Join-Path ([IO.Path]::GetTempPath()) "kesvio-smoke-stamp-test-$([Guid]::NewGuid().ToString('N'))"
+[IO.Directory]::CreateDirectory($stampRoot) | Out-Null
+try {
+  $older = Join-Path $stampRoot 'older.txt'
+  $newer = Join-Path $stampRoot 'newer.txt'
+  [IO.File]::WriteAllText($older,'older')
+  [IO.File]::WriteAllText($newer,'newer')
+  [IO.File]::SetLastWriteTimeUtc($older,[DateTime]::UtcNow.AddDays(-2))
+  $before = Get-FolderStamp $stampRoot
+  Remove-Item -LiteralPath $older
+  $after = Get-FolderStamp $stampRoot
+  if ($before -eq $after) { throw 'Protected folder evidence missed deletion of an older file' }
+} finally {
+  $resolved = [IO.Path]::GetFullPath($stampRoot)
+  if ((Split-Path -Parent $resolved) -ne ([IO.Path]::GetTempPath()).TrimEnd('\\')) { throw 'Unsafe fixture path' }
+  Remove-Item -LiteralPath $resolved -Recurse -Force
+}
 Write-Output "Verified native smoke harness safety contract and process log isolation"

@@ -1,0 +1,10 @@
+{
+	"0.6.1": {
+		"installer": "01d60d25ac1a4383283ef90d4dc0d7f2eb7c45dbc521fecab2c262622e3ba335",
+		"executable": "63b589ab304142da9a7eb371b22522938f642abebc9af51289dd1ce5452d43ec"
+	},
+	"0.6.2": {
+		"installer": "e328d564680a30988cb1fa59bcb5854cc262cf17584eb37e30260befdb40f408",
+		"executable": "b84c7f47799c9c1ea6574b7e8386335df1cc21481edf517d1a0fa1e309db0369"
+	}
+}

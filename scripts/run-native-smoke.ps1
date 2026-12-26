@@ -53,7 +53,8 @@ public static class KesVioSmokeWindows {
 "@
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $evidenceDirectory = Join-Path $repoRoot ".1localDocuments"
-$stamp = [DateTime]::UtcNow.ToString("yyyyMMdd-HHmmss")
+$stamp = [DateTime]::UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + [Guid]::NewGuid().ToString("N")
+$WorkspaceRoot = [IO.Path]::GetFullPath($WorkspaceRoot)
 $workspace = Join-Path $WorkspaceRoot $stamp
 $appDirectory = Join-Path $workspace "App"
 $legacyData = Join-Path $appDirectory "KesVioData\data"
@@ -65,6 +66,7 @@ $webViewProfile = Join-Path $workspace "WebView2"
 $isolatedLocalAppData = Join-Path $workspace "LocalAppData"
 $results = [Collections.Generic.List[object]]::new()
 $smokeProcess = $null
+$second = $null
 
 function Resolve-Executable {
   param([string]$Requested)
@@ -158,7 +160,9 @@ function Start-Smoke {
   try {
     $env:WEBVIEW2_USER_DATA_FOLDER = $webViewProfile
     $env:LOCALAPPDATA = $isolatedLocalAppData
-    return Start-Process -FilePath $Executable -WorkingDirectory $appDirectory -PassThru
+    $process = Start-Process -FilePath $Executable -WorkingDirectory $appDirectory -PassThru
+    if (-not $process.HasExited) { $null = $process.Handle }
+    return $process
   } finally {
     $env:WEBVIEW2_USER_DATA_FOLDER = $previousProfile
     $env:LOCALAPPDATA = $previousLocalAppData
@@ -172,16 +176,36 @@ function Stop-Smoke {
   }
   $live = Get-Process -Id $Target.Id -ErrorAction SilentlyContinue
   if (-not $live) {
+    if (-not $Target.HasExited) { throw "Unable to verify live smoke process identity" }
     return
   }
   $livePath = [IO.Path]::GetFullPath($live.Path)
-  if (-not $livePath.StartsWith($appDirectory, [StringComparison]::OrdinalIgnoreCase)) {
-    throw "Refusing to stop a process outside the smoke workspace"
+  if (-not $livePath.Equals($smokeExecutable, [StringComparison]::OrdinalIgnoreCase) -or $live.StartTime -ne $Target.StartTime) {
+    throw "Refusing to stop a process with different executable or start time"
   }
-  Stop-Process -Id $Target.Id -Force
-  $Target.WaitForExit(15000) | Out-Null
+  $Target.Kill()
+  if (-not $Target.WaitForExit(15000)) {
+    throw "Smoke process did not exit"
+  }
 }
 
+function Complete-SmokeCleanup {
+  param($Second, $Primary, [System.Collections.Generic.List[object]]$Results)
+  $succeeded = $true
+  try {
+    Stop-Smoke -Target $Second
+  } catch {
+    $succeeded = $false
+    $Results.Add([ordered]@{ step = "second process cleanup"; passed = $false; detail = $_.Exception.Message })
+  }
+  try {
+    Stop-Smoke -Target $Primary
+  } catch {
+    $succeeded = $false
+    $Results.Add([ordered]@{ step = "primary process cleanup"; passed = $false; detail = $_.Exception.Message })
+  }
+  return $succeeded
+}
 function Get-FolderStamp {
   param([string]$Path)
   if (-not (Test-Path -LiteralPath $Path -PathType Container)) {
@@ -189,12 +213,15 @@ function Get-FolderStamp {
   }
   # The per-user folder includes `EBWebView`, the WebView2 profile whose localStorage holds the
   # installed copy's preferences; the smoke process runs on its own profile, so it is checked too.
-  $newest = Get-ChildItem -LiteralPath $Path -Recurse -File -ErrorAction SilentlyContinue |
-    Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
-  if ($newest) {
-    return $newest.LastWriteTimeUtc.ToString("o")
-  }
-  return "empty"
+  $root = [IO.Path]::GetFullPath($Path).TrimEnd('\')
+  $files = @(Get-ChildItem -LiteralPath $root -Recurse -File -ErrorAction Stop | Sort-Object FullName)
+  if (!$files.Count) { return "empty" }
+  $inventory = @($files | ForEach-Object {
+    [ordered]@{ name = $_.FullName.Substring($root.Length + 1); size = $_.Length; modified = $_.LastWriteTimeUtc.Ticks }
+  }) | ConvertTo-Json -Compress
+  $sha = [Security.Cryptography.SHA256]::Create()
+  try { return [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($inventory))) }
+  finally { $sha.Dispose() }
 }
 
 $executable = Resolve-Executable -Requested $ExecutablePath
@@ -300,6 +327,14 @@ try {
   $smokeProcess.Refresh()
   Add-Result -Step "single instance" -Passed ($secondExited -and -not $smokeProcess.HasExited) -Detail "second launch exited=$secondExited, first alive, forwarded"
 
+  $restored = [IntPtr]::Zero
+  $restoreDeadline = [DateTime]::UtcNow.AddSeconds(15)
+  while ($restored -eq [IntPtr]::Zero -and [DateTime]::UtcNow -lt $restoreDeadline -and -not $smokeProcess.HasExited) {
+    $restored = [KesVioSmokeWindows]::FindVisible([uint32]$smokeProcess.Id, "KesVio")
+    if ($restored -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 500 }
+  }
+  Add-Result -Step "original window restored" -Passed ($restored -ne [IntPtr]::Zero -and -not $smokeProcess.HasExited) -Detail "visible original window handle=$restored"
+
   Stop-Smoke -Target $smokeProcess
   Add-Result -Step "first process stopped" -Passed $smokeProcess.HasExited -Detail "pid $($smokeProcess.Id)"
 
@@ -331,11 +366,8 @@ try {
   $results.Add([ordered]@{ step = "aborted"; passed = $false; detail = $_.Exception.Message })
   Write-Output "[FAIL] $($_.Exception.Message)"
 } finally {
-  try {
-    Stop-Smoke -Target $smokeProcess
-  } catch {
-    Write-Output "[warn] $($_.Exception.Message)"
-  }
+  $cleanupSucceeded = Complete-SmokeCleanup -Second $second -Primary $smokeProcess -Results $results
+  if (-not $cleanupSucceeded) { $exitCode = 1 }
   $record = [ordered]@{
     sourceCommit = (& git -C $repoRoot rev-parse HEAD).Trim()
     executable = [ordered]@{
@@ -354,7 +386,10 @@ try {
   $outputPath = Join-Path $evidenceDirectory "native-smoke-$stamp.json"
   [IO.File]::WriteAllText($outputPath, ($record | ConvertTo-Json -Depth 8), [Text.UTF8Encoding]::new($false))
   Write-Output "Native smoke evidence: $outputPath"
-  if (-not $KeepWorkspace -and (Test-Path -LiteralPath $workspace -PathType Container)) {
+  if ($cleanupSucceeded -and -not $KeepWorkspace -and (Test-Path -LiteralPath $workspace -PathType Container)) {
+    if ((Split-Path -Parent ([IO.Path]::GetFullPath($workspace))) -ne $WorkspaceRoot.TrimEnd('\')) {
+      throw "Refusing to remove a workspace outside the configured root"
+    }
     Remove-Item -LiteralPath $workspace -Recurse -Force -ErrorAction SilentlyContinue
   } else {
     Write-Output "Workspace kept: $workspace"

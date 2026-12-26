@@ -1,5 +1,6 @@
 param(
     [Parameter(Mandatory)][string]$Candidate,
+    [ValidateSet('0.6.1', '0.6.2')][string]$PreviousVersion = '0.6.1',
     [string]$BaselineInstaller,
     [string]$Driver,
     [string]$TestNode
@@ -23,27 +24,29 @@ if ($TestNode) {
 }
 $root = Join-Path ([IO.Path]::GetTempPath()) ("kesvio-upgrade-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $root | Out-Null
-$original = @($env:KESVIO_PREVIOUS_APP, $env:KESVIO_E2E_APP, $env:KESVIO_E2E_DRIVER)
+$original = @($env:KESVIO_PREVIOUS_APP, $env:KESVIO_E2E_APP, $env:KESVIO_E2E_DRIVER, $env:KESVIO_PREVIOUS_VERSION, $env:KESVIO_PREVIOUS_SHA256)
 try {
     $env:KESVIO_E2E_APP = (Get-Item -LiteralPath $Candidate).FullName
     $version = (Get-Content (Join-Path $PSScriptRoot '../package.json') -Raw | ConvertFrom-Json).version
     if ((Get-Item $env:KESVIO_E2E_APP).VersionInfo.ProductVersion -ne $version) {
         throw 'Candidate version differs from the package version'
     }
+    $trusted = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '../tests/e2e/trusted-baselines.json') -Raw | ConvertFrom-Json).$PreviousVersion
+    if ($trusted.installer -notmatch '^[a-f0-9]{64}$' -or $trusted.executable -notmatch '^[a-f0-9]{64}$') { throw 'Trusted previous release digests missing' }
     if (!$BaselineInstaller) {
         $BaselineInstaller = Join-Path $root 'baseline.exe'
-        Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/keskiyo/KesVio/releases/download/v0.6.1/KesVio_0.6.1_x64-setup.exe' -OutFile $BaselineInstaller
+        Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/keskiyo/KesVio/releases/download/v$PreviousVersion/KesVio_${PreviousVersion}_x64-setup.exe" -OutFile $BaselineInstaller
     }
-    if ((Get-FileHash -LiteralPath $BaselineInstaller).Hash -ne '01D60D25AC1A4383283EF90D4DC0D7F2EB7C45DBC521FECAB2C262622E3BA335') {
-        throw 'Untrusted 0.6.1 installer'
+    if ((Get-FileHash -LiteralPath $BaselineInstaller).Hash -ne $trusted.installer) {
+        throw "Untrusted $PreviousVersion installer"
     }
     $zip = Get-Command 7z.exe -ErrorAction SilentlyContinue
     $extractor = if ($zip) { $zip.Source } else { Join-Path (Get-ItemProperty 'HKLM:\SOFTWARE\7-Zip').Path '7z.exe' }
     & $extractor e (Get-Item -LiteralPath $BaselineInstaller).FullName "-o$root" KesVio.exe | Out-Null
     if ($LASTEXITCODE) { throw 'Baseline extraction failed' }
     $env:KESVIO_PREVIOUS_APP = Join-Path $root 'KesVio.exe'
-    if ((Get-FileHash -LiteralPath $env:KESVIO_PREVIOUS_APP).Hash -ne '63B589AB304142DA9A7EB371B22522938F642ABEBC9AF51289DD1CE5452D43EC') {
-        throw 'Untrusted 0.6.1 executable'
+    if ((Get-FileHash -LiteralPath $env:KESVIO_PREVIOUS_APP).Hash -ne $trusted.executable) {
+        throw "Untrusted $PreviousVersion executable"
     }
 
     $runtime = Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application\*\msedgewebview2.exe" |
@@ -73,10 +76,14 @@ try {
         throw 'WebDriver and WebView2 builds differ'
     }
     $env:KESVIO_E2E_DRIVER = (Get-Item -LiteralPath $Driver).FullName
+    $env:KESVIO_PREVIOUS_VERSION = $PreviousVersion
+    $env:KESVIO_PREVIOUS_SHA256 = $trusted.executable
+    node --test (Join-Path $PSScriptRoot '../tests/e2e/test-upgrade-settings.mjs')
+    if ($LASTEXITCODE) { throw 'Upgrade settings assertions failed' }
     node --test (Join-Path $PSScriptRoot '../tests/e2e/upgrade.e2e.mjs')
     if ($LASTEXITCODE) { throw 'Upgrade verification failed' }
 } finally {
-    $env:KESVIO_PREVIOUS_APP, $env:KESVIO_E2E_APP, $env:KESVIO_E2E_DRIVER = $original
+    $env:KESVIO_PREVIOUS_APP, $env:KESVIO_E2E_APP, $env:KESVIO_E2E_DRIVER, $env:KESVIO_PREVIOUS_VERSION, $env:KESVIO_PREVIOUS_SHA256 = $original
     $resolved = (Resolve-Path -LiteralPath $root).Path
     if ((Split-Path $resolved -Parent) -eq [IO.Path]::GetTempPath().TrimEnd('\') -and (Split-Path $resolved -Leaf) -match '^kesvio-upgrade-[a-f0-9]{32}$') {
         Remove-Item -LiteralPath $resolved -Recurse -Force

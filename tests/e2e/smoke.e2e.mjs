@@ -454,8 +454,10 @@ describe('KesVio desktop smoke', () => {
 				timeoutMsg: 'Catalog search did not receive focus from More',
 			},
 		)
-		const funnel = await browser.$('button[aria-label="Filters"]')
-		assert.equal(await funnel.isExisting(), false)
+		const funnel = await browser.$(
+			'.catalog-toolbar-search button[aria-label="Filters"]',
+		)
+		await funnel.waitForDisplayed({ timeout: 5000 })
 		const search = await browser.$('input[placeholder="Search apps…"]')
 		await search.setValue('test')
 		await funnel.waitForDisplayed({ timeout: 5000 })
@@ -470,7 +472,7 @@ describe('KesVio desktop smoke', () => {
 		await browser.keys(['Control', 'a'])
 		await browser.keys('Backspace')
 		assert.equal(await search.getValue(), '')
-		await funnel.waitForDisplayed({ reverse: true, timeout: 5000 })
+		await funnel.waitForDisplayed({ timeout: 5000 })
 		await (await browser.$('button[aria-label="Go back"]')).click()
 		await (
 			await browser.$('button[aria-label="Search catalog"]')
