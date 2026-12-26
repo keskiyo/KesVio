@@ -1,4 +1,11 @@
 $ErrorActionPreference = "Stop"
+# The workflow script runs in pwsh, including System.Text.Json's raw member check.
+# Execute the same mock under that engine even when the caller uses Windows PowerShell.
+if ($PSVersionTable.PSEdition -eq "Desktop") {
+  & pwsh -NoProfile -File $PSCommandPath
+  if ($LASTEXITCODE -ne 0) { throw "PowerShell Core workflow check failed" }
+  return
+}
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $workflowPath = Join-Path $repoRoot ".github/workflows/release.yml"
 $verifyWorkflowPath = Join-Path $repoRoot ".github/workflows/verify.yml"
@@ -240,4 +247,255 @@ try {
   $env:RELEASE_TAG = $previousTag
 }
 
-Write-Output "Verified release workflow tag transport"
+
+# Execute the actual publication block against an in-process gh stand-in.
+$publication = @($runBlocks | Where-Object { $_.Body -match '--draft=false' })
+if ($publication.Count -ne 1) { throw "Expected one publication step" }
+function Test-Publication {
+  param([int]$FailAt, [string]$MissingAsset, [object]$Draft = $true, [string]$IncompleteAsset, [bool]$ExtraAsset, [string]$WrongDigest, [string]$WrongSize, [string]$MissingDigest, [hashtable]$AssetPatch = @{}, [string]$RawDraft = '', [string]$RawAssets = '', [switch]$DuplicateAssetName, [int]$ExpectedUploads = -1, [bool]$ExpectedSuccess = $false, [bool]$ExpectedPublishAttempt = $false)
+  $script:ghCalls = @()
+  $script:ghFailAt = $FailAt
+  $script:ghDraft = $Draft
+  $fixtureNames = @(
+    "KesVio_9.9.9_x64-setup.exe",
+    "KesVio_9.9.9_x64-setup.exe.sig",
+    "latest.json",
+    "SHA256SUMS.txt",
+    "KesVio_9.9.9_sbom.cdx.json"
+  )
+  $fixtureFiles = @{}
+  for ($index = 0; $index -lt $fixtureNames.Count; $index++) {
+    $fixtureFiles[$fixtureNames[$index]] = @{
+      size = 123 + $index
+      hash = ([string]$index) * 64
+    }
+  }
+  $script:ghAssets = $fixtureNames | Where-Object { $_ -ne $MissingAsset } | ForEach-Object {
+    @{
+      name = $_
+      state = $(if ($_ -eq $IncompleteAsset) { "starter" } else { "uploaded" })
+      size = $fixtureFiles[$_].size + [int]($_ -eq $WrongSize)
+      digest = $(if ($_ -eq $MissingDigest) { $null } elseif ($_ -eq $WrongDigest) { "sha256:$('f' * 64)" } else { "sha256:$($fixtureFiles[$_].hash)" })
+    }
+  }
+  function Get-Item {
+    param([string]$LiteralPath)
+    if (-not $LiteralPath.StartsWith('release-assets/')) { throw 'Unexpected fixture path' }
+    $entry = $fixtureFiles[$LiteralPath.Substring('release-assets/'.Length)]
+    if (-not $entry) { throw 'Unknown fixture file' }
+    @{ Length = $entry.size }
+  }
+  function Get-FileHash {
+    param([string]$LiteralPath, [string]$Algorithm)
+    if (-not $LiteralPath.StartsWith('release-assets/') -or $Algorithm -ne 'SHA256') { throw 'Unexpected fixture hash request' }
+    $entry = $fixtureFiles[$LiteralPath.Substring('release-assets/'.Length)]
+    if (-not $entry) { throw 'Unknown fixture file' }
+    @{ Hash = $entry.hash.ToUpperInvariant() }
+  }
+  if ($ExtraAsset) { $script:ghAssets += @{ name = "unexpected.exe"; state = "uploaded"; size = 123 } }
+  if ($AssetPatch.Count) {
+    $latest = $script:ghAssets | Where-Object { $_.name -eq 'latest.json' }
+    foreach ($key in $AssetPatch.Keys) { $latest[$key] = $AssetPatch[$key] }
+  }
+  if ($DuplicateAssetName) {
+    $json = ConvertTo-Json -InputObject @{ isDraft = $script:ghDraft; assets = @($script:ghAssets) } -Compress -Depth 6
+    $needle = '"name":"latest.json"'
+    if (!$json.Contains($needle)) { throw 'Duplicate-name fixture missing' }
+    $RawAssets = $json.Replace($needle, '"name":"foreign.json","name":"latest.json"')
+  }
+  function gh {
+    $script:ghCalls += ,@($args)
+    $global:LASTEXITCODE = if ($script:ghCalls.Count -eq $script:ghFailAt) { 1 } else { 0 }
+    if ($args[0] -eq 'release' -and $args[1] -eq 'view') {
+      if ($RawDraft -and $args[-1] -eq 'isDraft') { $RawDraft }
+      elseif ($RawAssets -and $args[-1] -eq 'assets,isDraft') { $RawAssets }
+      else { @{ isDraft = $script:ghDraft; assets = @($script:ghAssets) } | ConvertTo-Json -Depth 6 }
+    }
+  }
+  $failed = $false
+  try {
+    & ([scriptblock]::Create($publication[0].Body))
+  } catch {
+    $failed = $true
+  }
+  $published = @($script:ghCalls | Where-Object { $_ -contains '--draft=false' }).Count
+  $uploads = @($script:ghCalls | Where-Object { $_ -contains 'upload' }).Count
+  if ($ExpectedUploads -ge 0 -and $uploads -ne $ExpectedUploads) { throw "Unexpected upload count $uploads for draft=$Draft" }
+  if ($ExpectedSuccess -and ($failed -or $published -ne 1)) { throw "Complete fixture did not publish" }
+  if (-not $ExpectedSuccess -and (-not $failed -or $published -ne [int]$ExpectedPublishAttempt)) {
+    throw "Publication did not fail closed: call=$FailAt missing=$MissingAsset draft=$Draft; publish count=$published"
+  }
+}
+$previousTag = $env:RELEASE_TAG
+try {
+  $env:RELEASE_TAG = "v9.9.9"
+  foreach ($index in 1..5) { Test-Publication -FailAt $index }
+  foreach ($required in @("KesVio_9.9.9_x64-setup.exe", "KesVio_9.9.9_x64-setup.exe.sig", "latest.json", "SHA256SUMS.txt", "KesVio_9.9.9_sbom.cdx.json")) {
+    Test-Publication -MissingAsset $required
+    Test-Publication -WrongDigest $required
+    Test-Publication -WrongSize $required
+    Test-Publication -MissingDigest $required
+  }
+  Test-Publication -IncompleteAsset "latest.json"
+  Test-Publication -ExtraAsset $true
+  Test-Publication -FailAt 6 -ExpectedPublishAttempt $true
+  Test-Publication -Draft $false -ExpectedUploads 0
+  Test-Publication -Draft 'true' -ExpectedUploads 0
+  Test-Publication -Draft @($true, $false) -ExpectedUploads 0
+  Test-Publication -RawDraft '[{"isDraft":true}]' -ExpectedUploads 0
+  Test-Publication -RawDraft '{"isDraft":false,"isDraft":true}' -ExpectedUploads 0
+  Test-Publication -AssetPatch @{ name = @('latest.json', 'foreign.json') } -ExpectedUploads 3
+  Test-Publication -AssetPatch @{ state = @('uploaded', 'starter') } -ExpectedUploads 3
+  Test-Publication -AssetPatch @{ digest = @("sha256:$('2' * 64)", '') } -ExpectedUploads 3
+  Test-Publication -AssetPatch @{ size = '125' } -ExpectedUploads 3
+  Test-Publication -RawAssets '{"isDraft":false,"assets":[]}' -ExpectedUploads 3
+  Test-Publication -RawAssets '[{"isDraft":true,"assets":[]}]' -ExpectedUploads 3
+  Test-Publication -DuplicateAssetName -ExpectedUploads 3
+  Test-Publication -ExpectedSuccess $true -ExpectedUploads 3
+} finally {
+  $env:RELEASE_TAG = $previousTag
+}
+
+
+$verifyRun = @($runBlocks | Where-Object { $_.Body -match '/actions/workflows/verify\.yml/runs' })
+if ($verifyRun.Count -ne 1) { throw "Release workflow must require a successful master CI Verify run" }
+function Test-VerifyRun {
+  param([object]$Runs, [bool]$ExpectedSuccess = $false, [bool]$ApiError = $false)
+  function Invoke-RestMethod {
+    param([string]$Uri, [System.Collections.IDictionary]$Headers, [int]$TimeoutSec)
+    if ($Uri -notmatch '/actions/workflows/verify\.yml/runs\?' -or $Uri -notmatch 'branch=master' -or
+        $Uri -notmatch 'event=push' -or $Uri -notmatch "head_sha=$env:COMMIT_SHA") {
+      throw "Unexpected CI verification request"
+    }
+    if ($ApiError) { throw "CI API unavailable" }
+    ConvertFrom-Json -InputObject (ConvertTo-Json -InputObject @{ workflow_runs = $Runs } -Depth 6)
+  }
+  $failed = $false
+  try { & ([scriptblock]::Create($verifyRun[0].Body)) } catch { $failed = $true; $failure = $_ }
+  if ($failed -eq $ExpectedSuccess) { throw "Unexpected release CI gate outcome" }
+}
+$previousSha = $env:COMMIT_SHA
+$previousRepo = $env:REPOSITORY
+try {
+  $env:COMMIT_SHA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+  $env:REPOSITORY = 'fixture/repository'
+  $success = @{ head_sha = $env:COMMIT_SHA; head_branch = "master"; event = "push"; status = "completed"; conclusion = "success"; run_number = 1 }
+  Test-VerifyRun -Runs @($success) -ExpectedSuccess $true
+  Test-VerifyRun -Runs @()
+  Test-VerifyRun -Runs @($success) -ApiError $true
+  foreach ($patch in @(
+    @{ conclusion = "failure" },
+    @{ status = "in_progress"; conclusion = $null },
+    @{ head_sha = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" },
+    @{ head_branch = "feature" },
+    @{ event = "pull_request" },
+    @{ head_branch = "Master" },
+    @{ head_sha = @($env:COMMIT_SHA, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb") },
+    @{ head_branch = @('master', 'feature') },
+    @{ event = @('push', 'pull_request') },
+    @{ status = @('completed', '') },
+    @{ conclusion = @('success', '') },
+    @{ run_number = '1' },
+    @{ run_number = 0 },
+    @{ run_number = 1.0 }
+  )) {
+    $fixture = $success.Clone()
+    foreach ($key in $patch.Keys) { $fixture[$key] = $patch[$key] }
+    Test-VerifyRun -Runs @($fixture)
+  }
+  $failedLatest = $success.Clone()
+  $failedLatest.run_number = 2
+  $failedLatest.conclusion = "failure"
+  Test-VerifyRun -Runs @($success, $failedLatest)
+  Test-VerifyRun -Runs $success
+  Test-VerifyRun -Runs @($null, $success)
+  $oldString = $success.Clone()
+  $oldString.run_number = '9'
+  $newString = $failedLatest.Clone()
+  $newString.run_number = '10'
+  Test-VerifyRun -Runs @($oldString, $newString)
+  $duplicateRun = $failedLatest.Clone()
+  $duplicateRun.run_number = $success.run_number
+  Test-VerifyRun -Runs @($success, $duplicateRun)
+  $latestSuccess = $success.Clone()
+  $latestSuccess.run_number = 3
+  Test-VerifyRun -Runs @($latestSuccess, $failedLatest) -ExpectedSuccess $true
+} finally {
+  $env:COMMIT_SHA = $previousSha
+  $env:REPOSITORY = $previousRepo
+}
+
+
+$staleBlock = @($runBlocks | Where-Object { $_.Body -match 'Could not list releases' })
+if ($staleBlock.Count -ne 1) { throw "Expected one stale draft gate" }
+function Test-StaleDrafts {
+  param([object[]]$Pages, [object]$Fresh = $null, [string]$RawPages = '', [string]$RawFresh = '', [int]$FailAt = 0, [bool]$ExpectedFailure = $false, [string[]]$ExpectedDeletes = @())
+  $script:ghCalls = @()
+  $script:ghFailAt = $FailAt
+  $script:ghFresh = $Fresh
+  $script:ghRawPages = $RawPages
+  $script:ghRawFresh = $RawFresh
+  function gh {
+    $script:ghCalls += ,@($args)
+    $global:LASTEXITCODE = if ($script:ghCalls.Count -eq $script:ghFailAt) { 1 } else { 0 }
+    if ($args -contains '--slurp') { if ($script:ghRawPages) { $script:ghRawPages } else { ConvertTo-Json -InputObject $Pages -Depth 6 } } elseif ($args -notcontains 'DELETE') { if ($script:ghRawFresh) { $script:ghRawFresh } else { ConvertTo-Json -InputObject $script:ghFresh -Depth 6 } }
+  }
+  $failed = $false
+  try { & ([scriptblock]::Create($staleBlock[0].Body)) } catch { $failed = $true; $failure = $_ }
+  $deletes = @($script:ghCalls | Where-Object { $_ -contains 'DELETE' } | ForEach-Object { $_[-1] })
+  if ($failed -ne $ExpectedFailure -or (($deletes -join ',') -ne ($ExpectedDeletes -join ','))) {
+    throw "Unexpected stale draft gate outcome (failed=$failed deletes=$deletes error=$failure pages=$($Pages | ConvertTo-Json -Compress -Depth 6))"
+  }
+}
+$previousTag = $env:RELEASE_TAG
+$previousRepo = $env:REPOSITORY
+try {
+  $env:RELEASE_TAG = "v9.9.9"
+  $env:REPOSITORY = 'fixture/repository'
+  $unrelated = @{ draft = $true; tag_name = 'v9.0.0'; name = 'Other'; id = 1 }
+  $stale = @{ draft = $true; tag_name = 'v9.9.9'; name = 'KesVio v9.9.9'; id = 2 }
+  $sameTitle = @{ draft = $true; tag_name = 'v9.9.8'; name = 'KesVio v9.9.9'; id = 4 }
+  $wrongName = @{ draft = $true; tag_name = 'v9.9.9'; name = 'Unexpected'; id = 5 }
+  $duplicate = @{ draft = $true; tag_name = 'v9.9.9'; name = 'KesVio v9.9.9'; id = 6 }
+  $partial = @{ draft = $true; name = 'KesVio v9.9.9'; id = 7 }
+  $published = @{ draft = $false; tag_name = 'v9.9.9'; name = 'KesVio v9.9.9'; id = 3 }
+  Test-StaleDrafts -Pages @() -ExpectedFailure $true
+  Test-StaleDrafts -Pages @(,@())
+  Test-StaleDrafts -Pages @(,@($sameTitle)) -ExpectedFailure $true
+  Test-StaleDrafts -Pages @(,@($stale); ,@($sameTitle)) -ExpectedFailure $true
+  Test-StaleDrafts -Pages @(,@($wrongName)) -ExpectedFailure $true
+  Test-StaleDrafts -Pages @(,@($stale,$duplicate)) -ExpectedFailure $true
+  Test-StaleDrafts -Pages @(,@($partial)) -ExpectedFailure $true
+  $conflict = @{ draft = $true; tag_name = 'v9.0.0'; name = 'Other'; id = 2 }
+  Test-StaleDrafts -Pages @(,@($stale); ,@($conflict)) -ExpectedFailure $true
+  Test-StaleDrafts -Pages @(,@($stale)) -Fresh $conflict -ExpectedFailure $true
+  Test-StaleDrafts -Pages @(,@($stale)) -Fresh $published -ExpectedFailure $true
+  Test-StaleDrafts -Pages @(,@($stale)) -RawFresh '{"draft":false,"draft":true,"tag_name":"v9.9.9","name":"KesVio v9.9.9","id":2}' -ExpectedFailure $true
+  Test-StaleDrafts -RawPages '[[{"draft":true,"tag_name":"v9.9.9","name":"KesVio v9.9.9","id":1,"id":2}]]' -Fresh $stale -ExpectedFailure $true
+  Test-StaleDrafts -Pages @(,@($stale)) -Fresh @(,$stale) -ExpectedFailure $true
+  $nonScalar = @{ draft = $true; tag_name = @('v9.9.9'); name = @('KesVio v9.9.9'); id = 2 }
+  Test-StaleDrafts -Pages @(,@($stale)) -Fresh $nonScalar -ExpectedFailure $true
+  Test-StaleDrafts -Pages @(,@($nonScalar)) -ExpectedFailure $true
+  $arrayId = @{ draft = $true; tag_name = 'v9.9.9'; name = 'KesVio v9.9.9'; id = @(2) }
+  Test-StaleDrafts -Pages @(,@($stale)) -Fresh $arrayId -ExpectedFailure $true
+  Test-StaleDrafts -Pages @(,@($arrayId)) -ExpectedFailure $true
+  Test-StaleDrafts -Pages @(,(,@($stale))) -ExpectedFailure $true
+  Test-StaleDrafts -Pages @(,@($unrelated); ,@($stale)) -Fresh $stale -ExpectedDeletes @('repos/fixture/repository/releases/2')
+  Test-StaleDrafts -Pages @(,@($stale); ,@($published)) -ExpectedFailure $true
+  Test-StaleDrafts -Pages @(,@($stale)) -FailAt 1 -ExpectedFailure $true
+  Test-StaleDrafts -Pages @(,@($stale)) -Fresh $stale -FailAt 2 -ExpectedFailure $true
+  Test-StaleDrafts -Pages @(,@($stale)) -Fresh $stale -FailAt 3 -ExpectedFailure $true -ExpectedDeletes @('repos/fixture/repository/releases/2')
+} finally {
+  $env:RELEASE_TAG = $previousTag
+  $env:REPOSITORY = $previousRepo
+}
+
+if ($workflowText -notmatch "(?m)^\s+args: '-- --locked'\s*$") {
+  throw "Release packaging must retain locked Cargo dependencies"
+}
+foreach ($workflow in @($workflowText, $verifyWorkflowText)) {
+  if ($workflow -notmatch '(?m)^\s+run: node --test scripts/test-catalog-diagnose\.mjs\s*$') {
+    throw "Both Verify and Release must test catalog diagnosis"
+  }
+}
+Write-Output "Verified release workflow tag transport and publication gates"

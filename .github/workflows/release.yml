@@ -34,6 +34,7 @@ jobs:
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   fetch-depth: 0
+                  persist-credentials: false
 
             # `github.*` context values never reach a `run:` body directly: GitHub expands
             # expressions into the script text before the shell parses it, so a crafted ref name
@@ -44,6 +45,29 @@ jobs:
               env:
                   COMMIT_SHA: ${{ github.sha }}
               run: powershell -NoProfile -File scripts/verify-release-source.ps1 -Commit $env:COMMIT_SHA -MasterRef "origin/master"
+
+            - name: Require CI Verify for this commit
+              shell: pwsh
+              env:
+                  REPOSITORY: ${{ github.repository }}
+                  COMMIT_SHA: ${{ github.sha }}
+              run: |
+                  # Public workflow runs are readable without granting Actions permissions to this job.
+                  $result = Invoke-RestMethod -Uri "https://api.github.com/repos/$env:REPOSITORY/actions/workflows/verify.yml/runs?branch=master&event=push&head_sha=$env:COMMIT_SHA&per_page=100" -Headers @{ Accept = 'application/vnd.github+json' } -TimeoutSec 30
+                  if ($result -isnot [pscustomobject] -or $result.workflow_runs -isnot [array]) { throw 'Malformed CI Verify response' }
+                  $numbers = [System.Collections.Generic.HashSet[long]]::new()
+                  foreach ($candidate in $result.workflow_runs) {
+                    if ($candidate -isnot [pscustomobject] -or $candidate.head_sha -isnot [string] -or $candidate.head_sha -cnotmatch '^[0-9a-f]{40}$' -or $candidate.head_branch -isnot [string] -or $candidate.event -isnot [string] -or $candidate.status -isnot [string] -or ($null -ne $candidate.conclusion -and $candidate.conclusion -isnot [string]) -or ($candidate.run_number -isnot [int] -and $candidate.run_number -isnot [long]) -or $candidate.run_number -le 0) {
+                      throw 'Malformed CI Verify run'
+                    }
+                    if (!$numbers.Add([long]$candidate.run_number)) { throw 'Duplicate CI Verify run number' }
+                  }
+                  $run = $result.workflow_runs | Where-Object {
+                    $_.head_sha -ceq $env:COMMIT_SHA -and $_.head_branch -ceq 'master' -and $_.event -ceq 'push'
+                  } | Sort-Object run_number -Descending | Select-Object -First 1
+                  if (-not $run -or $run.status -cne 'completed' -or $run.conclusion -cne 'success') {
+                    throw "CI Verify has not succeeded for master commit $env:COMMIT_SHA; retry the release after CI succeeds"
+                  }
 
             - name: Setup Node.js
               uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -65,6 +89,9 @@ jobs:
               env:
                   RELEASE_TAG: ${{ github.ref_name }}
               run: powershell -NoProfile -File scripts/verify-release-version.ps1 -Tag $env:RELEASE_TAG
+
+            - name: Test catalog diagnosis
+              run: node --test scripts/test-catalog-diagnose.mjs
 
             - name: Test release source verification
               shell: pwsh
@@ -126,25 +153,74 @@ jobs:
 
             # THIRD_PARTY_LICENSES.txt is bundled into the installer, so the texts a user receives
             # must describe the dependency graph this tag is built from. `verify.yml` checks the
-            # same thing on master, but a tag can be pushed before that run finishes or from a
-            # commit it never covered, and a stale file here is a distribution-license defect.
+            # same thing on master; repeat it on the tagged build to ensure the bundled
+            # license inventory is current.
             - name: Verify third-party licenses
               shell: pwsh
               run: powershell -NoProfile -File scripts/verify-third-party-licenses.ps1
 
-            # A failed tag build can leave a draft release with an orphaned tag after a
-            # release tag is corrected. Remove only this version's draft before Tauri
-            # Action creates its authoritative replacement.
+            # Replace only a draft conclusively belonging to this tag. An ambiguous
+            # orphan or a published release requires explicit operator review.
             - name: Remove stale draft release
               shell: pwsh
               run: |
-                  $releases = gh api "repos/$env:REPOSITORY/releases" | ConvertFrom-Json
-                  $staleName = "KesVio $env:RELEASE_TAG"
-                  $stale = $releases | Where-Object {
-                    $_.draft -and $_.name -eq $staleName
+                  # PowerShell coerces duplicate JSON members to the last value.
+                  # Reject ambiguous member names before converting release records.
+                  function Assert-UniqueJsonMembers([System.Text.Json.JsonElement]$element) {
+                    if ($element.ValueKind -eq [System.Text.Json.JsonValueKind]::Object) {
+                      $names = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+                      foreach ($property in $element.EnumerateObject()) {
+                        if (!$names.Add($property.Name)) { throw 'Duplicate release JSON member' }
+                        Assert-UniqueJsonMembers $property.Value
+                      }
+                    } elseif ($element.ValueKind -eq [System.Text.Json.JsonValueKind]::Array) {
+                      foreach ($item in $element.EnumerateArray()) { Assert-UniqueJsonMembers $item }
+                    }
                   }
+                  function Assert-UnambiguousJson([string]$json) {
+                    $document = [System.Text.Json.JsonDocument]::Parse($json)
+                    try { Assert-UniqueJsonMembers $document.RootElement } finally { $document.Dispose() }
+                  }
+                  $raw = gh api "repos/$env:REPOSITORY/releases" --paginate --slurp
+                  if ($LASTEXITCODE -ne 0) { throw 'Could not list releases' }
+                  $json = $raw -join "`n"
+                  if ($json -notmatch '^\s*\[') { throw 'Incomplete release list' }
+                  Assert-UnambiguousJson $json
+                  $pages = (ConvertFrom-Json -InputObject ('{"pages":' + $json + '}')).pages
+                  if ($pages -isnot [array] -or $pages.Count -eq 0) { throw 'Incomplete release pages' }
+                  $releases = @(foreach ($page in $pages) {
+                    if ($page -isnot [array]) { throw 'Malformed release page' }
+                    $page
+                  })
+                  $ids = [System.Collections.Generic.HashSet[string]]::new()
+                  foreach ($release in $releases) {
+                    if ($release -isnot [pscustomobject] -or ($release.id -isnot [long] -and $release.id -isnot [int]) -or $release.draft -isnot [bool] -or $release.tag_name -isnot [string] -or !$release.tag_name -or ($null -ne $release.name -and $release.name -isnot [string]) -or "$($release.id)" -notmatch '^[1-9][0-9]*$') {
+                      throw 'Incomplete release record'
+                    }
+                    if (!$ids.Add([string]$release.id)) { throw 'Duplicate release ID' }
+                  }
+                  $staleName = "KesVio $env:RELEASE_TAG"
+                  if ($releases | Where-Object { -not $_.draft -and $_.tag_name -ceq $env:RELEASE_TAG }) {
+                    throw "Release $env:RELEASE_TAG is already published"
+                  }
+                  if ($releases | Where-Object { $_.draft -and (($_.tag_name -ceq $env:RELEASE_TAG -and $_.name -cne $staleName) -or ($_.name -ceq $staleName -and $_.tag_name -cne $env:RELEASE_TAG)) }) {
+                    throw 'Ambiguous stale draft release; inspect manually'
+                  }
+                  $stale = @($releases | Where-Object { $_.draft -and $_.tag_name -ceq $env:RELEASE_TAG -and $_.name -ceq $staleName })
+                  if ($stale.Count -gt 1) { throw 'Multiple matching draft releases' }
                   foreach ($release in $stale) {
-                    gh api --method DELETE "repos/$env:REPOSITORY/releases/$($release.id)"
+                    $path = "repos/$env:REPOSITORY/releases/$($release.id)"
+                    $freshRaw = gh api $path
+                    if ($LASTEXITCODE -ne 0) { throw 'Could not recheck stale draft' }
+                    $freshJson = $freshRaw -join "`n"
+                    if ($freshJson -notmatch '^\s*\{') { throw 'Malformed stale draft response' }
+                    Assert-UnambiguousJson $freshJson
+                    $fresh = ConvertFrom-Json -InputObject $freshJson
+                    if ($fresh -isnot [pscustomobject] -or ($fresh.id -isnot [long] -and $fresh.id -isnot [int]) -or $fresh.draft -isnot [bool] -or !$fresh.draft -or $fresh.tag_name -isnot [string] -or $fresh.name -isnot [string] -or "$($fresh.id)" -cne "$($release.id)" -or $fresh.tag_name -cne $env:RELEASE_TAG -or $fresh.name -cne $staleName) {
+                      throw 'Stale draft changed; inspect manually'
+                    }
+                    gh api --method DELETE $path
+                    if ($LASTEXITCODE -ne 0) { throw 'Could not remove stale draft' }
                   }
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -163,6 +239,7 @@ jobs:
                   releaseName: 'KesVio ${{ github.ref_name }}'
                   releaseDraft: true
                   prerelease: false
+                  args: '-- --locked'
 
             - name: Generate and apply release notes
               shell: pwsh
@@ -173,11 +250,14 @@ jobs:
                     -f "tag_name=$env:RELEASE_TAG" `
                     -f "target_commitish=$env:COMMIT_SHA" `
                     --jq ".body" | Set-Content -LiteralPath $generatedPath -Encoding utf8NoBOM
+                  if ($LASTEXITCODE -ne 0) { throw 'Could not generate release notes' }
                   powershell -NoProfile -File scripts/compose-release-notes.ps1 `
                     -CuratedPath ".github/release-notes.md" `
                     -GeneratedPath $generatedPath `
                     -OutputPath $notesPath
+                  if ($LASTEXITCODE -ne 0) { throw 'Could not compose release notes' }
                   gh release edit $env:RELEASE_TAG --notes-file $notesPath
+                  if ($LASTEXITCODE -ne 0) { throw 'Could not apply release notes' }
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                   REPOSITORY: ${{ github.repository }}
@@ -248,11 +328,55 @@ jobs:
             - name: Replace manifest and publish release
               shell: pwsh
               run: |
+                  function Assert-UniqueReleaseObject([System.Text.Json.JsonElement]$element) {
+                    if ($element.ValueKind -ne [System.Text.Json.JsonValueKind]::Object) { throw 'Malformed release object' }
+                    $names = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+                    foreach ($property in $element.EnumerateObject()) {
+                      if (!$names.Add($property.Name)) { throw 'Duplicate release JSON member' }
+                    }
+                  }
+                  function Read-Draft([string]$fields) {
+                    $raw = gh release view $env:RELEASE_TAG --json $fields
+                    if ($LASTEXITCODE -ne 0) { throw 'Could not verify the draft' }
+                    $document = [System.Text.Json.JsonDocument]::Parse(($raw -join "`n"))
+                    try {
+                      $root = $document.RootElement
+                      Assert-UniqueReleaseObject $root
+                      if ($root.GetProperty('isDraft').ValueKind -ne [System.Text.Json.JsonValueKind]::True) { throw 'Expected an unpublished draft' }
+                      return $root.Clone()
+                    } finally { $document.Dispose() }
+                  }
                   $version = $env:RELEASE_TAG.TrimStart('v')
+                  Read-Draft isDraft | Out-Null
                   gh release upload $env:RELEASE_TAG release-assets/latest.json --clobber
+                  if ($LASTEXITCODE -ne 0) { throw 'Updater manifest upload failed' }
                   gh release upload $env:RELEASE_TAG release-assets/SHA256SUMS.txt --clobber
+                  if ($LASTEXITCODE -ne 0) { throw 'Checksum upload failed' }
                   gh release upload $env:RELEASE_TAG "release-assets/KesVio_${version}_sbom.cdx.json" --clobber
+                  if ($LASTEXITCODE -ne 0) { throw 'SBOM upload failed' }
+                  $release = Read-Draft 'assets,isDraft'
+                  $assetArray = $release.GetProperty('assets')
+                  if ($assetArray.ValueKind -ne [System.Text.Json.JsonValueKind]::Array -or $assetArray.GetArrayLength() -ne 5) { throw 'Unexpected release asset count' }
+                  $assets = @($assetArray.EnumerateArray())
+                  foreach ($record in $assets) {
+                    Assert-UniqueReleaseObject $record
+                    foreach ($field in @('name', 'state', 'digest')) {
+                      if ($record.GetProperty($field).ValueKind -ne [System.Text.Json.JsonValueKind]::String) { throw 'Malformed release asset' }
+                    }
+                    if ($record.GetProperty('size').GetInt64() -le 0) { throw 'Invalid release asset size' }
+                  }
+                  foreach ($name in @("KesVio_${version}_x64-setup.exe", "KesVio_${version}_x64-setup.exe.sig", 'latest.json', 'SHA256SUMS.txt', "KesVio_${version}_sbom.cdx.json")) {
+                    $asset = @($assets | Where-Object { $_.GetProperty('name').GetString() -ceq $name -and $_.GetProperty('state').GetString() -ceq 'uploaded' })
+                    if ($asset.Count -ne 1) { throw "Missing or incomplete release asset: $name" }
+                    $path = "release-assets/$name"
+                    $file = Get-Item -LiteralPath $path
+                    $digest = 'sha256:' + (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+                    if ($file.Length -le 0 -or $asset[0].GetProperty('size').GetInt64() -ne $file.Length -or $asset[0].GetProperty('digest').GetString() -ne $digest) {
+                      throw "Release asset bytes do not match the verified local file: $name"
+                    }
+                  }
                   gh release edit $env:RELEASE_TAG --draft=false
+                  if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                   RELEASE_TAG: ${{ github.ref_name }}

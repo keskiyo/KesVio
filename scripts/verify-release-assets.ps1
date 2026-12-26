@@ -110,6 +110,11 @@ if (Test-Path -LiteralPath $latestPath -PathType Leaf) {
       $errors.Add("latest.json does not reference published asset $publishedSetupName")
     }
 
+    $expectedUpdaterUrl = "https://github.com/keskiyo/KesVio/releases/download/$Tag/$([Uri]::EscapeDataString($publishedSetupName))"
+    $expectedSignature = [IO.File]::ReadAllText($signaturePath).Trim()
+    if (!$expectedSignature) {
+      $errors.Add("Updater signature file is empty")
+    }
     $genericTarget = $manifest.platforms."windows-x86_64"
     $nsisTarget = $manifest.platforms."windows-x86_64-nsis"
     foreach ($target in @(
@@ -121,12 +126,11 @@ if (Test-Path -LiteralPath $latestPath -PathType Leaf) {
         continue
       }
 
-      $targetFile = [IO.Path]::GetFileName([Uri]::UnescapeDataString(([Uri]$target.Value.url).AbsolutePath))
-      if ($targetFile -ne $publishedSetupName) {
-        $errors.Add("latest.json target '$($target.Name)' references '$targetFile' instead of $publishedSetupName")
+      if ($target.Value.url -isnot [string] -or $target.Value.url -cne $expectedUpdaterUrl) {
+        $errors.Add("latest.json target '$($target.Name)' does not reference the canonical updater URL")
       }
-      if (-not $target.Value.signature) {
-        $errors.Add("latest.json target '$($target.Name)' has no updater signature")
+      if ($target.Value.signature -isnot [string] -or $target.Value.signature -cne $expectedSignature) {
+        $errors.Add("latest.json target '$($target.Name)' does not match the signature file")
       }
     }
 
