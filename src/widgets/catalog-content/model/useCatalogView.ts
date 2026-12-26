@@ -5,6 +5,7 @@ import {
 	categoryView,
 	type CategorizedAppsState,
 	filterVisibleApps,
+	filterCatalogApps,
 	isCatalogArtifact,
 	joinHydrationIds,
 	type SavedFilter,
@@ -46,10 +47,7 @@ export function useCatalogView(state: CatalogViewState) {
 	const { categorizedApps, isHidden, isFavorite } =
 		useCategorizedCatalog(state)
 	const catalogApps = useMemo(
-		() =>
-			categorizedApps.filter(
-				app => !isHidden(app) && !isCatalogArtifact(app),
-			),
+		() => filterCatalogApps(categorizedApps, isHidden),
 		[categorizedApps, isHidden],
 	)
 	const primaryApps = useMemo(
@@ -120,14 +118,12 @@ export function useCatalogView(state: CatalogViewState) {
 		() =>
 			buildMorePreview({
 				categorizedApps,
-				favoriteAppIds: state.favoriteAppIds,
 				firstSeenAt: state.firstSeenAt,
 				hiddenAppIds: state.hiddenAppIds,
 				scenarios: state.scenarios,
 			}),
 		[
 			categorizedApps,
-			state.favoriteAppIds,
 			state.firstSeenAt,
 			state.hiddenAppIds,
 			state.scenarios,

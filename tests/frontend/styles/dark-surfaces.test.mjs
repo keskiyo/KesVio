@@ -12,19 +12,14 @@ it('centers desktop controls and respects reduced motion in disclosures', () => 
 	expect(css).toContain('transition-behavior: allow-discrete')
 })
 describe('dark theme interaction states', () => {
-	it('keeps the compact Settings heading accessible and four links in two columns', () => {
+	it('keeps the compact Settings heading accessible without redundant section links', () => {
 		const page = readFileSync(
 			'src/pages/settings/ui/SettingsPage.tsx',
 			'utf8',
 		)
-		const nav = readFileSync(
-			'src/pages/settings/ui/components/SettingsNavigation.tsx',
-			'utf8',
-		)
 		expect(page).toMatch(/<header[^>]*sr-only lg:not-sr-only/)
 		expect(page).toContain('[overflow-anchor:none]')
-		expect(nav).toMatch(/maintenance\s*\?\s*'grid-cols-2'/)
-		expect(nav).toContain('sm:flex-wrap')
+		expect(page).not.toContain('SettingsNavigation')
 	})
 
 	it('keeps both filter controls full size when a long name is clipped', () => {

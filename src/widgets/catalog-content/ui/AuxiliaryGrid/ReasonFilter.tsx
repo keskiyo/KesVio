@@ -47,7 +47,7 @@ export function ReasonFilter({
 					onClick={() => onSelect(null)}
 					className={chip(selected === null)}
 				>
-					All <span className="tabular-nums opacity-70">{total}</span>
+					All <span className="tabular-nums">{total}</span>
 				</button>
 				{options.map(({ reason, count }) => (
 					<button
@@ -58,7 +58,7 @@ export function ReasonFilter({
 						className={chip(selected === reason)}
 					>
 						{visibilityReasonLabel(reason)}
-						<span className="tabular-nums opacity-70">{count}</span>
+						<span className="tabular-nums">{count}</span>
 					</button>
 				))}
 			</div>

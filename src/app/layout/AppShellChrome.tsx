@@ -7,6 +7,7 @@ import type { AppShellChromeProps } from '../types'
 export function AppShellChrome({
 	activityActive,
 	preferencesPersisted,
+	preferencesBackupWarning,
 	staleCopy,
 	update,
 	installedVersion,
@@ -33,7 +34,13 @@ export function AppShellChrome({
 					onDismiss={onDismissStaleCopy}
 				/>
 			)}
-			{!preferencesPersisted && <PreferencesNotSavedBanner />}
+			{!preferencesPersisted ? (
+				<PreferencesNotSavedBanner />
+			) : preferencesBackupWarning ? (
+				<PreferencesNotSavedBanner
+					backupWarning={preferencesBackupWarning}
+				/>
+			) : null}
 			<GlobalActivityBar active={activityActive} />
 		</>
 	)

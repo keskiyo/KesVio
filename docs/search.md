@@ -46,8 +46,7 @@ query variant above the layout-corrected and transliterated ones and orders
 direct hits: exact name 100, name prefix with an exact strong alias 95, name
 prefix 90, strong alias 88, normal alias 80, strong-alias prefix 76, name-word
 prefix 70, normal-alias prefix 66, weak alias 58 (exact only), name/product
-substring 50, publisher 30, secondary 10 (path, install location, version,
-description — not `originalFilename`). A multi-word alias matches only as a
+substring 50, publisher 30, secondary 10 (tokens of at least three characters in path, install location, version, description, visibility reasons, and the helper/service/component or documentation/docs keywords derived from those reasons — not `originalFilename`). A multi-word alias matches only as a
 **phrase**: the whole query, in any single variant, equal to the alias or a
 prefix of it (`vs code`, `vs co`, `pg admin`, `мы сщву`); its words never
 satisfy tokens one by one, so `vs net` cannot be assembled from `vs code` and
@@ -67,26 +66,23 @@ A query that names a category also returns the applications filed under it, afte
 Search stays inside the active view, and a query that also matches records
 outside it reports those counts with a direct link to the owning view, rather
 than leaving the matches invisible. Every catalog view answers this way, not
-only the main one: the whole catalog, Favorites, Tools, Hidden and Installers &
-docs are each a scope, and a view offers every scope except the one being read.
-Searching inside Favorites therefore points back at the rest of the catalog
-instead of ending at an empty grid. Each count equals what the destination will
+only the main one. Every catalog view can show links to the four destination scopes: All apps, Tools, Hidden and Installers & docs, excluding the current view and destinations with no matches. Searching inside Favorites or a category can therefore point back at All apps instead of ending at an empty grid. Each count equals what the destination will
 show once opened, so the number never disagrees with the view it leads to.
 When the active view has no matching apps, those actions appear inside the empty
 result. An active saved filter can be cleared there while retaining the query.
-With no matches in any scope, **Find missing app** offers Catalog Health and a
-direct jump to the scan folder settings. It also explains that configured
+With no matches in any scope and no active saved filter, **Find missing app** offers Catalog Health and a direct jump to the scan folder settings. It also explains that configured
 exclusions and scan limits affect discovery, and shows the latest catalog health
 or current scan status. **Check now** uses the ordinary incremental catalog
 refresh, keeps the query, and shows matches in the refreshed catalog without
 requiring the user to type the search again. If no result remains, the check
 reports that outcome alongside source health. Cancellation and failure leave
-the original search and the scan folder shortcut available.
+the original search and the scan folder shortcut available. When a saved filter is active, the empty result offers **Clear filter** instead of missing-app recovery.
 Typing into search from Settings, More or Scenarios switches to the catalog.
 Empty user categories are not rendered while a query is active. The command
-palette opened with an empty query lists favorites first, then the apps
+palette builds up to 12 suggestions for an empty query. It takes favorites in catalog order first, then the apps
 launched most through KesVio — launch count weighted by how recent the last
-launch was — then recently added applications
+launch was — then recently added applications. Once the list is full, the
+palette skips the remaining ranking steps
 (`src/widgets/catalog-content/lib/paletteSuggestions.ts`). In typed catalog and Quick launch results, local launch count (capped at 20) breaks equal scores before name length and alphabetical order. Pickers keep deterministic ordering independent of usage.
 
 Query tokens, phrase variants and purpose candidates are prepared once per ranking call. After normal matching, English and Russian purpose queries can add recognized applications at the bottom of the results. For example, `запись экрана` finds OBS Studio and `archiver` finds 7-Zip. Recognized printer names also contribute model terms such as `m428` and `hp428`. Auxiliary records and installers receive no extra terms. Purpose words can be reordered and one can be shortened to at least four characters. Each word must still be accounted for. A space or hyphen in a model query such as `hp-428` is optional.
@@ -107,9 +103,11 @@ activation is unavailable while a scenario is already running.
 
 Built-in aliases are another searchable source. Their identity matching, confidence, external corpus, governance, and diagnosis workflow are owned by [Search aliases](search-aliases.md); ordinary ranking only consumes the resolved aliases and their confidence.
 
+Derived catalog records reuse the same object while their effective classification is unchanged, allowing existing weak search-index caches to survive a single-card patch. Changed placement, promotion, or category yields a new projection; removing an override returns the original record when no projection is needed.
+
 ## Saved filters
 
-A saved filter narrows the active catalog scope before the query is ranked. Criteria combine with the stored AND/OR contract, while text search remains an additional condition. Filter persistence and interaction behavior are documented in [IPC and data](ipc-and-data.md) and [UI and workflows](ui-and-workflows.md).
+A saved filter narrows the categorized catalog before query ranking; active-view visibility is applied to the ranked results. Criteria combine with the stored AND/OR contract, while text search remains an additional condition. Filter persistence and interaction behavior are documented in [IPC and data](ipc-and-data.md) and [UI and workflows](ui-and-workflows.md).
 
 ## Related documentation
 

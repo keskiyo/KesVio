@@ -32,6 +32,7 @@ export interface AppProps {
 export interface AppShellChromeProps {
 	activityActive: boolean
 	preferencesPersisted: boolean
+	preferencesBackupWarning: string | null
 	staleCopy: StaleCopyInfo | null
 	update?: UpdatePillProps | null
 	installedVersion?: string | null
@@ -68,6 +69,7 @@ export interface AppDialogsProps {
 	categories: CategoryDefinition[]
 	dialogs: ReturnType<typeof useCatalogDialogs>
 	trayPins?: Omit<TrayPinsDialogProps, 'onClose'>
+	catalogRecords: AppInfo[]
 	paletteApps: AppInfo[]
 	paletteSuggestions: AppInfo[]
 	appLaunchStats: AppState['appLaunchStats']
@@ -93,7 +95,6 @@ export interface AppViewsProps {
 	onFirstScan(): Promise<void>
 	onForceFullScan(): Promise<void>
 	onRefreshCatalog(): Promise<void>
-	onOpenFolder(app: AppInfo): Promise<void>
 	fileActions: AppFileActions
 }
 

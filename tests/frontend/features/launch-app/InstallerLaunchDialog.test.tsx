@@ -33,6 +33,9 @@ describe('InstallerLaunchDialog', () => {
 		)
 
 		expect(screen.getByText('Unknown publisher')).toBeVisible()
+		expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(
+			'Installers can change system files and settings. Continue only if you trust this source.',
+		)
 		const cancel = screen.getByRole('button', { name: 'Cancel' })
 		const confirm = screen.getByRole('button', { name: 'Run installer' })
 		expect(cancel).toHaveFocus()
@@ -73,6 +76,39 @@ describe('InstallerLaunchDialog', () => {
 			/>,
 		)
 
+		view.unmount()
+		expect(opener).toHaveFocus()
+	})
+
+	it('keeps focus in the pending installer and returns it to its original opener', () => {
+		render(<button type="button">Open installer</button>)
+		const opener = screen.getByRole('button', { name: 'Open installer' })
+		opener.focus()
+		const onCancel = vi.fn()
+		const onConfirm = vi.fn()
+		const view = render(
+			<InstallerLaunchDialog
+				app={app}
+				pending={false}
+				onCancel={onCancel}
+				onConfirm={onConfirm}
+			/>,
+		)
+		view.rerender(
+			<InstallerLaunchDialog
+				app={app}
+				pending
+				onCancel={onCancel}
+				onConfirm={onConfirm}
+			/>,
+		)
+		const modal = screen.getByRole('alertdialog')
+		for (const shiftKey of [false, true]) {
+			expect(fireEvent.keyDown(document, { key: 'Tab', shiftKey })).toBe(
+				false,
+			)
+			expect(modal).toHaveFocus()
+		}
 		view.unmount()
 		expect(opener).toHaveFocus()
 	})

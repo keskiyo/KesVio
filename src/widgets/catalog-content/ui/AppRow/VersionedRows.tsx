@@ -1,4 +1,6 @@
 import { Fragment, useContext, useEffect, useId, useRef, useState } from 'react'
+import { useProgressiveList } from '../../../../shared/hooks/useProgressiveList'
+import { CatalogMore } from '../CatalogMore'
 import { CollapsiblePanel } from '../../../../shared/ui/CollapsiblePanel'
 import { CatalogRevealContext } from '../../model/catalogRevealContext'
 import { VersionToggle } from './RowAction'
@@ -7,18 +9,31 @@ import './versions.css'
 
 export function VersionedRows({ groups, renderRow }: VersionedRowsProps) {
 	const revealId = useContext(CatalogRevealContext)
-	return groups.map(group => (
-		<VersionGroup
-			key={group.primary.id}
-			group={group}
-			revealId={
-				revealId && group.older.some(app => app.id === revealId)
-					? revealId
-					: undefined
-			}
-			renderRow={renderRow}
-		/>
-	))
+	const index = revealId
+		? groups.findIndex(
+				group =>
+					group.primary.id === revealId ||
+					group.older.some(app => app.id === revealId),
+			)
+		: -1
+	const page = useProgressiveList(groups, index)
+	return (
+		<>
+			{page.visible.map(group => (
+				<VersionGroup
+					key={group.primary.id}
+					group={group}
+					revealId={
+						revealId && group.older.some(app => app.id === revealId)
+							? revealId
+							: undefined
+					}
+					renderRow={renderRow}
+				/>
+			))}
+			<CatalogMore list={page} />
+		</>
+	)
 }
 
 function VersionGroup({
@@ -32,6 +47,10 @@ function VersionGroup({
 		'closed' | 'open' | 'revealed'
 	>(revealId ? 'revealed' : 'closed')
 	const open = disclosure !== 'closed'
+	const page = useProgressiveList(
+		older,
+		revealId ? older.findIndex(app => app.id === revealId) : -1,
+	)
 	useEffect(() => {
 		if (revealId) setDisclosure('revealed')
 	}, [revealId])
@@ -44,18 +63,20 @@ function VersionGroup({
 
 	return (
 		<div className="app-version-group">
-			{renderRow(
-				primary,
-				older.length > 0 && (
-					<VersionToggle
-						appName={primary.name}
-						olderCount={older.length}
-						expanded={open}
-						panelId={panelId}
-						onToggle={toggle}
-					/>
-				),
-			)}
+			<div className="app-version-primary">
+				{renderRow(
+					primary,
+					older.length > 0 && (
+						<VersionToggle
+							appName={primary.name}
+							olderCount={older.length}
+							expanded={open}
+							panelId={panelId}
+							onToggle={toggle}
+						/>
+					),
+				)}
+			</div>
 			{older.length > 0 && (
 				<div
 					ref={branchRef}
@@ -67,11 +88,12 @@ function VersionGroup({
 						animated={disclosure !== 'revealed'}
 					>
 						<div className="app-version-children">
-							{older.map(app => (
+							{page.visible.map(app => (
 								<Fragment key={app.id}>
 									{renderRow(app, null)}
 								</Fragment>
 							))}
+							<CatalogMore list={page} />
 						</div>
 					</CollapsiblePanel>
 				</div>

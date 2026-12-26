@@ -1,5 +1,5 @@
 import { FolderSearch, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useSpotlight } from '../../../../shared/hooks/useSpotlight'
 import { DANGER_ICON_BUTTON } from '../../../../shared/ui/buttonVariants'
 import { ConfirmDialog } from '../../../../shared/ui/ConfirmDialog'
@@ -9,14 +9,47 @@ import type { PathEditorProps } from '../../types'
 export function PathEditor(props: PathEditorProps) {
 	const spotlight = useSpotlight()
 	const [removingPath, setRemovingPath] = useState<string | null>(null)
-	function add() {
-		const value = props.value.trim()
-		if (!props.disabled && value) props.onAdd(value)
+	const [value, setValue] = useState('')
+	const revision = useRef(0)
+	const pending = useRef(false)
+	const [busy, setBusy] = useState(false)
+	const latest = useRef<PathEditorProps | null>(props)
+	useLayoutEffect(() => {
+		latest.current = props
+		return () => {
+			latest.current = null
+		}
+	}, [props])
+	function change(next: string) {
+		revision.current++
+		setValue(next)
 	}
-	async function browse() {
-		if (props.disabled) return
-		const picked = await props.onBrowse()
-		if (picked) props.onAdd(picked)
+	async function submit(path: string, version: number) {
+		const current = latest.current
+		if (
+			current &&
+			!current.disabled &&
+			(await current.onAdd(path)) &&
+			latest.current &&
+			revision.current === version
+		)
+			change('')
+	}
+	async function add(pick?: () => Promise<string | null>) {
+		if (props.disabled || pending.current || (!pick && !value.trim()))
+			return
+		pending.current = true
+		setBusy(true)
+		const version = revision.current
+		try {
+			const path = pick ? await pick() : value.trim()
+			if (!path || !latest.current || revision.current !== version) return
+			if (pick) change(path)
+			await submit(path, revision.current)
+		} finally {
+			pending.current = false
+			if (latest.current) setBusy(false)
+		}
 	}
 	return (
 		<div className="min-w-0">
@@ -34,9 +67,9 @@ export function PathEditor(props: PathEditorProps) {
 					<input
 						id={props.label}
 						aria-label={props.label}
-						value={props.value}
+						value={value}
 						disabled={props.disabled}
-						onChange={event => props.onChange(event.target.value)}
+						onChange={event => change(event.target.value)}
 						onKeyDown={event => {
 							if (
 								event.key !== 'Enter' ||
@@ -45,9 +78,9 @@ export function PathEditor(props: PathEditorProps) {
 							)
 								return
 							event.preventDefault()
-							add()
+							void add()
 						}}
-						onDoubleClick={() => void browse()}
+						onDoubleClick={() => void add(props.onBrowse)}
 						placeholder="D:\\Apps"
 						title="Double-click to browse for a folder"
 						className="h-10 w-full rounded-xl border border-slate-200 bg-white/75 px-3 text-sm text-slate-800 outline-none focus:border-violet-400/55 focus:ring-3 focus:ring-violet-500/10"
@@ -56,8 +89,8 @@ export function PathEditor(props: PathEditorProps) {
 				<button
 					type="button"
 					aria-label={props.buttonLabel}
-					disabled={props.disabled || !props.value.trim()}
-					onClick={add}
+					disabled={props.disabled || busy || !value.trim()}
+					onClick={() => void add()}
 					className="grid size-10 shrink-0 place-items-center rounded-xl border border-(--control-border) bg-(--surface-inset) text-(--text-secondary) transition-colors focus-visible:outline-2 focus-visible:outline-(--accent-strong) enabled:hover:border-(--control-hover) enabled:hover:bg-(--surface-raised) disabled:opacity-40 motion-reduce:transition-none"
 				>
 					{props.icon}
@@ -65,8 +98,8 @@ export function PathEditor(props: PathEditorProps) {
 				<button
 					type="button"
 					aria-label={props.browseLabel}
-					disabled={props.disabled}
-					onClick={() => void browse()}
+					disabled={props.disabled || busy}
+					onClick={() => void add(props.onBrowse)}
 					className="grid size-10 shrink-0 place-items-center rounded-xl border border-(--control-border) bg-(--surface-inset) text-(--text-secondary) transition-colors focus-visible:outline-2 focus-visible:outline-(--accent-strong) enabled:hover:border-(--control-hover) enabled:hover:bg-(--surface-raised) disabled:opacity-40 motion-reduce:transition-none"
 				>
 					<FolderSearch size={16} aria-hidden="true" />
@@ -84,6 +117,7 @@ export function PathEditor(props: PathEditorProps) {
 						<button
 							type="button"
 							aria-label={`Remove ${path}`}
+							disabled={props.disabled}
 							onClick={() => setRemovingPath(path)}
 							className={DANGER_ICON_BUTTON}
 						>
@@ -99,8 +133,10 @@ export function PathEditor(props: PathEditorProps) {
 					description={props.removeDialogDescription}
 					confirmLabel="Remove folder"
 					closeLabel="Close folder removal"
+					confirmDisabled={props.disabled}
 					onClose={() => setRemovingPath(null)}
 					onConfirm={() => {
+						if (props.disabled) return
 						const path = removingPath
 						setRemovingPath(null)
 						props.onRemove(path)

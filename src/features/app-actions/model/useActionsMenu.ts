@@ -99,7 +99,11 @@ export function useActionsMenu({
 				adjustedHeightRef.current = menuHeight
 				catalog.scrollBy({
 					top: Math.min(scrollAmount, remaining),
-					behavior: 'smooth',
+					behavior: window.matchMedia?.(
+						'(prefers-reduced-motion: reduce)',
+					).matches
+						? 'instant'
+						: 'smooth',
 				})
 			}
 		}

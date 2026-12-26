@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { SettingsDiscoveryControls } from '../../../../src/pages/settings/ui/sections/SettingsDiscoveryControls'
@@ -23,6 +23,132 @@ const settings: SystemSettings = {
 }
 
 describe('SettingsDiscoveryControls', () => {
+	it('ignores a late browse result if the manual draft changed while waiting', async () => {
+		let finish!: (path: string) => void
+		const onPickFolder = vi.fn().mockImplementation(
+			() =>
+				new Promise<string>(resolve => {
+					finish = resolve
+				}),
+		)
+		const onAddPath = vi.fn().mockResolvedValue(true)
+		render(
+			<SettingsDiscoveryControls
+				settings={settings}
+				saving={false}
+				onSaveScanSettings={vi.fn()}
+				onAddPath={onAddPath}
+				onRemovePath={vi.fn()}
+				onPickFolder={onPickFolder}
+			/>,
+		)
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Browse for scan folder' }),
+		)
+		const input = screen.getByRole('textbox', {
+			name: 'Additional scan folder',
+		})
+		await userEvent.type(input, 'New draft')
+		await act(async () => finish('Previously picked folder'))
+		expect(input).toHaveValue('New draft')
+		expect(onAddPath).not.toHaveBeenCalled()
+		await userEvent.keyboard('{Enter}')
+		expect(onAddPath).toHaveBeenCalledExactlyOnceWith(
+			'includedPaths',
+			'New draft',
+		)
+	})
+	it('does not erase a newer draft when the previous submission finishes', async () => {
+		let finish!: (ok: boolean) => void
+		const onAddPath = vi
+			.fn()
+			.mockImplementationOnce(
+				() =>
+					new Promise<boolean>(resolve => {
+						finish = resolve
+					}),
+			)
+			.mockResolvedValue(true)
+		render(
+			<SettingsDiscoveryControls
+				settings={settings}
+				saving={false}
+				onSaveScanSettings={vi.fn()}
+				onAddPath={onAddPath}
+				onRemovePath={vi.fn()}
+				onPickFolder={vi.fn()}
+			/>,
+		)
+		const input = screen.getByRole('textbox', {
+			name: 'Additional scan folder',
+		})
+		await userEvent.type(input, 'Old folder{Enter}')
+		await userEvent.clear(input)
+		await userEvent.type(input, 'New folder{Enter}')
+		expect(onAddPath).toHaveBeenCalledTimes(1)
+		await act(async () => finish(true))
+		expect(input).toHaveValue('New folder')
+		await userEvent.keyboard('{Enter}')
+		expect(onAddPath).toHaveBeenLastCalledWith(
+			'includedPaths',
+			'New folder',
+		)
+	})
+	it('retains the chosen folder on failure and does not clear a draft when browse is cancelled', async () => {
+		const onPickFolder = vi
+			.fn()
+			.mockResolvedValueOnce('Picked folder')
+			.mockResolvedValueOnce(null)
+		const onAddPath = vi.fn().mockResolvedValue(false)
+		render(
+			<SettingsDiscoveryControls
+				settings={settings}
+				saving={false}
+				onSaveScanSettings={vi.fn()}
+				onAddPath={onAddPath}
+				onRemovePath={vi.fn()}
+				onPickFolder={onPickFolder}
+			/>,
+		)
+		const browse = screen.getByRole('button', {
+			name: 'Browse for scan folder',
+		})
+		const input = screen.getByRole('textbox', {
+			name: 'Additional scan folder',
+		})
+		await userEvent.click(browse)
+		expect(input).toHaveValue('Picked folder')
+		await userEvent.click(browse)
+		expect(input).toHaveValue('Picked folder')
+		expect(onAddPath).toHaveBeenCalledExactlyOnceWith(
+			'includedPaths',
+			'Picked folder',
+		)
+	})
+	it('retains a failed draft and clears it only when retry succeeds', async () => {
+		const onAddPath = vi
+			.fn()
+			.mockResolvedValueOnce(false)
+			.mockResolvedValueOnce(true)
+		render(
+			<SettingsDiscoveryControls
+				settings={settings}
+				saving={false}
+				onSaveScanSettings={vi.fn()}
+				onAddPath={onAddPath}
+				onRemovePath={vi.fn()}
+				onPickFolder={vi.fn()}
+			/>,
+		)
+		const input = screen.getByRole('textbox', {
+			name: 'Additional scan folder',
+		})
+		await userEvent.type(input, 'D:\\Apps{Enter}')
+		expect(input).toHaveValue('D:\\Apps')
+		await userEvent.keyboard('{Enter}')
+		expect(input).toHaveValue('')
+		expect(onAddPath).toHaveBeenCalledTimes(2)
+	})
 	it('lets a long saved path shrink within the discovery grid', () => {
 		const path = `C:\\${'long-folder-name\\'.repeat(25)}`
 		render(
@@ -48,6 +174,9 @@ describe('SettingsDiscoveryControls', () => {
 			'min-w-0',
 		)
 		expect(screen.getByText(path)).toHaveAttribute('title', path)
+		expect(
+			screen.getByText(/remove and re-add its scan folder/i),
+		).toBeVisible()
 	})
 	it.each([
 		['Additional scan folder', 'Add scan folder', 'includedPaths'],
@@ -55,7 +184,7 @@ describe('SettingsDiscoveryControls', () => {
 	])(
 		'submits a manually entered %s by button and Enter',
 		async (label, button, kind) => {
-			const onAddPath = vi.fn()
+			const onAddPath = vi.fn().mockResolvedValue(true)
 			render(
 				<SettingsDiscoveryControls
 					settings={settings}
@@ -85,7 +214,7 @@ describe('SettingsDiscoveryControls', () => {
 	)
 
 	it('blocks manual submit while settings are saving', async () => {
-		const onAddPath = vi.fn()
+		const onAddPath = vi.fn().mockResolvedValue(true)
 		const props = {
 			settings,
 			saving: false,
@@ -107,6 +236,45 @@ describe('SettingsDiscoveryControls', () => {
 		await userEvent.keyboard('{Enter}')
 		expect(onAddPath).not.toHaveBeenCalled()
 	})
+	it('blocks folder removal and its confirmation while settings are saving', async () => {
+		const path = String.raw`D:\Apps`
+		const onRemovePath = vi.fn()
+		const props = {
+			settings: {
+				...settings,
+				scanSettings: {
+					...settings.scanSettings,
+					includedPaths: [path],
+				},
+			},
+			saving: false,
+			onSaveScanSettings: vi.fn(),
+			onAddPath: vi.fn(),
+			onRemovePath,
+			onPickFolder: vi.fn(),
+		}
+		const { rerender } = render(<SettingsDiscoveryControls {...props} />)
+		const remove = screen.getByRole('button', { name: `Remove ${path}` })
+		rerender(<SettingsDiscoveryControls {...props} saving />)
+		expect(remove).toBeDisabled()
+		await userEvent.click(remove)
+		expect(screen.queryByRole('alertdialog')).toBeNull()
+		rerender(<SettingsDiscoveryControls {...props} />)
+		await userEvent.click(remove)
+		const confirm = screen.getByRole('button', { name: 'Remove folder' })
+		rerender(<SettingsDiscoveryControls {...props} saving />)
+		expect(confirm).toBeDisabled()
+		await userEvent.click(confirm)
+		expect(onRemovePath).not.toHaveBeenCalled()
+		expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
+		rerender(<SettingsDiscoveryControls {...props} />)
+		await userEvent.click(confirm)
+		expect(onRemovePath).toHaveBeenCalledExactlyOnceWith(
+			'includedPaths',
+			path,
+		)
+	})
+
 	it('explains that fixed drives are scanned on a forced scan by default', () => {
 		render(
 			<SettingsDiscoveryControls
@@ -119,21 +287,25 @@ describe('SettingsDiscoveryControls', () => {
 			/>,
 		)
 
-		expect(screen.getByText('Choose where KesVio scans.')).toBeVisible()
+		expect(
+			screen.getByText(
+				'First scan and Force full scan. Refresh normally uses Windows sources and added folders.',
+			),
+		).toBeVisible()
 		expect(
 			screen.getByRole('switch', {
-				name: 'Include fixed drives in Force full scan',
+				name: 'Scan fixed drives',
 			}),
 		).toBeVisible()
 		expect(
 			screen.getByText(
-				'Fixed drives are walked only during Force full scan. An ordinary refresh reads Windows sources and the folders added below.',
+				'Drive replaced or reformatted? Remove and re-add its scan folder.',
 			),
 		).toBeVisible()
 	})
 
 	it('saves a selected scan folder through the provided settings actions', async () => {
-		const onAddPath = vi.fn()
+		const onAddPath = vi.fn().mockResolvedValue(true)
 		const onPickFolder = vi.fn().mockResolvedValue(String.raw`F:\Tools`)
 		render(
 			<SettingsDiscoveryControls

@@ -1,5 +1,5 @@
 import { Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CatalogAppCard } from '../CatalogAppCard/CatalogAppCard'
 import { CategoryNameEditor } from '../../../../features/manage-category'
 import { isDriveCategoryId } from '../../../../entities/category'
@@ -44,7 +44,20 @@ export function CategorySection({
 				'target.unverifiable.unmounted_volume',
 		)
 	const [editing, setEditing] = useState(false)
-	const [deleting, setDeleting] = useState(false)
+	const [deletion, setDeletion] = useState<{ error: string | null } | null>(
+		null,
+	)
+	const editButton = useRef<HTMLButtonElement>(null)
+	const restoreEdit = useRef(false)
+	useEffect(() => {
+		if (editing || !restoreEdit.current) return
+		restoreEdit.current = false
+		editButton.current?.focus()
+	}, [editing])
+	function finishEdit() {
+		restoreEdit.current = true
+		setEditing(false)
+	}
 	const renderApp = (app: AppInfo) => (
 		<CatalogAppCard
 			key={app.id}
@@ -66,7 +79,8 @@ export function CategorySection({
 	)
 	return (
 		<section
-			aria-labelledby={`category-${category}`}
+			aria-label={editing ? label : undefined}
+			aria-labelledby={editing ? undefined : `category-${category}`}
 			data-category={category}
 			className="relative scroll-mt-40 rounded-2xl transition-colors duration-200 focus-within:z-90 lg:scroll-mt-24"
 		>
@@ -75,15 +89,16 @@ export function CategorySection({
 					<CategoryNameEditor
 						initialValue={label}
 						label={`Rename ${label} category`}
-						onCancel={() => setEditing(false)}
+						onCancel={finishEdit}
 						onSave={value => {
 							const result = onRenameCategory(category, value)
-							if (result.ok) setEditing(false)
+							if (result.ok) finishEdit()
 							return result.ok ? null : result.error
 						}}
 					/>
 				) : (
 					<CategoryHeader
+						editButtonRef={editButton}
 						category={category}
 						label={label}
 						appCount={apps.length}
@@ -97,7 +112,7 @@ export function CategorySection({
 					<button
 						type="button"
 						aria-label={`Delete ${label} category`}
-						onClick={() => setDeleting(true)}
+						onClick={() => setDeletion({ error: null })}
 						className={`category-header-action ${DANGER_ICON_BUTTON}`}
 					>
 						<Trash2 size={15} aria-hidden="true" />
@@ -113,19 +128,28 @@ export function CategorySection({
 					renderApp={renderApp}
 				/>
 			</CollapsiblePanel>
-			{deleting && (
+			{deletion && (
 				<ConfirmDialog
 					label={`Delete ${label} category`}
 					title={`Delete ${label}?`}
 					description="Applications in this category will return to their detected category."
 					confirmLabel="Delete category"
 					closeLabel="Close category deletion"
-					onClose={() => setDeleting(false)}
+					onClose={() => setDeletion(null)}
 					onConfirm={() => {
-						onDeleteCategory(category)
-						setDeleting(false)
+						const result = onDeleteCategory(category)
+						setDeletion(result.ok ? null : { error: result.error })
 					}}
-				/>
+				>
+					{deletion.error && (
+						<p
+							role="alert"
+							className="text-xs text-(--text-danger)"
+						>
+							{deletion.error}
+						</p>
+					)}
+				</ConfirmDialog>
 			)}
 		</section>
 	)

@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { CatalogRevealContext } from '../../../../src/widgets/catalog-content/model/catalogRevealContext'
 import { FavoritesGrid } from '../../../../src/widgets/catalog-content/ui/FavoritesGrid/FavoritesGrid'
 import type { AppInfo } from '../../../../src/entities/app'
 import type {
@@ -12,8 +13,18 @@ import type { Scenario } from '../../../../src/entities/scenario'
 vi.mock(
 	'../../../../src/widgets/catalog-content/ui/CatalogAppCard/CatalogAppCard',
 	() => ({
-		CatalogAppCard: ({ app }: { app: AppInfo }) => (
-			<button type="button" aria-label={`Launch ${app.name}`}>
+		CatalogAppCard: ({
+			app,
+			isFavorite,
+		}: {
+			app: AppInfo
+			isFavorite: boolean
+		}) => (
+			<button
+				type="button"
+				aria-label={`Launch ${app.name}`}
+				aria-pressed={isFavorite}
+			>
 				{app.name}
 			</button>
 		),
@@ -89,6 +100,46 @@ function props(apps: AppInfo[], scenarios: Scenario[] = []) {
 }
 
 describe('FavoritesGrid', () => {
+	it('keeps a distant reveal target reachable without mounting every favorite', () => {
+		const apps = Array.from({ length: 100 }, (_, i) =>
+			favorite(String(i), 'Tool ' + i),
+		)
+		render(
+			<CatalogRevealContext.Provider value="99">
+				<FavoritesGrid {...props(apps)} />
+			</CatalogRevealContext.Provider>,
+		)
+		expect(
+			screen.getByRole('button', { name: 'Launch Tool 99' }),
+		).toBeVisible()
+		expect(
+			screen.getAllByRole('button', { name: /^Launch Tool / }),
+		).toHaveLength(49)
+		expect(
+			screen.getByRole('button', { name: 'Show 48 more' }),
+		).toBeVisible()
+	})
+
+	it('keeps membership and order correct when favorite IDs change', () => {
+		const apps = [favorite('a', 'Alpha'), favorite('b', 'Beta')]
+		const { rerender } = render(
+			<FavoritesGrid {...props(apps)} favoriteAppIds={['b']} />,
+		)
+		expect(
+			screen.getByRole('button', { name: 'Launch Beta' }),
+		).toHaveAttribute('aria-pressed', 'true')
+		expect(
+			screen.getByRole('button', { name: 'Launch Alpha' }),
+		).toHaveAttribute('aria-pressed', 'false')
+		rerender(<FavoritesGrid {...props(apps)} favoriteAppIds={['a']} />)
+		expect(
+			screen.getByRole('button', { name: 'Launch Alpha' }),
+		).toHaveAttribute('aria-pressed', 'true')
+		expect(
+			screen.getByRole('button', { name: 'Launch Beta' }),
+		).toHaveAttribute('aria-pressed', 'false')
+	})
+
 	it('titles the view and counts what it shows', () => {
 		render(
 			<FavoritesGrid

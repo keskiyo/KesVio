@@ -19,6 +19,7 @@ export interface UpdateHandle {
 
 export function createUpdateResource() {
 	let current: UpdateHandle | null = null
+	let checking = false
 	const retained = new Set<UpdateHandle>()
 	const closed = new WeakSet<UpdateHandle>()
 	const discard = (update: UpdateHandle | null) => {
@@ -36,6 +37,14 @@ export function createUpdateResource() {
 	}
 	return {
 		get: () => current,
+		beginCheck() {
+			if (checking || retained.size) return false
+			checking = true
+			return true
+		},
+		endCheck() {
+			checking = false
+		},
 		replace(update: UpdateHandle | null) {
 			const previous = current
 			current = update
@@ -43,7 +52,12 @@ export function createUpdateResource() {
 		},
 		discard,
 		acquire() {
-			if (!current || closed.has(current) || retained.has(current))
+			if (
+				checking ||
+				!current ||
+				closed.has(current) ||
+				retained.has(current)
+			)
 				return null
 			retained.add(current)
 			return current

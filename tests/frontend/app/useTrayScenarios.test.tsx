@@ -1,4 +1,4 @@
-import { render, waitFor } from '@testing-library/react'
+import { act, render, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { useTrayScenarios } from '../../../src/app/model/useTrayScenarios'
 import type { Scenario } from '../../../src/entities/scenario'
@@ -48,6 +48,38 @@ function renderHook(
 }
 
 describe('useTrayScenarios', () => {
+	it('serializes tooltip changes and retries clearing a completed scenario', async () => {
+		const systemClient = client()
+		let complete!: () => void
+		systemClient.setTrayRunning
+			.mockReturnValueOnce(
+				new Promise<void>(resolve => {
+					complete = resolve
+				}),
+			)
+			.mockRejectedValueOnce(new Error('tray unavailable'))
+			.mockResolvedValue(undefined)
+		const { rerender } = renderHook({ systemClient, runningName: 'Work' })
+		rerender(
+			<Harness
+				scenarios={[]}
+				favoriteScenarioIds={[]}
+				runningName={null}
+				systemClient={systemClient}
+				onRun={vi.fn()}
+			/>,
+		)
+		expect(systemClient.setTrayRunning).toHaveBeenCalledTimes(1)
+		await act(async () => complete())
+		await waitFor(() =>
+			expect(systemClient.setTrayRunning.mock.calls).toEqual([
+				['Work'],
+				[null],
+				[null],
+			]),
+		)
+	})
+
 	it('hands the tray the scenarios it should offer', async () => {
 		const systemClient = client()
 

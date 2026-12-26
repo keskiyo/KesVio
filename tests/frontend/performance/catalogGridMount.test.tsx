@@ -89,7 +89,6 @@ function renderGrid(size: number, activeView: AppView = 'all') {
 				onMoveApp={vi.fn()}
 				onLaunch={vi.fn().mockResolvedValue(undefined)}
 				onInfo={vi.fn()}
-				onOpenFolder={vi.fn().mockResolvedValue(undefined)}
 				onManageInWindows={vi.fn()}
 				fileActions={{ openFolder: vi.fn(), copyPath: vi.fn() }}
 				onHide={vi.fn()}

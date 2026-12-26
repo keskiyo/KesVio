@@ -1,17 +1,19 @@
 import { CircleCheck, CircleDashed, History } from 'lucide-react'
-import { useRef } from 'react'
 import { ACTION_BUTTON_NEUTRAL } from '../../../../shared/ui/buttonVariants'
 import { BackupConfirmation } from '../BackupConfirmation'
+import { BackupFeedback } from '../BackupFeedback'
+import { useRecoveryFocus } from './useRecoveryFocus'
 import type { LocalRecoveryMethodProps } from './types'
 
 export function LocalRecoveryMethod({
 	pending,
+	feedback,
 	localBackupAvailable,
 	onRequestRestore,
 	onCancel,
 	onConfirm,
 }: LocalRecoveryMethodProps) {
-	const triggerRef = useRef<HTMLButtonElement>(null)
+	const { triggerRef, headingRef, finish } = useRecoveryFocus()
 	const StatusIcon = localBackupAvailable ? CircleCheck : CircleDashed
 	return (
 		<section aria-labelledby="local-recovery-title" className="pt-5">
@@ -24,7 +26,9 @@ export function LocalRecoveryMethod({
 				<div className="min-w-0 flex-1 basis-52">
 					<h3
 						id="local-recovery-title"
-						className="text-sm font-semibold text-(--text-primary)"
+						ref={headingRef}
+						tabIndex={-1}
+						className="rounded text-sm font-semibold text-(--text-primary) focus-visible:outline-2 focus-visible:outline-(--accent-strong)"
 					>
 						From local recovery
 					</h3>
@@ -53,13 +57,15 @@ export function LocalRecoveryMethod({
 					Restore local backup
 				</button>
 			</div>
+			<BackupFeedback
+				feedback={feedback?.kind === 'restore' ? feedback : undefined}
+			/>
 			{pending?.kind === 'restore' && (
 				<BackupConfirmation
 					question="Replace current settings with the local backup?"
 					confirmLabel="Restore backup"
-					returnFocusRef={triggerRef}
-					onCancel={onCancel}
-					onConfirm={onConfirm}
+					onCancel={() => finish(onCancel)}
+					onConfirm={() => finish(onConfirm)}
 				/>
 			)}
 		</section>

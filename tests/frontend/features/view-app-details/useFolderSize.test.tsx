@@ -6,6 +6,39 @@ import {
 } from '../../../../src/features/view-app-details/model/useFolderSize'
 
 describe('useFolderSize', () => {
+	it('drops an old measurement after a same-id volume replacement', async () => {
+		let finish!: (value: {
+			bytes: number
+			files: number
+			complete: boolean
+		}) => void
+		const measureAppFolder = vi.fn().mockImplementationOnce(
+			() =>
+				new Promise(resolve => {
+					finish = resolve
+				}),
+		)
+		const { result, rerender } = renderHook(
+			({ witness }) =>
+				useFolderSize('code', { measureAppFolder }, witness),
+			{ initialProps: { witness: '11111111|volume:a' } },
+		)
+		let pending!: Promise<void>
+		act(() => {
+			pending = result.current.measure()
+		})
+		rerender({ witness: '22222222|volume:b' })
+		await act(async () => {
+			finish({ bytes: 42, files: 1, complete: true })
+			await pending
+		})
+		expect(result.current.label).toBeNull()
+		expect(measureAppFolder).toHaveBeenCalledWith(
+			'code',
+			'11111111|volume:a',
+		)
+	})
+
 	it('measures on request and reports the total', async () => {
 		const measureAppFolder = vi
 			.fn()

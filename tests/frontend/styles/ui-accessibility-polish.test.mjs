@@ -55,6 +55,34 @@ function contrastRatio(foreground, background) {
 }
 
 describe('shared UI accessibility polish', () => {
+	it('covers in-flow controls of body-portalled dialogs under coarse input', () => {
+		const coarseRule = baseStyles.match(
+			/@media\s*\(pointer:\s*coarse\)\s*\{([\s\S]*?)\n\}/,
+		)?.[1]
+		expect(coarseRule).toMatch(
+			/\[aria-modal=['"]true['"]\]\s+button:where\(:not\(\.absolute\)\)[^{]*\{[\s\S]*?min-width:\s*44px;[\s\S]*?min-height:\s*44px;/,
+		)
+	})
+
+	it('keeps filter counts fully opaque on muted and raised surfaces', () => {
+		for (const path of [
+			'src/features/manage-scenarios/ui/ScenarioFilterBar/ScenarioFilterBar.tsx',
+			'src/widgets/catalog-content/ui/AuxiliaryGrid/ReasonFilter.tsx',
+		]) {
+			const source = readFileSync(path, 'utf8')
+			expect(source).not.toMatch(/tabular-nums[^"\n]*opacity-/)
+		}
+	})
+
+	it('selects the labelled source-health rows from container width, not viewport width', () => {
+		const source = readFileSync(
+			'src/pages/catalog-health/ui/SourceHealthTable.tsx',
+			'utf8',
+		)
+		expect(source).toMatch(/className="[^"]*@container\b/)
+		expect(source).not.toMatch(/sm:(?:hidden|table)/)
+	})
+
 	it.each(['--text-muted', '--text-subtle'])(
 		'%s remains readable on the raised application surface',
 		textToken => {

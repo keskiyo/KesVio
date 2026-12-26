@@ -24,17 +24,25 @@ export function buildPaletteSuggestions({
 	now,
 }: PaletteSuggestionInput): AppInfo[] {
 	const favorites = new Set(favoriteAppIds)
-	const starred = apps.filter(app => favorites.has(app.id))
-	const rest = apps.filter(app => !favorites.has(app.id))
+	const suggestions: AppInfo[] = []
+	const rest: AppInfo[] = []
+	for (const app of apps) {
+		if (favorites.has(app.id)) {
+			suggestions.push(app)
+			if (suggestions.length === PALETTE_SUGGESTIONS) return suggestions
+		} else rest.push(app)
+	}
+
 	const habitual = rankByFrecency(rest, appLaunchStats, now)
-	const suggested = new Set(habitual)
-	return [
-		...starred,
-		...habitual,
-		...selectRecentApps(
-			rest.filter(app => !suggested.has(app)),
-			app => firstSeenAt[appIdentity(app)] ?? 0,
-			PALETTE_SUGGESTIONS,
-		),
-	].slice(0, PALETTE_SUGGESTIONS)
+	const remaining = PALETTE_SUGGESTIONS - suggestions.length
+	if (habitual.length >= remaining)
+		return suggestions.concat(habitual.slice(0, remaining))
+
+	const launched = new Set(habitual)
+	const recent = selectRecentApps(
+		rest.filter(app => !launched.has(app)),
+		app => firstSeenAt[appIdentity(app)] ?? 0,
+		remaining - habitual.length,
+	)
+	return suggestions.concat(habitual, recent)
 }

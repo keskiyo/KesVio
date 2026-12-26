@@ -1,8 +1,9 @@
 import { X } from 'lucide-react'
-import { useCallback, useMemo, useRef, type RefObject } from 'react'
+import { useMemo, useRef, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { useModalDialog } from '../../../../shared/hooks/useModalDialog'
 import { useProgressiveList } from '../../../../shared/hooks/useProgressiveList'
+import { CatalogMore } from '../CatalogMore'
 import type { PublisherGroupProps } from './types'
 
 export function GroupDialog({
@@ -31,8 +32,7 @@ export function GroupDialog({
 		}
 		return counts
 	}, [apps])
-	const close = useCallback(() => onClose(), [onClose])
-	useModalDialog({ ref: dialog, onDismiss: close, restoreFocusTo })
+	useModalDialog({ ref: dialog, onDismiss: onClose, restoreFocusTo })
 	return createPortal(
 		<div
 			className={`publisher-overlay motion-overlay fixed inset-0 z-500 grid place-items-center bg-slate-950/55 p-4 ${closing ? 'is-closing' : ''}`}
@@ -89,14 +89,8 @@ export function GroupDialog({
 								)}
 							</div>
 						))}
+						<CatalogMore list={visible} />
 					</div>
-					{visible.hasMore && (
-						<div
-							ref={visible.sentinelRef}
-							aria-hidden="true"
-							className="h-1"
-						/>
-					)}
 				</div>
 			</section>
 		</div>,

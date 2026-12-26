@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef } from 'react'
 import { toast } from 'sonner'
 import { toAppClientError } from '../../shared/api/tauri/errors'
 import { copyToClipboard } from '../../shared/lib/clipboard'
-import type { AppInfo } from '../../entities/app'
+import { appTargetIdentity, type AppInfo } from '../../entities/app'
 import type { AppFileActions } from '../../features/app-actions'
 import {
 	scenarioRunSummaryMessage,
@@ -12,7 +12,7 @@ import { type ScanFeedbackOptions, useScanFeedback } from './useScanFeedback'
 
 interface AppFeedbackOptions extends ScanFeedbackOptions {
 	onLaunch(app: AppInfo): Promise<void>
-	onOpenFolder(id: string): Promise<void>
+	onOpenFolder(id: string, expectedIdentity?: string): Promise<void>
 	onLaunchElevated?(app: AppInfo): Promise<void>
 	onCanLaunchElevated?(app: AppInfo): Promise<boolean>
 	onUndo(): { ok: true } | { ok: false; error: string }
@@ -47,7 +47,7 @@ export function useAppFeedback({
 	const openFolder = useCallback(
 		async (app: AppInfo) => {
 			try {
-				await onOpenFolder(app.id)
+				await onOpenFolder(app.id, appTargetIdentity(app))
 			} catch {
 				toast.error(`Could not open the folder of ${app.name}`)
 			}
@@ -83,13 +83,14 @@ export function useAppFeedback({
 	const canLaunchElevated = useCallback(
 		(app: AppInfo) => {
 			if (!onCanLaunchElevated) return Promise.resolve(false)
-			const known = elevationAnswers.current.get(app.id)
+			const key = JSON.stringify([app.id, appTargetIdentity(app)])
+			const known = elevationAnswers.current.get(key)
 			if (known) return known
 			const answer = onCanLaunchElevated(app).catch(() => {
-				elevationAnswers.current.delete(app.id)
+				elevationAnswers.current.delete(key)
 				return false
 			})
-			elevationAnswers.current.set(app.id, answer)
+			elevationAnswers.current.set(key, answer)
 			return answer
 		},
 		[onCanLaunchElevated],
@@ -143,7 +144,6 @@ export function useAppFeedback({
 
 	return {
 		launch,
-		openFolder,
 		fileActions,
 		...scanFeedback,
 		reportScenarioRun,

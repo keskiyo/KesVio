@@ -38,6 +38,12 @@ function AppRowComponent({
 		keepFocusNearRemovedItem(row, row?.closest('.app-version-group'))
 	}, [])
 	const artifact = isCatalogArtifact(app)
+	const launchAction =
+		app.artifactKind === 'installer'
+			? 'Run installer'
+			: app.artifactKind === 'documentation'
+				? 'Open document'
+				: 'Launch'
 	const offline =
 		app.targetAvailability === 'target.unverifiable.unmounted_volume'
 	const draggable = useDraggable({
@@ -69,7 +75,7 @@ function AppRowComponent({
 				aria-label={
 					offline
 						? `${app.name}: drive not connected`
-						: `Launch ${app.name}`
+						: `${launchAction} ${app.name}`
 				}
 				aria-busy={launching}
 				disabled={launching || offline}
@@ -84,7 +90,10 @@ function AppRowComponent({
 			>
 				<CardIcon iconBase64={app.iconBase64} launching={launching} />
 				<span className="min-w-0">
-					<span className="line-clamp-2 text-sm leading-5 font-semibold break-words text-(--text-primary)">
+					<span
+						className="block truncate text-sm leading-5 font-semibold text-(--text-primary)"
+						title={app.name}
+					>
 						{app.name}
 					</span>
 					{offline && (

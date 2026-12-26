@@ -3,9 +3,11 @@ import { ACTION_BUTTON_PRIMARY } from '../../../shared/ui/buttonVariants'
 import { PanelHeader } from '../../../shared/ui/PanelHeader'
 import { BACKUP_ACTIONS, BACKUP_SURFACE } from '../data'
 import type { ExportSettingsCardProps } from '../types'
+import { BackupFeedback } from './BackupFeedback'
 
 export function ExportSettingsCard({
 	exporting,
+	feedback,
 	onExport,
 }: ExportSettingsCardProps) {
 	return (
@@ -20,6 +22,7 @@ export function ExportSettingsCard({
 				<button
 					type="button"
 					disabled={exporting}
+					aria-busy={exporting}
 					onClick={() => void onExport()}
 					className={ACTION_BUTTON_PRIMARY}
 				>
@@ -27,6 +30,7 @@ export function ExportSettingsCard({
 					{exporting ? 'Saving…' : 'Export settings'}
 				</button>
 			</div>
+			<BackupFeedback feedback={feedback} />
 		</section>
 	)
 }

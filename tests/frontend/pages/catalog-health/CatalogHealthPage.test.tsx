@@ -129,7 +129,9 @@ describe('CatalogHealthPage', () => {
 				.querySelector('dl'),
 		).toBeNull()
 		expect(
-			screen.queryByRole('button', { name: 'Source details' }),
+			screen.queryByRole('button', {
+				name: /^Source details/,
+			}),
 		).not.toBeInTheDocument()
 	})
 
@@ -153,7 +155,7 @@ describe('CatalogHealthPage', () => {
 		const lastScan = screen.getByRole('region', { name: 'Last scan' })
 		expect(lastScan).not.toHaveTextContent('Applications')
 		expect(
-			screen.getByRole('button', { name: 'Source details' }),
+			screen.getByRole('button', { name: 'Source details (3 sources)' }),
 		).toHaveAttribute('aria-expanded', 'false')
 		const statuses = screen.getByRole('list', { name: 'Source status' })
 		expect(within(statuses).getAllByRole('listitem')).toHaveLength(3)
@@ -216,7 +218,9 @@ describe('CatalogHealthPage', () => {
 			'Start appsUnavailable',
 		])
 		expect(
-			screen.getByRole('button', { name: 'Source details' }),
+			screen.getByRole('button', {
+				name: 'Source details (2 need attention)',
+			}),
 		).toHaveAttribute('aria-expanded', 'true')
 		const table = screen.getByRole('table', {
 			name: 'Application source health',
@@ -522,4 +526,187 @@ it('explains unavailable and empty scan changes', () => {
 	expect(
 		screen.getByText('No catalog changes in this scan.'),
 	).toBeInTheDocument()
+})
+
+it('automatically reveals new attention unless source details were deliberately collapsed', async () => {
+	const { props, rerender } = renderPage()
+	expect(
+		screen.getByRole('button', { name: 'Source details (3 sources)' }),
+	).toHaveAttribute('aria-expanded', 'false')
+	const degraded = diagnostics({
+		sources: [
+			...healthy,
+			health({
+				key: 'steam',
+				state: 'failed_without_snapshot',
+				lastError: 'provider_failed',
+			}),
+		],
+	})
+	rerender(<CatalogHealthPage {...props} diagnostics={degraded} />)
+	const details = screen.getByRole('button', {
+		name: 'Source details (1 needs attention)',
+	})
+	expect(details).toHaveAttribute('aria-expanded', 'true')
+	await userEvent.click(details)
+	expect(details).toHaveAttribute('aria-expanded', 'false')
+	rerender(<CatalogHealthPage {...props} />)
+	rerender(<CatalogHealthPage {...props} diagnostics={degraded} />)
+	expect(
+		screen.getByRole('button', {
+			name: 'Source details (1 needs attention)',
+		}),
+	).toHaveAttribute('aria-expanded', 'false')
+})
+
+it('previews five changes and opens all listed records without mixing duplicate names or stale IDs', async () => {
+	const names = Array.from({ length: 100 }, (_, index) =>
+		index === 99 ? 'Duplicate' : index === 0 ? 'Duplicate' : `App ${index}`,
+	)
+	const ids = names.map((_, index) => `app-${index}`)
+	const open = vi.fn()
+	const reveal = vi.fn()
+	renderPage({
+		lastScanChanges: {
+			added: names,
+			updated: [],
+			removed: ['Removed'],
+			addedIds: ids,
+			truncated: true,
+		},
+		availableChangeIds: [ids[0], ids[99]],
+		onOpenChangedApp: open,
+		onRevealChangedApp: reveal,
+	})
+	const changes = screen.getByRole('region', { name: 'Scan changes' })
+	expect(
+		within(changes).getByRole('heading', { name: 'Added (100 listed)' }),
+	).toBeInTheDocument()
+	expect(
+		within(changes).getByText('Only the first 100 changes are shown.'),
+	).toBeVisible()
+	expect(within(changes).queryByText('App 98')).not.toBeInTheDocument()
+	const expand = within(changes).getByRole('button', {
+		name: 'Show all 100 added changes',
+	})
+	await userEvent.click(expand)
+	const duplicates = within(changes).getAllByRole('button', {
+		name: 'Open information for Duplicate',
+	})
+	expect(duplicates).toHaveLength(2)
+	await userEvent.click(duplicates[1])
+	expect(open).toHaveBeenLastCalledWith(ids[99])
+	await userEvent.click(
+		within(changes).getAllByRole('button', {
+			name: 'Show in catalog: Duplicate',
+		})[0],
+	)
+	expect(reveal).toHaveBeenLastCalledWith(ids[0])
+	expect(
+		within(changes).queryByRole('button', {
+			name: 'Open information for App 98',
+		}),
+	).not.toBeInTheDocument()
+	expect(
+		within(changes).queryByRole('button', { name: /Removed/ }),
+	).not.toBeInTheDocument()
+	await userEvent.click(
+		within(changes).getByRole('button', {
+			name: 'Show fewer added changes',
+		}),
+	)
+	expect(within(changes).queryByText('App 98')).not.toBeInTheDocument()
+})
+
+it('announces preview progress and completion without stealing moved focus', async () => {
+	let resolve: (text: string) => void = () => {}
+	renderPage({
+		onPreviewDiagnostics: vi.fn(
+			() =>
+				new Promise<string>(done => {
+					resolve = done
+				}),
+		),
+	})
+	const log = screen.getByRole('region', { name: 'Diagnostics log' })
+	await userEvent.click(
+		within(log).getByRole('button', { name: 'Preview redacted log' }),
+	)
+	expect(within(log).getByRole('status')).toHaveTextContent('Loading preview')
+	expect(
+		within(log).getByRole('button', { name: /Loading preview/ }),
+	).toHaveAttribute('aria-busy', 'true')
+	const exportButton = within(log).getByRole('button', {
+		name: 'Export log as XML',
+	})
+	exportButton.focus()
+	resolve('<redacted />')
+	await waitFor(() =>
+		expect(within(log).getByRole('status')).toHaveTextContent(
+			'Preview ready',
+		),
+	)
+	expect(exportButton).toHaveFocus()
+	expect(
+		within(log).getByRole('region', {
+			name: 'Redacted diagnostics preview',
+		}),
+	).toHaveTextContent('<redacted />')
+})
+
+it('keeps auto-open source details visible through a retry that still fails', () => {
+	const degraded = diagnostics({
+		sources: [
+			...healthy,
+			health({
+				key: 'steam',
+				state: 'failed_without_snapshot',
+				lastError: 'provider_failed',
+			}),
+		],
+	})
+	const { props, rerender } = renderPage({ diagnostics: degraded })
+	expect(
+		screen.getByRole('button', {
+			name: 'Source details (1 needs attention)',
+		}),
+	).toHaveAttribute('aria-expanded', 'true')
+	rerender(<CatalogHealthPage {...props} isRefreshing />)
+	expect(
+		screen.getByRole('button', { name: 'Source details (4 sources)' }),
+	).toHaveAttribute('aria-expanded', 'true')
+	rerender(<CatalogHealthPage {...props} />)
+	expect(
+		screen.getByRole('button', {
+			name: 'Source details (1 needs attention)',
+		}),
+	).toHaveAttribute('aria-expanded', 'true')
+})
+
+it('keeps focus in scan changes when a background update removes the focused disclosure', async () => {
+	const added = Array.from({ length: 6 }, (_, i) => `App ${i}`)
+	const { props, rerender } = renderPage({
+		lastScanChanges: { added, updated: [], removed: [], truncated: false },
+	})
+	const changes = screen.getByRole('region', { name: 'Scan changes' })
+	const toggle = within(changes).getByRole('button', {
+		name: 'Show all 6 added changes',
+	})
+	toggle.focus()
+	rerender(
+		<CatalogHealthPage
+			{...props}
+			lastScanChanges={{
+				added: added.slice(0, 5),
+				updated: [],
+				removed: [],
+				truncated: false,
+			}}
+		/>,
+	)
+	await waitFor(() =>
+		expect(
+			within(changes).getByRole('heading', { name: 'Added (5 listed)' }),
+		).toHaveFocus(),
+	)
 })

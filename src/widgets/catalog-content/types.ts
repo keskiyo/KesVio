@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import type { AppInfo, AppView, SearchScopeCounts } from '../../entities/app'
 import type { AppCategory, CategoryDefinition } from '../../entities/category'
@@ -20,6 +20,9 @@ export interface SearchScopeHintProps {
 }
 
 export interface CatalogViewHeaderProps {
+	filteredTotal?: number
+	announceCount?: boolean
+	focusableTitle?: boolean
 	icon: LucideIcon
 	title: string
 	titleId: string
@@ -28,6 +31,7 @@ export interface CatalogViewHeaderProps {
 	secondaryCount?: { count: number; noun: string }
 	description?: string
 	action?: ReactNode
+	actionLayout?: 'inline'
 }
 
 export interface ViewEmptyStateProps {
@@ -36,7 +40,7 @@ export interface ViewEmptyStateProps {
 	description: string
 }
 
-export interface AuxiliaryGridProps {
+interface GridContentProps {
 	apps: AppInfo[]
 	hasQuery: boolean
 	emptySearch?: ReactNode
@@ -48,26 +52,17 @@ export interface AuxiliaryGridProps {
 	onInfo(app: AppInfo): void
 	onManageInWindows(): Promise<void>
 	fileActions: AppFileActions
-	onPromote(id: string): void
 	onDemote(id: string): void
 }
 
-export interface CatalogGridProps {
-	apps: AppInfo[]
-	hasQuery: boolean
-	emptySearch?: ReactNode
-	favoriteAppIds: string[]
-	categories: CategoryDefinition[]
-	categoryOrder: AppCategory[]
+export interface AuxiliaryGridProps extends GridContentProps {
+	onPromote(id: string): void
+}
+
+interface CatalogGridProps extends GridContentProps {
 	onToggleFavorite(id: string): void
-	onLaunch(app: AppInfo): Promise<void>
-	onMoveApp(id: string, category: AppCategory): void
-	onInfo(app: AppInfo): void
-	onManageInWindows(): Promise<void>
-	fileActions: AppFileActions
 	onHide(id: string): void
 	onRestore(id: string): void
-	onDemote(id: string): void
 }
 
 export interface FavoriteScenariosPanel {
@@ -85,10 +80,12 @@ export interface FavoritesGridProps extends CatalogGridProps {
 }
 
 export interface HiddenGridProps extends CatalogGridProps {
+	hasSavedFilter?: boolean
 	onRestoreAll(ids: string[]): void
 }
 
 export interface CategoryHeaderProps {
+	editButtonRef: RefObject<HTMLButtonElement>
 	category: AppCategory
 	label: string
 	appCount: number

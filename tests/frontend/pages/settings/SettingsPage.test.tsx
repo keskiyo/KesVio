@@ -68,85 +68,38 @@ describe('SettingsPage', () => {
 		...overrides,
 	})
 
-	it('scrolls only the catalog viewport when navigating settings', async () => {
+	it('keeps catalog deep-link focus and scroll without redundant section navigation', async () => {
 		const scroll = vi.fn()
+		const onFocusCatalog = vi.fn()
 		render(
-			<div id="catalog-scroll">
+			<div
+				id="catalog-scroll"
+				ref={node => {
+					if (node) node.scrollTo = scroll
+				}}
+			>
 				<SettingsPage
 					density="comfortable"
 					onSetDensity={vi.fn()}
 					client={systemClient()}
 					updater={updaterState()}
+					onFocusCatalog={onFocusCatalog}
+					onForceFullScan={vi.fn()}
 				/>
 			</div>,
 		)
-		const viewport = document.getElementById('catalog-scroll')!
-		viewport.scrollTo = scroll
-		await userEvent.click(screen.getByRole('link', { name: 'Catalog' }))
-		expect(scroll).toHaveBeenCalledWith(
-			expect.objectContaining({ behavior: 'smooth' }),
-		)
-	})
-
-	it('links only to rendered sections and moves keyboard focus to the destination', async () => {
-		const user = userEvent.setup()
-		render(
-			<SettingsPage
-				density="comfortable"
-				onSetDensity={vi.fn()}
-				client={systemClient()}
-				updater={updaterState()}
-			/>,
-		)
 		await screen.findByText('Win+Shift+Q')
-		const navigation = screen.getByRole('navigation', {
-			name: 'Settings sections',
-		})
-		const links = within(navigation).getAllByRole('link')
-		expect(links.map(link => link.textContent)).toEqual([
-			'General',
-			'Keyboard shortcuts',
-			'Catalog',
-		])
-		for (const link of links) {
-			const target = document.getElementById(
-				link.getAttribute('href')!.slice(1),
-			)
-			expect(target).toBeInTheDocument()
-			link.focus()
-			await user.keyboard('{Enter}')
-			expect(target).toHaveFocus()
-		}
 		expect(
-			within(navigation).queryByRole('link', { name: 'Maintenance' }),
+			screen.queryByRole('navigation', { name: 'Settings sections' }),
 		).not.toBeInTheDocument()
-	})
-
-	it('includes maintenance navigation when maintenance controls are available', async () => {
-		render(
-			<SettingsPage
-				density="comfortable"
-				onSetDensity={vi.fn()}
-				client={systemClient()}
-				updater={updaterState()}
-				onForceFullScan={vi.fn()}
-			/>,
+		expect(screen.getByRole('region', { name: 'Catalog' })).toHaveFocus()
+		expect(scroll).toHaveBeenCalledWith(
+			expect.objectContaining({ behavior: 'instant' }),
 		)
-		await screen.findByText('Win+Shift+Q')
-		const navigation = screen.getByRole('navigation', {
-			name: 'Settings sections',
-		})
-		const maintenance = within(navigation).getByRole('link', {
-			name: 'Maintenance',
-		})
-		const target = document.getElementById(
-			maintenance.getAttribute('href')!.slice(1),
-		)!
+		expect(onFocusCatalog).toHaveBeenCalledOnce()
 		expect(
-			within(target).getByRole('button', { name: 'Force full scan' }),
+			screen.getByRole('button', { name: 'Force full scan' }),
 		).toBeVisible()
-		await userEvent.click(maintenance)
-		expect(target).toHaveFocus()
 	})
 
 	it('pairs each compact shortcut action with its key and accessible explanation', async () => {
@@ -898,8 +851,8 @@ describe('SettingsPage', () => {
 		}
 
 		for (const description of [
-			'Choose where KesVio scans.',
-			'Rebuild the application catalog.',
+			'First scan and Force full scan. Refresh normally uses Windows sources and added folders.',
+			'Rescan all configured sources.',
 		]) {
 			expect(screen.getByText(description)).toBeInTheDocument()
 		}
@@ -941,7 +894,7 @@ describe('SettingsPage', () => {
 				screen.queryByRole('button', { name }),
 			).not.toBeInTheDocument()
 		expect(screen.queryByRole('status')).not.toBeInTheDocument()
-		expect(screen.getByText('Application discovery')).toBeInTheDocument()
+		expect(screen.getByText('Scan fixed drives')).toBeInTheDocument()
 		expect(screen.getByText('Catalog maintenance')).toBeInTheDocument()
 		expect(
 			screen.getByRole('button', { name: 'Force full scan' }),
@@ -967,7 +920,7 @@ describe('SettingsPage', () => {
 		await screen.findByText('Win+Shift+Q')
 
 		for (const guarantee of [
-			'Fixed drives are walked only during Force full scan. An ordinary refresh reads Windows sources and the folders added below.',
+			'First scan and Force full scan. Refresh normally uses Windows sources and added folders.',
 		]) {
 			expect(screen.getByText(guarantee)).toBeVisible()
 		}
@@ -1075,8 +1028,8 @@ describe('SettingsPage', () => {
 		expect(within(block).getByText('Catalog').className).toBe(
 			screen.getByText('Appearance').className,
 		)
-		const rows = ['Application discovery', 'Catalog maintenance'].map(
-			title => within(block).getByText(title),
+		const rows = ['Scan fixed drives', 'Catalog maintenance'].map(title =>
+			within(block).getByText(title),
 		)
 		expect(rows[0]!.compareDocumentPosition(rows[1]!)).toBe(
 			Node.DOCUMENT_POSITION_FOLLOWING,
@@ -1229,6 +1182,8 @@ describe('SettingsPage', () => {
 		const clear = screen.getByRole('button', {
 			name: 'Clear browser cache',
 		})
+		expect(clear).not.toHaveClass('utility-accent-button')
+		expect(clear).not.toHaveClass('danger-button')
 		await userEvent.click(clear)
 		await screen.findByText(/Could not confirm cleanup/)
 		await userEvent.click(clear)
@@ -1348,7 +1303,7 @@ describe('SettingsPage', () => {
 		await screen.findByText('Win+Shift+Q')
 
 		expect(
-			screen.getByText('Application discovery').closest('div'),
+			screen.getByText('Scan fixed drives').closest('div'),
 		).toBeTruthy()
 		expect(
 			screen.getByRole('button', { name: 'Reset catalog cache' }),

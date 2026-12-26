@@ -37,6 +37,12 @@ const cardActions = [
  * Backup & Restore pages under More reuse the same shared shape instead of a copy.
  */
 describe('settings row controls', () => {
+	it('lets dual controls wrap before squeezing the row description into a narrow column', () => {
+		const row = read('src/pages/settings/ui/components/SettingsRow.tsx')
+		expect(row).toContain('sm:flex-wrap')
+		expect(row).toContain('sm:flex-[1_1_14rem]')
+	})
+
 	it('wraps long backup names and stacks the actions when both cannot fit', () => {
 		const confirmation = read(
 			'src/pages/backup-restore/ui/BackupConfirmation.tsx',

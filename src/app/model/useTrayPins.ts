@@ -1,5 +1,9 @@
 import { useMemo } from 'react'
-import { appIdentity, type AppInfo } from '../../entities/app'
+import {
+	appIdentity,
+	appTargetIdentity,
+	type AppInfo,
+} from '../../entities/app'
 import type { Scenario } from '../../entities/scenario'
 import type { SystemClient, TrayPin, TrayPinEntry } from '../../entities/system'
 import { useTrayMenuSync } from './useTrayMenuSync'
@@ -28,6 +32,9 @@ export function resolveTrayPins(
 			kind: pin.kind,
 			id: unavailable ? null : (app?.id ?? null),
 			label: app?.name ?? pin.label,
+			...(app && !unavailable
+				? { expectedIdentity: appTargetIdentity(app) }
+				: {}),
 		}
 	})
 }

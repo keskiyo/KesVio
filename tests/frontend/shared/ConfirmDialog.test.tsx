@@ -29,6 +29,9 @@ describe('ConfirmDialog', () => {
 			name: 'Delete Gaming scenario',
 		})
 		expect(dialog).toHaveAttribute('aria-modal', 'true')
+		expect(dialog).toHaveAccessibleDescription(
+			'The scenario and its lists are removed.',
+		)
 		expect(dialog).toHaveTextContent('Delete Gaming?')
 		expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
 	})

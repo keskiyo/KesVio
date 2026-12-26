@@ -1,6 +1,4 @@
 import { Search, X } from 'lucide-react'
-import { useSpotlight } from '../../../shared/hooks/useSpotlight'
-import { SpotlightLayer } from '../../../shared/ui/SpotlightLayer'
 import type { SearchFieldProps } from '../types'
 
 export function SearchField({
@@ -9,21 +7,13 @@ export function SearchField({
 	onQueryChange,
 	searchLaunch,
 }: SearchFieldProps) {
-	const searchSpotlight = useSpotlight()
-
 	return (
 		<div className="min-w-0 flex-1">
 			<span id="search-hint" className="sr-only">
 				Searches app name, publisher, version, description, and install
 				path
 			</span>
-			<label
-				className="group relative flex w-full items-center rounded-xl"
-				onPointerMove={searchSpotlight.onPointerMove}
-				onPointerEnter={searchSpotlight.onPointerEnter}
-				onPointerLeave={searchSpotlight.onPointerLeave}
-			>
-				<SpotlightLayer size={150} />
+			<label className="group relative flex w-full items-center rounded-xl">
 				<Search
 					className="pointer-events-none absolute left-4 text-slate-500 group-focus-within:text-violet-600"
 					size={18}

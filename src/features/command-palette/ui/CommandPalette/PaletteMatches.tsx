@@ -82,7 +82,7 @@ export function PaletteMatches({
 
 	return (
 		<>
-			<div className="flex items-center gap-3 border-b border-slate-200 px-4">
+			<div className="flex items-center gap-3 border-b border-slate-200 px-4 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-(--accent-strong)">
 				<Search
 					size={18}
 					className="text-slate-500"

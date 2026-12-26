@@ -32,7 +32,7 @@ export function DialogActions({
 						{folder.measuring ? (
 							<Loader2
 								size={18}
-								className="animate-spin"
+								className="animate-spin motion-reduce:animate-none"
 								aria-hidden="true"
 							/>
 						) : (

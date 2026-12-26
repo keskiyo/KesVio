@@ -79,6 +79,37 @@ beforeEach(() => {
 })
 
 describe('AppRow', () => {
+	it('preserves a row action tooltip and accessible name even when its visible label is hidden', async () => {
+		const onClick = vi.fn()
+		render(
+			<RowAction
+				icon={RotateCcw}
+				label="To catalog"
+				accessibleLabel="To catalog: Claude Code"
+				onClick={onClick}
+			/>,
+		)
+		const button = screen.getByRole('button', {
+			name: 'To catalog: Claude Code',
+		})
+		expect(button).toHaveAttribute('title', 'To catalog: Claude Code')
+		expect(button.querySelector('.app-row-action-label')).toHaveTextContent(
+			'To catalog',
+		)
+		await userEvent.click(button)
+		expect(onClick).toHaveBeenCalledOnce()
+	})
+	it('truncates the title in one line and exposes its full name on hover and by accessible label', () => {
+		const name =
+			'Microsoft Visual C++ 2015-2022 Redistributable (x86) - 14.44.35211'
+		render(<AppRow {...props({ ...app, name })} />)
+		const title = screen.getByText(name)
+		expect(title).toHaveClass('truncate')
+		expect(title).toHaveAttribute('title', name)
+		expect(
+			screen.getByRole('button', { name: 'Launch ' + name }),
+		).toBeVisible()
+	})
 	it('shows a disconnected drive and prevents launching its app', () => {
 		render(
 			<AppRow

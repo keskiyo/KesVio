@@ -1,4 +1,4 @@
-import type { Ref } from 'react'
+import type { MouseEvent, Ref, RefObject } from 'react'
 import type { AppInfo, CloseRiskBadge } from '../../entities/app'
 import type { CategoryDefinition } from '../../entities/category'
 import type {
@@ -33,15 +33,21 @@ export interface ScenarioCloseWarningProps {
 	onCancel(): void
 }
 
+export interface ScenarioTileRemoval {
+	label: string
+	disabled: boolean
+	onRemove(event: MouseEvent<HTMLButtonElement>): void
+}
+
 export interface ScenarioAppTileProps {
 	app: AppInfo
-	remove?: { label: string; disabled: boolean; onRemove(): void }
+	remove?: ScenarioTileRemoval
 	mark?: CloseRiskMark | null
 }
 
 export interface UnavailableScenarioAppTileProps {
 	entry: UnavailableScenarioApp
-	remove?: { label: string; disabled: boolean; onRemove(): void }
+	remove?: ScenarioTileRemoval
 }
 
 export interface ScenarioCardProps {
@@ -70,6 +76,7 @@ export interface ScenarioCardProps {
 }
 
 export interface ScenarioListRowProps {
+	addButtonRef?: RefObject<HTMLButtonElement>
 	list: ScenarioList
 	label: string
 	scenarioName: string
@@ -80,11 +87,4 @@ export interface ScenarioListRowProps {
 	onAdd(list: ScenarioList): void
 	onRemove(list: ScenarioList, identity: string): void
 	identityOf(app: AppInfo): string
-}
-
-export interface ScenarioNameEditorProps {
-	initialValue?: string
-	label: string
-	onSave(value: string): string | null
-	onCancel(): void
 }

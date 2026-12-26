@@ -139,6 +139,21 @@
 	outline-offset: -2px;
 }
 
+.theme-graphite-surface
+	.catalog-toolbar-search:has(> .saved-filter-trigger):has(
+		.search-input:focus
+	) {
+	outline: 2px solid var(--accent-strong);
+	outline-offset: 0;
+}
+
+.theme-graphite-surface
+	.catalog-toolbar-search:has(> .saved-filter-trigger)
+	.search-input:focus {
+	border-color: var(--border-neutral) !important;
+	outline: none;
+}
+
 .theme-graphite-surface .app-card-glass {
 	border-color: var(--shell-divider);
 }

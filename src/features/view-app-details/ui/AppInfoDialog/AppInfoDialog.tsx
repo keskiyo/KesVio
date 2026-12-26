@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { appTargetIdentity } from '../../../../entities/app'
 import { useModalDialog } from '../../../../shared/hooks/useModalDialog'
 import { AdditionalInformation } from './AdditionalInformation'
 import { AppIdentityHeader } from './AppIdentityHeader'
@@ -24,14 +25,14 @@ export function AppInfoDialog({
 		initialFocusRef: closeRef,
 		onDismiss: onClose,
 	})
+	const expectedIdentity = appTargetIdentity(app)
 	const { details, error, isLoading, retry } = useAppDetails(
 		app.id,
 		appsClient,
+		expectedIdentity,
 	)
 	const actions = useAppInfoActions({ app, details })
-	const folder = useFolderSize(app.id, appsClient)
-	const hasKnownPackageInstallLocation =
-		app.sourceKind === 'msix' && Boolean(app.installLocation?.trim())
+	const folder = useFolderSize(app.id, appsClient, expectedIdentity)
 	const hasPackageLaunchTarget = app.launchKind === 'app_user_model_id'
 	return createPortal(
 		<div
@@ -100,9 +101,6 @@ export function AppInfoDialog({
 					<AdditionalInformation
 						details={details}
 						isLoading={isLoading}
-						hasKnownPackageInstallLocation={
-							hasKnownPackageInstallLocation
-						}
 						hasPackageLaunchTarget={hasPackageLaunchTarget}
 					/>
 				</div>

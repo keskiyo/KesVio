@@ -1,5 +1,4 @@
 import { Check, ShieldCheck } from 'lucide-react'
-import { PanelHeader } from '../../../shared/ui/PanelHeader'
 import { BACKUP_CONTENTS } from '../data'
 
 export function BackupContents() {
@@ -8,11 +7,12 @@ export function BackupContents() {
 			aria-label="What a backup holds"
 			className="rounded-2xl border border-(--border-neutral) bg-(--surface-panel) p-5"
 		>
-			<PanelHeader
-				icon={ShieldCheck}
-				title="What a backup holds"
-				description="Includes settings only. Apps stay on your PC."
-			/>
+			<h2 className="flex items-center gap-4 font-medium text-(--text-primary)">
+				<span className="grid size-10 shrink-0 place-items-center rounded-xl border border-(--border-neutral) bg-(--surface-raised)">
+					<ShieldCheck size={19} aria-hidden="true" />
+				</span>
+				What a backup holds
+			</h2>
 			<ul className="mt-4 flex flex-wrap gap-2">
 				{BACKUP_CONTENTS.map(item => (
 					<li
@@ -24,10 +24,6 @@ export function BackupContents() {
 					</li>
 				))}
 			</ul>
-			<p className="mt-3 text-xs leading-5 text-(--text-muted)">
-				The backup excludes scan folders and tray behaviour in KesVio,
-				plus Windows startup settings.
-			</p>
 		</section>
 	)
 }

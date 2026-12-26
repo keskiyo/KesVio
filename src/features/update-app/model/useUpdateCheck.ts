@@ -38,12 +38,14 @@ export function useUpdateCheck(
 
 	const requestCheck = useCallback(
 		(manual: boolean, automaticActive: () => boolean = () => false) => {
-			if (manual && mounted.current) setStatus('checking')
 			if (pending.current) {
+				if (manual && mounted.current) setStatus('checking')
 				pending.current.manual ||= manual
 				if (!manual) pending.current.automaticActive = automaticActive
 				return pending.current.promise
 			}
+			if (!resource.beginCheck()) return Promise.resolve()
+			if (manual && mounted.current) setStatus('checking')
 			const request: CheckRequest = {
 				manual,
 				automaticActive,
@@ -75,7 +77,10 @@ export function useUpdateCheck(
 					if (mounted.current && request.manual) setStatus('error')
 				})
 				.finally(() => {
-					if (pending.current === request) pending.current = null
+					if (pending.current === request) {
+						pending.current = null
+						resource.endCheck()
+					}
 				})
 			pending.current = request
 			return request.promise

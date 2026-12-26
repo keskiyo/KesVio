@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+	type MouseEvent,
+} from 'react'
+import { keepFocusNearRemovedItem } from '../../../../shared/lib/focus'
 import { useTileRowLimit } from '../../../../shared/hooks/useTileRowLimit'
 import { ScenarioAppTile } from '../ScenarioAppTile'
 import { UnavailableScenarioAppTile } from '../UnavailableScenarioAppTile'
@@ -16,6 +23,7 @@ export function ScenarioTileRow({
 	disabled = false,
 	markOf,
 	onRemove,
+	removeFallbackRef,
 	identityOf,
 }: ScenarioTileRowProps) {
 	const [expanded, setExpanded] = useState(false)
@@ -45,7 +53,15 @@ export function ScenarioTileRow({
 		onRemove && {
 			label: `Remove ${name} from the ${label} list of ${scenarioName}`,
 			disabled,
-			onRemove: () => onRemove(identity),
+			onRemove: (event: MouseEvent<HTMLButtonElement>) => {
+				if (document.activeElement === event.currentTarget)
+					keepFocusNearRemovedItem(
+						event.currentTarget.closest('li'),
+						undefined,
+						removeFallbackRef?.current,
+					)
+				onRemove(identity)
+			},
 		}
 
 	return (

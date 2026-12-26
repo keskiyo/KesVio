@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import {
 	applySavedFilter,
+	isCatalogView,
 	type AppInfo,
 	type AppLaunchStats,
 	type AppView,
@@ -28,9 +29,7 @@ export function useSavedFilterScope(
 			) ?? null,
 		[state.activeSavedFilterId, state.savedFilters],
 	)
-	const catalogScreen = !['settings', 'more', 'scenarios'].includes(
-		state.activeView,
-	)
+	const catalogScreen = isCatalogView(state.activeView)
 	const now = useNow(
 		activeFilter !== null &&
 			(activeFilter.criteria.addedWithinDays !== null ||

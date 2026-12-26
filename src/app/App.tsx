@@ -69,6 +69,7 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 		isLoading,
 		isRefreshing,
 		preferencesPersisted,
+		preferencesBackupWarning,
 	} = state
 	const catalog = useCatalogView(state)
 	const {
@@ -185,6 +186,7 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 	})
 
 	const scenarios = useScenarioIntegration({
+		getState: store.getState,
 		state,
 		catalogApps,
 		appsClient,
@@ -199,7 +201,7 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 	})
 	useTrayFavorites({
 		systemClient,
-		apps: state.apps,
+		apps: primaryApps,
 		favoriteAppIds: state.favoriteAppIds,
 		onLaunch: feedback.launch,
 		selectView: navigation.selectView,
@@ -238,16 +240,6 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 	const identity = useNavigationIdentity({ systemClient, updater })
 	useUpdateFailureNotice({ systemClient, updater })
 	const { dismiss: dismissStaleCopy, staleCopy } = useStaleCopy(systemClient)
-	const showFilters =
-		state.savedFilters.length > 0 || state.query.trim().length > 0
-	function deleteFilter(id: string) {
-		state.deleteSavedFilter(id)
-		if (state.savedFilters.length === 1 && !state.query.trim()) {
-			queueMicrotask(() =>
-				search.searchInputRef.current?.focus({ preventScroll: true }),
-			)
-		}
-	}
 
 	return (
 		<AppStoreProvider store={store}>
@@ -258,6 +250,7 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 				<AppShellChrome
 					activityActive={state.isRefreshing}
 					preferencesPersisted={preferencesPersisted}
+					preferencesBackupWarning={preferencesBackupWarning}
 					staleCopy={staleCopy}
 					update={identity.update}
 					installedVersion={identity.version}
@@ -289,8 +282,7 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 									catalogActive ? activeFilterChip : undefined
 								}
 								filterControl={
-									catalogActive &&
-									showFilters && (
+									catalogActive && (
 										<SavedFilters
 											filters={state.savedFilters}
 											activeId={state.activeSavedFilterId}
@@ -301,7 +293,7 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 											onCreate={
 												dialogs.savedFilterEditor.create
 											}
-											onDelete={deleteFilter}
+											onDelete={state.deleteSavedFilter}
 										/>
 									)
 								}
@@ -368,7 +360,6 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 								onFirstScan={feedback.fullScan}
 								onForceFullScan={feedback.confirmedFullScan}
 								onRefreshCatalog={feedback.refresh}
-								onOpenFolder={feedback.openFolder}
 								fileActions={feedback.fileActions}
 							/>
 						</div>
@@ -395,6 +386,7 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 						scenarios: state.scenarios,
 						onSave: state.setTrayPins,
 					}}
+					catalogRecords={state.apps}
 					paletteApps={primaryApps}
 					onLaunchElevated={app => void keyboard.elevate(app)}
 					paletteSuggestions={catalog.paletteSuggestions}
@@ -413,7 +405,7 @@ export function App({ store, systemClient, appsClient }: AppProps) {
 						apps: catalogApps,
 						onCreate: state.createSavedFilter,
 						onUpdate: state.updateSavedFilter,
-						onDelete: deleteFilter,
+						onDelete: state.deleteSavedFilter,
 					}}
 					onError={dialogs.reportFailure}
 				/>

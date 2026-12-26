@@ -1,31 +1,15 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { App } from '../../src/app/App'
-import { createAppStore } from '../../src/app/store/appStore'
-import type { AppInfo, AppsClient } from '../../src/entities/app'
-import type { SystemClient } from '../../src/entities/system'
+import {
+	app,
+	prepareAppTest,
+	prepareKeyboardTest,
+	renderTestApp,
+} from './renderTestApp'
 
-function app(
-	value: Partial<AppInfo> &
-		Pick<AppInfo, 'id' | 'name' | 'path' | 'category'>,
-): AppInfo {
-	return {
-		iconBase64: null,
-		launchKind: 'executable',
-		sourceKind: 'registry',
-		platformKind: null,
-		description: null,
-		version: null,
-		publisher: null,
-		installLocation: null,
-		canUninstall: false,
-		...value,
-	}
-}
-
-const apps: AppInfo[] = [
+const apps = [
 	app({
 		id: 'steam',
 		name: 'Steam',
@@ -42,112 +26,8 @@ const apps: AppInfo[] = [
 	}),
 ]
 
-function renderApp(
-	overrides: Partial<AppsClient> = {},
-	systemOverrides: Partial<SystemClient> = {},
-) {
-	const client: AppsClient = {
-		getApps: vi.fn().mockResolvedValue({ apps, hasCache: true }),
-		refreshApps: vi.fn().mockResolvedValue({ apps, generation: 1 }),
-		cancelScan: vi.fn().mockResolvedValue(undefined),
-		launchApp: vi.fn().mockResolvedValue(undefined),
-		closeApps: vi.fn().mockResolvedValue({
-			closed: 0,
-			notRunning: 0,
-			unavailable: 0,
-			failed: 0,
-		}),
-		onScanProgress: vi.fn().mockResolvedValue(() => undefined),
-		...overrides,
-		getAppDetails:
-			overrides.getAppDetails ??
-			vi.fn().mockResolvedValue({
-				fileSizeBytes: null,
-				fileCreatedAt: null,
-				fileModifiedAt: null,
-				architecture: 'unknown',
-				signature: 'unavailable',
-				executableExists: null,
-				installLocationExists: null,
-			}),
-		openAppFolder:
-			overrides.openAppFolder ?? vi.fn().mockResolvedValue(undefined),
-	}
-	const systemClient: SystemClient = {
-		getSettings: vi.fn().mockResolvedValue({
-			version: '0.1.0',
-			shortcut: { available: true, label: 'Win+Shift+Q', error: null },
-			scanSettings: {
-				autoScanFixedDrives: true,
-				includedPaths: [],
-				excludedPaths: [],
-			},
-			fixedDrives: ['C:\\'],
-			hideToTrayOnClose: true,
-			startupEntry: 'disabled',
-		}),
-		setScanSettings: vi.fn().mockImplementation(async s => s),
-		setCloseBehavior: vi.fn().mockImplementation(async value => value),
-		setGlobalShortcut:
-			systemOverrides.setGlobalShortcut ??
-			vi.fn().mockResolvedValue({
-				available: true,
-				label: 'Win+Shift+Q',
-				error: null,
-			}),
-		setStartupEnabled: vi.fn().mockResolvedValue('disabled'),
-		savePreferencesBackup: vi.fn().mockResolvedValue(true),
-		exportDiagnosticsLog: vi.fn().mockResolvedValue(true),
-		previewDiagnosticsLog: vi
-			.fn()
-			.mockResolvedValue('<diagnostics redacted="true" />'),
-		pickFolder: vi.fn().mockResolvedValue(null),
-		openTelegram: vi.fn().mockResolvedValue(undefined),
-		openGithub: vi.fn().mockResolvedValue(undefined),
-		openAppsSettings: vi.fn().mockResolvedValue(undefined),
-		...systemOverrides,
-	}
-	const store = createAppStore(client, localStorage)
-	render(
-		<App store={store} systemClient={systemClient} appsClient={client} />,
-	)
-	return { client, store }
-}
-
 describe('UX quality — first impressions', () => {
-	beforeEach(() => {
-		localStorage.clear()
-		document.body.style.overflow = ''
-		Object.defineProperty(window, 'matchMedia', {
-			configurable: true,
-			value: vi.fn(() => ({
-				matches: false,
-				media: '',
-				onchange: null,
-				addEventListener: vi.fn(),
-				removeEventListener: vi.fn(),
-				addListener: vi.fn(),
-				removeListener: vi.fn(),
-				dispatchEvent: vi.fn(),
-			})),
-		})
-		Object.defineProperty(window, 'scrollTo', {
-			configurable: true,
-			value: vi.fn(),
-		})
-		Object.defineProperty(Element.prototype, 'scrollTo', {
-			configurable: true,
-			value: vi.fn(),
-		})
-		Object.defineProperty(Element.prototype, 'scrollIntoView', {
-			configurable: true,
-			value: vi.fn(),
-		})
-		vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-			cb(0)
-			return 1
-		})
-	})
+	beforeEach(prepareAppTest)
 
 	// Issue 1: double-click prevention
 	// The launch button should guard against rapid repeated clicks. Without this
@@ -160,7 +40,7 @@ describe('UX quality — first impressions', () => {
 				() => new Promise<void>(res => (resolveFirst = res)),
 			)
 			.mockResolvedValue(undefined)
-		const { client } = renderApp({ launchApp })
+		const { client } = renderTestApp(apps, { launchApp })
 		const btn = await screen.findByRole('button', { name: 'Launch Steam' })
 		await userEvent.dblClick(btn)
 		resolveFirst()
@@ -178,7 +58,7 @@ describe('UX quality — first impressions', () => {
 			.mockImplementationOnce(
 				() => new Promise<void>(res => (resolveFirst = res)),
 			)
-		renderApp({ launchApp })
+		renderTestApp(apps, { launchApp })
 		const btn = await screen.findByRole('button', { name: 'Launch Steam' })
 		await userEvent.click(btn)
 		// Button must be disabled or aria-busy while the promise is pending
@@ -192,7 +72,7 @@ describe('UX quality — first impressions', () => {
 
 	// Issue 5: star button is keyboard-accessible even when visually hidden (opacity-0)
 	it('favorite star button is focusable and not aria-hidden when app is not favorited', async () => {
-		renderApp()
+		renderTestApp(apps)
 		const star = await screen.findByRole('button', {
 			name: 'Add Steam to favorites',
 		})
@@ -204,7 +84,7 @@ describe('UX quality — first impressions', () => {
 	// Issue 6: the hover tooltip shows the clean application name (useful when the
 	// visible label is truncated), not executable/version/engine metadata.
 	it('shows the application name as the tooltip', async () => {
-		renderApp()
+		renderTestApp(apps)
 		const btn = await screen.findByRole('button', {
 			name: 'Launch Visual Studio Code',
 		})
@@ -212,42 +92,18 @@ describe('UX quality — first impressions', () => {
 	})
 
 	it('uses the name as tooltip regardless of executable metadata', async () => {
-		renderApp()
+		renderTestApp(apps)
 		const btn = await screen.findByRole('button', { name: 'Launch Steam' })
 		expect(btn).toHaveAttribute('title', 'Steam')
 	})
 })
 
 describe('UX quality — keyboard & native (round 3)', () => {
-	beforeEach(() => {
-		localStorage.clear()
-		document.body.style.overflow = ''
-		Object.defineProperty(window, 'matchMedia', {
-			configurable: true,
-			value: vi.fn(() => ({
-				matches: false,
-				media: '',
-				onchange: null,
-				addEventListener: vi.fn(),
-				removeEventListener: vi.fn(),
-				addListener: vi.fn(),
-				removeListener: vi.fn(),
-				dispatchEvent: vi.fn(),
-			})),
-		})
-		Object.defineProperty(Element.prototype, 'scrollIntoView', {
-			configurable: true,
-			value: vi.fn(),
-		})
-		vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-			cb(0)
-			return 1
-		})
-	})
+	beforeEach(prepareKeyboardTest)
 
 	// Ctrl+K command palette: open, filter, launch with Enter, close with Escape.
 	it('opens the command palette with Ctrl+K and launches the selected app with Enter', async () => {
-		const { client } = renderApp()
+		const { client } = renderTestApp(apps)
 		await screen.findByText('Steam')
 		await userEvent.keyboard('{Control>}k{/Control}')
 		const palette = await screen.findByRole('dialog', {
@@ -262,6 +118,7 @@ describe('UX quality — keyboard & native (round 3)', () => {
 		expect(client.launchApp).toHaveBeenCalledWith({
 			id: 'steam',
 			requestId: expect.any(Number),
+			expectedIdentity: '|steam',
 		})
 		expect(
 			screen.queryByRole('dialog', { name: 'Quick launch' }),
@@ -269,7 +126,7 @@ describe('UX quality — keyboard & native (round 3)', () => {
 	})
 
 	it('opens the command palette from the physical K key on non-Latin layouts', async () => {
-		renderApp()
+		renderTestApp(apps)
 		await screen.findByText('Steam')
 		fireEvent.keyDown(document, {
 			key: 'л',
@@ -282,7 +139,7 @@ describe('UX quality — keyboard & native (round 3)', () => {
 	})
 
 	it('closes the command palette with Escape without launching', async () => {
-		const { client } = renderApp()
+		const { client } = renderTestApp(apps)
 		await screen.findByText('Steam')
 		await userEvent.keyboard('{Control>}k{/Control}')
 		await screen.findByRole('dialog', { name: 'Quick launch' })
@@ -295,7 +152,7 @@ describe('UX quality — keyboard & native (round 3)', () => {
 
 	// aria-current marks the active navigation view for screen readers.
 	it('marks the active navigation view with aria-current', async () => {
-		renderApp()
+		renderTestApp(apps)
 		await screen.findByText('Steam')
 		await userEvent.click(
 			screen.getByRole('button', { name: 'Open navigation' }),
@@ -315,7 +172,7 @@ describe('UX quality — keyboard & native (round 3)', () => {
 
 	// Closing the actions menu returns focus to the grip trigger (keyboard users keep place).
 	it('returns focus to the manage button after the menu closes', async () => {
-		renderApp()
+		renderTestApp(apps)
 		const manage = await screen.findByRole('button', {
 			name: 'Manage Steam',
 		})
@@ -327,7 +184,7 @@ describe('UX quality — keyboard & native (round 3)', () => {
 
 	// Failed launch surfaces a Retry affordance instead of a dead-end toast.
 	it('offers a Retry action when launching fails', async () => {
-		renderApp({
+		renderTestApp(apps, {
 			launchApp: vi.fn().mockRejectedValue(new Error('access denied')),
 		})
 		await userEvent.click(
@@ -339,7 +196,7 @@ describe('UX quality — keyboard & native (round 3)', () => {
 	})
 
 	it('does not expose launch failure internals in the toast', async () => {
-		renderApp({
+		renderTestApp(apps, {
 			launchApp: vi
 				.fn()
 				.mockRejectedValue(
@@ -361,7 +218,7 @@ describe('UX quality — keyboard & native (round 3)', () => {
 	// `document.activeElement` *after* focusing its own input, so the element it saved to
 	// restore was the input itself — by cleanup time already detached, leaving focus on <body>.
 	it('returns focus to the trigger after the command palette closes', async () => {
-		renderApp()
+		renderTestApp(apps)
 		const trigger = await screen.findByRole('button', {
 			name: 'Launch Steam',
 		})
@@ -379,7 +236,7 @@ describe('UX quality — keyboard & native (round 3)', () => {
 	})
 
 	it('keeps focus inside the palette while it is open', async () => {
-		renderApp()
+		renderTestApp(apps)
 		await screen.findByText('Steam')
 		await userEvent.keyboard('{Control>}k{/Control}')
 		const dialog = await screen.findByRole('dialog', {
@@ -400,7 +257,7 @@ describe('UX quality — keyboard & native (round 3)', () => {
 		// spyOn returns the existing spy when the method is already wrapped, so the history has
 		// to be cleared or earlier tests in this file inflate the count.
 		const errorToast = vi.spyOn(toast, 'error').mockClear()
-		renderApp({
+		renderTestApp(apps, {
 			launchApp: vi.fn().mockRejectedValue(new Error('access denied')),
 		})
 		await userEvent.click(
@@ -415,7 +272,7 @@ describe('UX quality — keyboard & native (round 3)', () => {
 		// spyOn returns the existing spy when the method is already wrapped, so the history has
 		// to be cleared or earlier tests in this file inflate the count.
 		const errorToast = vi.spyOn(toast, 'error').mockClear()
-		renderApp({
+		renderTestApp(apps, {
 			refreshApps: vi.fn().mockRejectedValue(new Error('scan failed')),
 		})
 		await screen.findByText('Steam')
@@ -432,7 +289,7 @@ describe('UX quality — keyboard & native (round 3)', () => {
 	// The All Apps badge counted every primary app including the ones the user had hidden, so the
 	// number disagreed with the cards on screen the moment anything was hidden.
 	it('counts only the cards the grid actually shows', async () => {
-		renderApp()
+		renderTestApp(apps)
 		await screen.findByText('Steam')
 		async function allAppsLabel() {
 			await userEvent.click(

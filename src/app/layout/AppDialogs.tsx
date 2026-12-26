@@ -1,5 +1,6 @@
-import { lazy, Suspense, useMemo } from 'react'
-import { catalogPublishers } from '../../entities/app'
+import { lazy, Suspense, useEffect, useMemo } from 'react'
+import { toast } from 'sonner'
+import { appTargetIdentity, catalogPublishers } from '../../entities/app'
 import { AppInfoDialog } from '../../features/view-app-details'
 import { CommandPalette } from '../../features/command-palette'
 import { InstallerLaunchDialog } from '../../features/launch-app'
@@ -19,6 +20,7 @@ export function AppDialogs({
 	categories,
 	dialogs,
 	trayPins,
+	catalogRecords,
 	paletteApps,
 	paletteSuggestions,
 	appLaunchStats,
@@ -31,6 +33,22 @@ export function AppDialogs({
 	onError,
 }: AppDialogsProps) {
 	const { appInfo, installerLaunch, palette } = dialogs
+	const { app: selected, close: closeAppInfo } = appInfo
+	const stillCurrent =
+		selected !== null &&
+		catalogRecords.some(
+			app =>
+				app.id === selected.id &&
+				appTargetIdentity(app) === appTargetIdentity(selected),
+		)
+	useEffect(() => {
+		if (selected && !stillCurrent) {
+			closeAppInfo()
+			toast.info(
+				'The application changed or is no longer in the catalog. Open its information again.',
+			)
+		}
+	}, [selected, stillCurrent, closeAppInfo])
 	const editing = dialogs.savedFilterEditor.state
 	const editingFilter = editing?.filter ?? null
 	const editorApps = editing ? savedFilterEditor.apps : null
@@ -89,24 +107,51 @@ export function AppDialogs({
 				/>
 			)}
 			{dialogs.scenarioLauncher.open && (
-				<ScenarioRunDialog
-					{...scenarioLauncher}
-					onCreateScenario={onCreateScenario}
-					onClose={dialogs.scenarioLauncher.close}
-				/>
+				<AppErrorBoundary
+					fallback={null}
+					onError={(kind, detail) => {
+						onError?.(kind, detail)
+						dialogs.scenarioLauncher.close()
+						toast.error(
+							'Could not open scenarios. Reload KesVio and try again.',
+						)
+					}}
+				>
+					<Suspense
+						fallback={
+							<p
+								role="status"
+								className="fixed right-4 bottom-4 z-500 rounded-lg border border-(--border-neutral) bg-(--surface-panel) px-4 py-2 text-sm text-(--text-primary)"
+							>
+								Opening scenarios…
+							</p>
+						}
+					>
+						<ScenarioRunDialog
+							{...scenarioLauncher}
+							onCreateScenario={onCreateScenario}
+							onClose={dialogs.scenarioLauncher.close}
+						/>
+					</Suspense>
+				</AppErrorBoundary>
 			)}
-			{appInfo.app && (
+			{selected && stillCurrent && (
 				<Suspense fallback={null}>
 					<AppInfoDialog
-						app={appInfo.app}
+						app={selected}
 						onMove={
-							paletteApps.some(app => app.id === appInfo.app?.id)
+							paletteApps.some(
+								app =>
+									app.id === selected.id &&
+									appTargetIdentity(app) ===
+										appTargetIdentity(selected),
+							)
 								? moveApp
 								: undefined
 						}
 						categories={categories}
 						appsClient={appsClient}
-						onClose={appInfo.close}
+						onClose={closeAppInfo}
 					/>
 				</Suspense>
 			)}

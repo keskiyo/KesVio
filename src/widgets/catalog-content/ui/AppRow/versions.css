@@ -1,12 +1,37 @@
+.app-version-grid {
+	row-gap: 0;
+	grid-auto-rows: max-content;
+}
+
 .app-version-group {
 	--version-disclosure-duration: 210ms;
-	align-self: start;
+	display: grid;
+	grid-row: span 2;
+	grid-template-rows: subgrid;
+	row-gap: 0;
+	align-self: stretch;
+	min-inline-size: 0;
+	padding-block-end: 0.625rem;
+}
+
+.app-version-primary {
+	display: grid;
+	grid-row: 1;
+	align-self: stretch;
 	min-inline-size: 0;
 	container: app-version-group / inline-size;
 }
 
+.app-version-primary > .app-card-row {
+	align-self: stretch;
+}
+
 .app-version-branch {
 	--motion-medium: var(--version-disclosure-duration);
+	grid-row: 2;
+	align-self: start;
+	min-inline-size: 0;
+	container: app-version-group / inline-size;
 }
 
 .app-version-children {
@@ -45,15 +70,13 @@
 	border-block-start: 1px solid var(--text-subtle);
 }
 
-@container app-version-group (max-width: 23rem) {
-	.app-card-row {
-		grid-template-columns: minmax(0, 1fr);
+@container app-version-group (max-width: 26rem) {
+	.app-row-actions > button:has(> .app-row-action-label) {
+		min-inline-size: 3rem;
+		justify-content: center;
 	}
 
-	.app-row-actions {
-		flex-wrap: wrap;
-		justify-content: flex-end;
-		margin-inline-start: 0.5rem;
-		padding-block-end: 0.5rem;
+	.app-row-action-label {
+		display: none;
 	}
 }

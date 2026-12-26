@@ -1,6 +1,10 @@
 import { ChevronDown, Info } from 'lucide-react'
 import { useId, useState } from 'react'
-import { formatFileDate, formatFileSize } from '../../../../entities/app'
+import {
+	architectureLabel,
+	formatFileDate,
+	formatFileSize,
+} from '../../../../entities/app'
 import { CollapsiblePanel } from '../../../../shared/ui/CollapsiblePanel'
 import { availability, loadingValue, signature } from './detailValues'
 import type { AdditionalInformationProps } from './types'
@@ -8,7 +12,6 @@ import type { AdditionalInformationProps } from './types'
 export function AdditionalInformation({
 	details,
 	isLoading,
-	hasKnownPackageInstallLocation,
 	hasPackageLaunchTarget,
 }: AdditionalInformationProps) {
 	const [expanded, setExpanded] = useState(false)
@@ -23,15 +26,7 @@ export function AdditionalInformation({
 		],
 		[
 			'Architecture',
-			loadingValue(
-				details?.architecture === 'notApplicable'
-					? 'Not applicable'
-					: details?.architecture &&
-						  details.architecture !== 'unknown'
-						? details.architecture
-						: 'Not available',
-				isLoading,
-			),
+			loadingValue(architectureLabel(details?.architecture), isLoading),
 		],
 		[
 			'Created',
@@ -54,9 +49,7 @@ export function AdditionalInformation({
 		],
 		[
 			'Install location found',
-			hasKnownPackageInstallLocation
-				? 'Yes'
-				: availability(details?.installLocationExists, isLoading),
+			availability(details?.installLocationExists, isLoading),
 		],
 	]
 	return (

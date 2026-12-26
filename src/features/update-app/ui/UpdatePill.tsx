@@ -15,6 +15,7 @@ const FOCUS =
 export function UpdatePill({
 	version,
 	currentVersion,
+	checking = false,
 	phase,
 	progress,
 	className = '',
@@ -22,20 +23,18 @@ export function UpdatePill({
 }: UpdatePillProps) {
 	if (isUpdateInstalling(phase)) {
 		const label = updateProgressLabel(phase, progress)
-		const filled = phase === 'downloading' ? (progress ?? 0) : 100
+		const value = phase === 'downloading' ? progress : 100
 		return (
 			<div
 				role="progressbar"
 				aria-label={`Installing update ${version}`}
 				aria-valuemin={0}
 				aria-valuemax={100}
-				aria-valuenow={
-					phase === 'downloading' && progress === null
-						? undefined
-						: filled
-				}
+				aria-valuenow={value ?? undefined}
 				aria-valuetext={label}
-				style={{ '--update-progress': `${filled}%` } as CSSProperties}
+				style={
+					{ '--update-progress': `${value ?? 0}%` } as CSSProperties
+				}
 				className={`${className} ${PILL} update-pill-progress w-40 border-(--accent)/45`}
 			>
 				<span className={LABEL}>{label}</span>
@@ -47,6 +46,7 @@ export function UpdatePill({
 		<button
 			type="button"
 			onClick={onInstall}
+			disabled={checking}
 			title={
 				currentVersion
 					? `Installed version v${currentVersion}. Download, install and restart KesVio.`
@@ -60,9 +60,11 @@ export function UpdatePill({
 		>
 			<Download size={13} aria-hidden="true" className="shrink-0" />
 			<span className={LABEL}>
-				{failed
-					? `Retry update ${version}`
-					: `Update ${version} available`}
+				{checking
+					? 'Checking updates…'
+					: failed
+						? `Retry update ${version}`
+						: `Update ${version} available`}
 			</span>
 		</button>
 	)

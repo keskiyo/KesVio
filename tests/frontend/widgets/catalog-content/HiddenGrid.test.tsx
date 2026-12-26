@@ -1,5 +1,6 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { HiddenGrid } from '../../../../src/widgets/catalog-content/ui/HiddenGrid'
 import type { AppInfo } from '../../../../src/entities/app'
@@ -63,6 +64,272 @@ function props(apps: AppInfo[]) {
 }
 
 describe('HiddenGrid', () => {
+	it('describes the next 48 records rather than promising every hidden record', async () => {
+		const apps = Array.from({ length: 200 }, (_, index) =>
+			hidden(`item-${index}`, `Item ${index}`),
+		)
+		render(<HiddenGrid {...props(apps)} />)
+		expect(screen.getAllByRole('article')).toHaveLength(48)
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Show 48 more' }),
+		)
+		expect(screen.getAllByRole('article')).toHaveLength(96)
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Show 48 more' }),
+		)
+		expect(screen.getAllByRole('article')).toHaveLength(144)
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Show 48 more' }),
+		)
+		expect(screen.getAllByRole('article')).toHaveLength(192)
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Show 8 more' }),
+		)
+		expect(screen.getAllByRole('article')).toHaveLength(200)
+		expect(
+			screen.queryByRole('button', { name: /Show .* more/ }),
+		).toBeNull()
+	})
+	it('calls a saved-filter subset matches even without a text query', async () => {
+		const view = props([hidden('a', 'Alpha'), hidden('b', 'Beta')])
+		const { rerender } = render(<HiddenGrid {...view} hasSavedFilter />)
+		await userEvent.click(
+			screen.getByRole('button', {
+				name: 'Restore matches (2) to catalog',
+			}),
+		)
+		const dialog = screen.getByRole('alertdialog')
+		expect(dialog).toHaveTextContent('Restore 2 matching apps?')
+		rerender(
+			<HiddenGrid
+				{...view}
+				apps={[hidden('b', 'Beta'), hidden('c', 'Charlie')]}
+			/>,
+		)
+		expect(dialog).toHaveTextContent('Restore 1 matching app?')
+		expect(dialog).not.toHaveTextContent('Charlie')
+		await userEvent.click(
+			within(dialog).getByRole('button', { name: 'Restore matches' }),
+		)
+		expect(view.onRestoreAll).toHaveBeenCalledExactlyOnceWith(['b'])
+	})
+	it('places the bulk restore action in the heading with the exact current scope', () => {
+		const view = props([hidden('a', 'Alpha'), hidden('b', 'Beta')])
+		const { rerender } = render(<HiddenGrid {...view} />)
+		const heading = screen.getByRole('heading', { name: 'Hidden' })
+		const header = heading.closest('header') as HTMLElement
+		expect(
+			within(header).getByText(
+				'Applications removed from your main catalog.',
+			),
+		).toHaveClass('mt-0')
+		expect(
+			within(header).getByRole('button', {
+				name: 'Restore all 2 apps to catalog',
+			}),
+		).toBeVisible()
+		expect(
+			within(header).getByRole('button', {
+				name: 'Restore all 2 apps to catalog',
+			}),
+		).toHaveAttribute('title', 'Restore all 2 apps to catalog')
+		rerender(<HiddenGrid {...view} hasQuery />)
+		expect(
+			within(header).getByRole('button', {
+				name: 'Restore matches (2) to catalog',
+			}),
+		).toBeVisible()
+		expect(
+			within(header).getByRole('button', {
+				name: 'Restore matches (2) to catalog',
+			}),
+		).toHaveAttribute('title', 'Restore matches (2) to catalog')
+	})
+	it('restores all confirmed matches beyond the first visible batch', async () => {
+		const apps = Array.from({ length: 60 }, (_, i) =>
+			hidden(
+				String(i).padStart(3, '0'),
+				`Match ${String(i).padStart(3, '0')}`,
+			),
+		)
+		const view = props(apps)
+		render(<HiddenGrid {...view} hasQuery />)
+		expect(screen.getAllByRole('article')).toHaveLength(48)
+		await userEvent.click(
+			screen.getByRole('button', {
+				name: 'Restore matches (60) to catalog',
+			}),
+		)
+		await userEvent.click(
+			within(screen.getByRole('alertdialog')).getByRole('button', {
+				name: 'Restore matches',
+			}),
+		)
+		expect(view.onRestoreAll).toHaveBeenCalledExactlyOnceWith(
+			apps.map(app => app.id),
+		)
+	})
+	it('reviews only matching apps and never includes new matches after confirmation opens', async () => {
+		const view = props([hidden('a', 'Alpha'), hidden('b', 'Beta')])
+		const { rerender } = render(<HiddenGrid {...view} hasQuery />)
+		await userEvent.click(
+			screen.getByRole('button', {
+				name: 'Restore matches (2) to catalog',
+			}),
+		)
+		const dialog = screen.getByRole('alertdialog')
+		expect(dialog).toHaveTextContent('Restore 2 matching apps?')
+		expect(dialog).toHaveTextContent('Alpha, Beta')
+		rerender(
+			<HiddenGrid
+				{...view}
+				hasQuery
+				apps={[hidden('b', 'Beta'), hidden('c', 'Charlie')]}
+			/>,
+		)
+		expect(dialog).not.toHaveTextContent('Charlie')
+		expect(dialog).toHaveTextContent('Restore 1 matching app?')
+		await userEvent.click(
+			within(dialog).getByRole('button', { name: 'Restore matches' }),
+		)
+		expect(view.onRestoreAll).toHaveBeenCalledExactlyOnceWith(['b'])
+	})
+
+	it('does not restore anything if every reviewed match has disappeared', async () => {
+		const view = props([hidden('a', 'Alpha'), hidden('b', 'Beta')])
+		const { rerender } = render(<HiddenGrid {...view} hasQuery />)
+		await userEvent.click(
+			screen.getByRole('button', {
+				name: 'Restore matches (2) to catalog',
+			}),
+		)
+		rerender(
+			<HiddenGrid {...view} hasQuery apps={[hidden('c', 'Charlie')]} />,
+		)
+		const dialog = screen.getByRole('alertdialog')
+		expect(dialog).toHaveTextContent('No reviewed apps remain')
+		expect(
+			within(dialog).getByRole('button', { name: 'Restore matches' }),
+		).toBeDisabled()
+		await userEvent.click(
+			within(dialog).getByRole('button', { name: 'Cancel' }),
+		)
+		expect(view.onRestoreAll).not.toHaveBeenCalled()
+	})
+
+	it('returns keyboard focus to the heading after restoring the final hidden app', async () => {
+		const view = props([hidden('a', 'Alpha')])
+		const { rerender } = render(<HiddenGrid {...view} />)
+		view.onRestore.mockImplementation(() =>
+			rerender(<HiddenGrid {...view} apps={[]} />),
+		)
+		screen.getByRole('button', { name: 'Restore Alpha to catalog' }).focus()
+		await userEvent.keyboard('{Enter}')
+		await waitFor(() =>
+			expect(
+				screen.getByRole('heading', { name: 'Hidden' }),
+			).toHaveFocus(),
+		)
+	})
+
+	it('returns keyboard focus when bulk restore removes all hidden apps', async () => {
+		const view = props([hidden('a', 'Alpha'), hidden('b', 'Beta')])
+		const { rerender } = render(<HiddenGrid {...view} />)
+		view.onRestoreAll.mockImplementation(() =>
+			rerender(<HiddenGrid {...view} apps={[]} />),
+		)
+		screen
+			.getByRole('button', { name: 'Restore all 2 apps to catalog' })
+			.focus()
+		await userEvent.keyboard('{Enter}')
+		within(screen.getByRole('alertdialog'))
+			.getByRole('button', { name: 'Restore all' })
+			.focus()
+		await userEvent.keyboard('{Enter}')
+		await waitFor(() =>
+			expect(
+				screen.getByRole('heading', { name: 'Hidden' }),
+			).toHaveFocus(),
+		)
+	})
+	it('keeps focus beside a restored row after revealing more than one batch', async () => {
+		const apps = Array.from({ length: 100 }, (_, i) =>
+			hidden(
+				String(i).padStart(3, '0'),
+				'Tool ' + String(i).padStart(3, '0'),
+			),
+		)
+		function Harness() {
+			const [remaining, setRemaining] = useState(apps)
+			return (
+				<HiddenGrid
+					{...props(remaining)}
+					onRestore={id =>
+						setRemaining(previous =>
+							previous.filter(app => app.id !== id),
+						)
+					}
+				/>
+			)
+		}
+		render(<Harness />)
+		const more = screen.getByRole('button', { name: 'Show 48 more' })
+		more.focus()
+		await userEvent.keyboard('{Enter}')
+		expect(screen.getAllByRole('article')).toHaveLength(96)
+		const restore = screen.getByRole('button', {
+			name: 'Restore Tool 070 to catalog',
+		})
+		restore.focus()
+		await userEvent.keyboard('{Enter}')
+		expect(
+			screen.queryByRole('button', { name: 'Launch Tool 070' }),
+		).not.toBeInTheDocument()
+		expect(screen.getAllByRole('article')).toHaveLength(96)
+		await waitFor(() =>
+			expect(
+				screen.getByRole('button', { name: 'Launch Tool 071' }),
+			).toHaveFocus(),
+		)
+	})
+
+	it('mounts a bounded page, makes the next batch reachable and restores the entire catalog', async () => {
+		const apps = Array.from({ length: 60 }, (_, i) =>
+			hidden(
+				String(i).padStart(3, '0'),
+				'Tool ' + String(i).padStart(3, '0'),
+			),
+		)
+		const hiddenProps = props(apps)
+		render(<HiddenGrid {...hiddenProps} />)
+		expect(screen.getAllByRole('article')).toHaveLength(48)
+		expect(
+			screen.getByRole('heading', { name: 'Hidden' }).closest('header'),
+		).toHaveTextContent('60 apps')
+		const more = screen.getByRole('button', { name: 'Show 12 more' })
+		more.focus()
+		await userEvent.keyboard('{Enter}')
+		expect(screen.getAllByRole('article')).toHaveLength(60)
+		await waitFor(() =>
+			expect(
+				screen.getByRole('button', { name: 'Launch Tool 048' }),
+			).toHaveFocus(),
+		)
+		await userEvent.click(
+			screen.getByRole('button', {
+				name: 'Restore all 60 apps to catalog',
+			}),
+		)
+		await userEvent.click(
+			within(screen.getByRole('alertdialog')).getByRole('button', {
+				name: 'Restore all',
+			}),
+		)
+		expect(hiddenProps.onRestoreAll).toHaveBeenCalledWith(
+			apps.map(app => app.id),
+		)
+	})
+
 	it('titles the view, counts what it shows and explains it', () => {
 		render(
 			<HiddenGrid

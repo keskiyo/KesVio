@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { StrictMode, useLayoutEffect, useRef, type RefObject } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { useModalDialog } from '../../../src/shared/hooks/useModalDialog'
 
@@ -56,6 +56,40 @@ function Harness({
 }
 
 describe('useModalDialog', () => {
+	it('keeps nested StrictMode dialog openers distinct', () => {
+		render(<button type="button">Root opener</button>)
+		const root = screen.getByRole('button', { name: 'Root opener' })
+		root.focus()
+		const outer = render(
+			<StrictMode>
+				<Harness />
+			</StrictMode>,
+		)
+		const opener = screen.getByRole('button', { name: 'First' })
+		opener.focus()
+		const inner = render(
+			<StrictMode>
+				<Harness />
+			</StrictMode>,
+		)
+		inner.unmount()
+		expect(opener).toHaveFocus()
+		outer.unmount()
+		expect(root).toHaveFocus()
+	})
+	it('restores the original opener after the StrictMode effect replay', () => {
+		render(<button type="button">Opener</button>)
+		const opener = screen.getByRole('button', { name: 'Opener' })
+		opener.focus()
+		const view = render(
+			<StrictMode>
+				<Harness />
+			</StrictMode>,
+		)
+		expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus()
+		view.unmount()
+		expect(opener).toHaveFocus()
+	})
 	it('sets initial focus before the first modal paint', () => {
 		let focused: Element | null = null
 		function Probe() {
@@ -148,6 +182,16 @@ describe('useModalDialog', () => {
 		expect(
 			page.getByRole('button', { name: 'Scan for apps' }),
 		).toHaveFocus()
+	})
+
+	it('leaves Escape to the IME until composition is complete', () => {
+		const onDismiss = vi.fn()
+		render(<Harness onDismiss={onDismiss} />)
+		const close = screen.getByRole('button', { name: 'Close' })
+		fireEvent.keyDown(close, { key: 'Escape', isComposing: true })
+		expect(onDismiss).not.toHaveBeenCalled()
+		fireEvent.keyDown(close, { key: 'Escape' })
+		expect(onDismiss).toHaveBeenCalledOnce()
 	})
 
 	it('dismisses on Escape only while the dialog allows it', () => {

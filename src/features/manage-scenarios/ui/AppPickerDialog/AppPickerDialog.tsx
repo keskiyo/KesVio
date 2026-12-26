@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { categoryLabel } from '../../../../entities/category'
 import { useModalDialog } from '../../../../shared/hooks/useModalDialog'
+import { countLabel } from '../../../../shared/lib/countLabel'
 import { useProgressiveList } from '../../../../shared/hooks/useProgressiveList'
 import type { AppPickerDialogProps } from '../../types'
 import { AppPickerHeader } from './AppPickerHeader'
@@ -26,11 +27,15 @@ export function AppPickerDialog({
 	const inputRef = useRef<HTMLInputElement>(null)
 	const [query, setQuery] = useState('')
 	const selection = useAppPickerSelection()
-	useModalDialog({ ref: dialogRef, initialFocusRef: inputRef })
+	useModalDialog({
+		ref: dialogRef,
+		initialFocusRef: inputRef,
+		onDismiss: onClose,
+	})
 
 	const label = `Add an app to the ${list} list of ${scenarioName}`
 	const results = usePickerResults(apps, categories, query)
-	const rows = useProgressiveList(results)
+	const rows = useProgressiveList(results, -1, query)
 	const count = selection.selected.length
 
 	return createPortal(
@@ -45,11 +50,6 @@ export function AppPickerDialog({
 				role="dialog"
 				aria-modal="true"
 				aria-label={label}
-				onKeyDown={event => {
-					if (event.key !== 'Escape') return
-					event.preventDefault()
-					onClose()
-				}}
 				className="motion-panel flex h-[min(34rem,calc(100vh-2rem))] w-[min(36rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-(--border-neutral) bg-(--surface-panel) shadow-(--shadow-palette)"
 			>
 				<AppPickerHeader
@@ -103,7 +103,7 @@ export function AppPickerDialog({
 								onClick={rows.revealMore}
 								className="w-full rounded-lg border border-(--border-neutral) bg-(--surface-inset) px-3 py-2 text-xs font-medium text-(--text-primary) hover:bg-(--surface-raised) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent-strong)"
 							>
-								Show {rows.remaining} more
+								Show {rows.nextBatchCount} more
 							</button>
 						</li>
 					)}
@@ -113,7 +113,7 @@ export function AppPickerDialog({
 						aria-live="polite"
 						className="text-xs text-(--text-muted)"
 					>
-						{count} selected of {results.length}
+						{count} selected · {countLabel(results.length, 'match')}
 					</p>
 					<div className="flex shrink-0 gap-2">
 						<button

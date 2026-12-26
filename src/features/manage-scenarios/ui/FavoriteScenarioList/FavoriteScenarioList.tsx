@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { sortScenariosByNewest } from '../../../../entities/scenario'
 import { SectionHeading } from '../../../../shared/ui/SectionHeading'
 import { FavoriteScenarioCard } from './FavoriteScenarioCard'
@@ -34,7 +34,7 @@ export function FavoriteScenarioList({
 				title="Scenarios"
 				titleId="favorite-scenarios-title"
 			/>
-			<ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] items-start gap-2 sm:grid-cols-[repeat(auto-fill,minmax(18rem,20rem))]">
+			<ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] items-start gap-2 sm:grid-cols-[repeat(auto-fill,minmax(18rem,20rem))]">
 				{sortScenariosByNewest(scenarios).map(scenario => (
 					<FavoriteScenarioCard
 						key={scenario.id}

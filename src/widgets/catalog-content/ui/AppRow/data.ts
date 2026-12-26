@@ -7,7 +7,7 @@ export const APP_ROW_GRID =
 	'grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-2.5'
 
 export const ROW_CHIP =
-	'inline-flex max-w-full items-center truncate rounded-md border border-(--border-neutral) bg-(--surface-inset) px-1.5 py-px text-[0.6875rem] leading-4 font-medium text-(--text-muted)'
+	'inline-block max-w-full truncate rounded-md border border-(--border-neutral) bg-(--surface-inset) px-1.5 py-px text-[0.6875rem] leading-4 font-medium text-(--text-muted)'
 
 export function rowMenuButtonClass(menuOpen: boolean): string {
 	return `${ROW_MENU_BUTTON} ${menuOpen ? 'border-(--border-neutral) bg-(--surface-inset) text-(--text-primary) opacity-100' : 'border-transparent opacity-60'}`

@@ -1,7 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { ScenarioRunDialog } from '../../../../src/features/manage-scenarios'
+import { ScenarioRunDialog } from '../../../../src/features/manage-scenarios/ui/ScenarioRunDialog/ScenarioRunDialog'
 import type { AppInfo } from '../../../../src/entities/app'
 import type { Scenario } from '../../../../src/entities/scenario'
 
@@ -76,6 +76,39 @@ function renderDialog(
 }
 
 describe('ScenarioRunDialog', () => {
+	it('activates the focused native Run button with Space exactly once', async () => {
+		const { onRun } = renderDialog()
+		await userEvent.keyboard('{ArrowDown}')
+		const run = screen.getByRole('button', { name: 'Run Gaming' })
+		expect(run).toHaveFocus()
+		await userEvent.keyboard(' ')
+		expect(onRun).toHaveBeenCalledExactlyOnceWith('gaming')
+		expect(run).toHaveFocus()
+		expect(fireEvent.keyDown(run, { key: 'Enter', repeat: true })).toBe(
+			false,
+		)
+		expect(onRun).toHaveBeenCalledTimes(1)
+	})
+	it('leaves native sort navigation and IME Escape alone', () => {
+		const { onClose } = renderDialog()
+		const sort = screen.getByRole('combobox', { name: 'Sort scenarios' })
+		sort.focus()
+		expect(fireEvent.keyDown(sort, { key: 'ArrowDown' })).toBe(true)
+		expect(sort).toHaveFocus()
+		const search = screen.getByRole('searchbox', {
+			name: 'Search scenarios',
+		})
+		search.focus()
+		expect(
+			fireEvent.keyDown(search, { key: 'ArrowDown', isComposing: true }),
+		).toBe(true)
+		expect(search).toHaveFocus()
+		fireEvent.keyDown(search, { key: 'Escape', isComposing: true })
+		expect(onClose).not.toHaveBeenCalled()
+		fireEvent.keyDown(search, { key: 'Escape' })
+		expect(onClose).toHaveBeenCalledOnce()
+	})
+
 	it('focuses one creation action in the empty launcher', async () => {
 		const { onCreateScenario } = renderDialog({ scenarios: [] })
 		const action = screen.getByRole('button', { name: 'New scenario' })

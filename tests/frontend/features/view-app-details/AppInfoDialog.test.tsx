@@ -152,7 +152,7 @@ describe('AppInfoDialog', () => {
 		const { getAppDetails } = renderDialog()
 
 		await screen.findByText('Application')
-		expect(getAppDetails).toHaveBeenCalledWith(app.id)
+		expect(getAppDetails).toHaveBeenCalledWith(app.id, `|${app.id}`)
 		await user.click(
 			screen.getByRole('button', { name: 'Additional information' }),
 		)
@@ -206,7 +206,7 @@ describe('AppInfoDialog', () => {
 
 		await user.click(screen.getByRole('button', { name: 'Measure folder' }))
 
-		expect(measureAppFolder).toHaveBeenCalledWith(app.id)
+		expect(measureAppFolder).toHaveBeenCalledWith(app.id, `|${app.id}`)
 		expect(await screen.findByText('3 MB in 12 files')).toBeVisible()
 	})
 
@@ -241,20 +241,54 @@ describe('AppInfoDialog', () => {
 		expect(screen.queryByText('private path')).not.toBeInTheDocument()
 	})
 
-	it('uses matched MSIX package metadata for installation status', async () => {
-		const user = userEvent.setup()
-		renderDialog({ app: msixApp, details: msixDetails })
+	it.each([null, true] as const)(
+		'reports a checked MSIX location separately from the known package path (%s)',
+		async installLocationExists => {
+			const user = userEvent.setup()
+			renderDialog({
+				app: msixApp,
+				details: { ...msixDetails, installLocationExists },
+			})
+			expect(screen.getByText(msixApp.installLocation!)).toBeVisible()
+			const expected =
+				installLocationExists === true ? 'Yes' : 'Not available'
+			const status = await screen.findByRole('heading', {
+				name: 'Status',
+			})
+			const label = within(status.closest('section')!).getByText(
+				'Install location found',
+			)
+			await within(status.closest('section')!).findAllByText(expected)
+			expect(label.nextElementSibling).toHaveTextContent(expected)
+			const additional = screen.getByRole('button', {
+				name: 'Additional information',
+			})
+			await user.click(additional)
+			const additionalLabel = within(
+				additional.closest('section')!,
+			).getByText('Install location found')
+			expect(additionalLabel.nextElementSibling).toHaveTextContent(
+				expected,
+			)
+		},
+	)
 
+	it('does not present a missing MSIX installation directory as found', async () => {
+		const user = userEvent.setup()
+		renderDialog({
+			app: msixApp,
+			details: { ...msixDetails, installLocationExists: false },
+		})
 		const status = await screen.findByRole('heading', { name: 'Status' })
-		const card = status.closest('section')
-		expect(card).not.toBeNull()
-		expect(within(card!).getByText('Yes')).toBeVisible()
+		expect(
+			await within(status.closest('section')!).findByText('No'),
+		).toBeVisible()
 		const additional = screen.getByRole('button', {
 			name: 'Additional information',
 		})
 		await user.click(additional)
 		expect(
-			within(additional.closest('section')!).getByText('Yes'),
+			within(additional.closest('section')!).getByText('No'),
 		).toBeVisible()
 	})
 

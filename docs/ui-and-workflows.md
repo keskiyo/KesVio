@@ -59,7 +59,7 @@ available. Returning restores the scroll position for that visit. Scan
 progress is shown below the search field or beside the title in the compact
 toolbar. More, Settings, Scenarios, Catalog Health and Backup & Restore have
 a compact toolbar whose search button opens the full catalog and selects the
-query. The catalog and its app lists keep the search field in view.
+query. The catalog and its app lists keep the search field in view. At wide desktop widths (1280 px and up, fine pointer), secondary views center the search and refresh controls together. All Apps and medium desktop widths keep a stable left-aligned layout with space for status. Applying or clearing a filter and showing the Top action do not change the search geometry within a view.
 
 Search results are grouped in category order. The **Enter** row above the results
 shows the full name of the highest-ranked launch target once ranking has caught
@@ -105,6 +105,15 @@ Details and the reasons behind each row live in the sections below:
 for modal layering.
 
 ## Scenario editor lists
+
+Category and scenario names use `src/shared/ui/InlineNameEditor.tsx`. Enter
+saves and Escape cancels outside IME composition. A rejected name keeps the
+editor open, returns focus to the input and announces the error. Each caller
+supplies its own labels and validation.
+
+Launch and close tiles share the icon, label and removal control in
+`src/features/manage-scenarios/ui/ScenarioTileContent.tsx`. The surrounding
+tiles own their list-specific interactions.
 
 A scenario's launch and close lists keep one row of tiles on screen and hold the
 rest behind a count and a control that opens them. Which tiles fit is read from
@@ -169,6 +178,8 @@ Manual placement into Installers & Docs records the specific installer or docume
 
 ## Category presentation
 
+Lists using favorites-first sorting keep favorites before other records and compare names with a reusable default-locale Intl.Collator, sensitivity base and unchanged non-numeric ordering. Equal entries retain encounter order; sorting returns a new array without mutating its input and preserves original application object references.
+
 The All Apps publisher group treats Mozilla, Mozilla Corporation and Mozilla
 Foundation as one publisher. Installed Firefox, private browsing and portable
 Firefox stay separate launch targets within the Browsers group. When display
@@ -207,29 +218,31 @@ shape against the shell.
 ## Catalog Health and Settings
 
 In narrow windows the toolbar supplies the visible Settings title. The page
-heading remains available to screen readers. Below 640 px the four section
-links form two rows of two. Settings opts out of browser scroll anchoring so
+heading remains available to screen readers. Settings opts out of browser scroll anchoring so
 loading startup preferences cannot shift a position restored by Back.
 
-Settings provides keyboard-accessible section links for general settings,
-shortcuts, catalog discovery and available maintenance actions. Shortcut rows
+Shortcut rows
 pair each action with its keys while retaining recording and conflict feedback.
+Force rescans configured sources; the Reset confirmation explains that it clears cached apps and icons before rescanning. The source-health
+details switch from a table to labelled rows when their own panel becomes
+narrow, not merely when the whole window is narrow. Catalog sources and Last scan stay stacked below 58 rem of content width, and source-status tiles use two columns only when their own content has room.
 
 Additional scan folders and exclusions accept typed paths through **Add** or
 Enter. Both trim surrounding whitespace, reject blank values and remain
-disabled while settings are saving. Held Enter and IME composition do not
-submit the editor.
+disabled while settings are saving, as do folder removal controls and open
+removal confirmations. Cancel remains available. Held Enter and IME composition
+do not submit the editor.
 Long saved paths truncate inside a zero-minimum-width grid cell, retaining
 their full value in a tooltip; input and browse/add controls stay inside the
 panel. Scenario drive selectors also shrink to their card width when an
 option has a long volume label.
 
-Settings is one page with section links for General, Keyboard shortcuts, Catalog,
-and Maintenance when maintenance actions are available. General separates
-appearance, startup and window behavior, system links, and updates. Keyboard
-shortcuts has its own section; Catalog owns Application discovery. Unclassified
-records follow when present. Section navigation scrolls only the catalog
-viewport, with smooth motion unless reduced motion is requested.
+Settings is one scrollable page without redundant section links. General separates
+appearance, startup and window behavior, system links, and updates. GitHub and
+Telegram are compact project links. Keyboard shortcuts has its own section;
+Catalog owns fixed-drive scanning, folders, maintenance and secondary browser
+cache actions. Maintenance rows wrap their action group below the description when both would otherwise crowd the same line. Unclassified records follow when present. Configure scan folders
+from missing-app recovery focuses Catalog and scrolls only its viewport.
 The window shell stays pinned during focus changes and when controls are
 scrolled into view.
 
@@ -264,17 +277,18 @@ the tray icon's tooltip shows the active shortcut when KesVio is idle. Search,
 Quick launcher and Scenario launcher remain fixed at **Ctrl+F**, **Ctrl+K** and
 **Ctrl+Shift+K**.
 
-**Catalog Health** lives under More. Its summary owns the primary **Refresh catalog** action plus Applications, Sources, Last scan, and Duration. Catalog sources show a compact labelled list at narrow widths and a table at wider widths; Source details opens automatically when a source needs attention. Last scan owns added, updated, removed, duration, and optional technical detail without repeating the total application count.
+**Catalog Health** lives under More. Its summary owns the primary **Refresh catalog** action plus Applications, Sources, Last scan, and Duration. Catalog sources show a compact labelled list at narrow widths and a table at wider widths; Source details names the number needing attention (or the number of sources). It opens automatically on the first source needing attention, stays open through scanning and recovery, and a deliberate collapse remains collapsed. Long source labels wrap. Last scan owns added, updated, removed, duration, and optional technical detail without repeating the total application count.
 
 Scan changes lists the names added, updated and removed by the latest catalog
-delta, bounded to 100 entries. An unavailable baseline is reported rather than
+delta, bounded to 100 entries. Each added, updated or removed group names its listed count and previews five rows, with a disclosure to show all listed entries without inventing a total. If a focused disclosure disappears after a scan, focus falls back to its group heading (or the section), rather than moving to the top of the window. An unavailable baseline is reported rather than
 inventing names. Added and updated entries that still exist open their exact
 application information by catalog id. **Show in catalog** opens the same record
 in its owning view and focuses its card or row, revealing a collapsed category,
 publisher group or version list as needed. This clears the current search and
 active filter selection while preserving the saved filter. Removed or no longer
 available entries remain text. These are catalog changes, not proof of software
-installation.
+installation. Diagnostics preview and export show nearby live progress and
+completion/error feedback without moving focus or changing log redaction.
 Applications on disconnected tracked volumes remain visible with a disabled
 launch control. A fully disconnected drive category shows one status beside its
 heading; elsewhere an unavailable app keeps its own status label. The existing-window
@@ -294,7 +308,9 @@ non-empty publisher into a tile. When a shared product name identifies a main
 application, the tile uses that name; otherwise it uses the publisher, with
 Battle.net identified as the Blizzard launcher. Opening the tile shows the
 original cards and their actions in a scrollable dialog; identical names also
-show their filenames. Escape and clicking outside close the dialog.
+show their filenames. Long publisher lists reveal the next batch either through
+scrolling or a keyboard-accessible Show more control that focuses the first
+newly revealed actionable card. Escape and clicking outside close the dialog.
 When a card menu is open inside a group, the first Escape closes only that
 menu and restores its trigger; the next Escape closes the group. A menu behind
 a newer modal cannot consume that modal's Escape.
@@ -331,25 +347,27 @@ view shows: hidden records, installers and auxiliary tools stay out, while an
 entry already stored in a scenario still resolves against the whole catalog so
 it keeps its name and icon. The Scenarios page loads the icons of everything the
 picker can offer, after the apps its scenarios already hold, so a window opened
-straight on Scenarios does not show the picker on fallback glyphs. If an older release changed an application's
-preference identity during an update, the saved snapshot restores the entry by
-exact name only when the current catalog has one unambiguous match. Candidates
-are ordered by name, case-insensitively
+straight on Scenarios does not show the picker on fallback glyphs. When a
+catalog update changes an application's preference identity, only a verified
+identity alias or catalog rekey can reconnect the entry. A saved name and icon
+remain visible for an unavailable entry; even an unambiguous name match cannot
+implicitly select a different launch or close target. Candidates are ordered by
+name, case-insensitively
 and with digits compared as numbers, until a query replaces that order with
 relevance ranking; a query that names a category also brings in the applications
 of that category, after the entries the query matched by name. Rows arrive a
 batch at a time — revealed by scrolling to the end of the list or by a control
-that names how many are left — and skip layout and paint off-screen through the
-same `content-visibility` mechanism the catalog cards use; the footer counts the
-whole result set, not the rendered batch.
+that names the size of the next batch — and skip layout and paint off-screen through the
+same `content-visibility` mechanism the catalog cards use; the footer states
+total selected applications separately from the whole current search result
+count, not the rendered batch. Selections persist as the query changes.
 Applications the list
 already holds are not offered, and an application held by the opposite list of
 the same scenario is shown locked with the reason rather than accepted and
 rejected afterwards. Confirming adds the whole set in one step; every close
 target that carries a risk warning still costs its own separate confirmation,
-and declining one leaves the rest of the set intact. Deleting a scenario is
-confirmed in its own dialog, since the delete control sits beside rename and the
-configuration it removes cannot be recovered.
+and declining one leaves the rest of the set intact. Each risky close target has its own existing modal confirmation with Cancel initially focused; after the last warning focus returns to the original Close Add control. Deleting a scenario is
+confirmed in its own dialog because the delete control sits beside rename. The deletion can be undone through the current session's undo transaction while it is still available.
 
 ## Destructive confirmations and focus
 
@@ -367,11 +385,16 @@ Escape nor a click on the backdrop discards it, so a confirmation cannot be lost
 to a stray keystroke while it is being read. Cancel takes focus on open, which
 keeps the keyboard exit one keystroke away, and focus returns to the control that
 opened the dialog. Long descriptions and optional detail scroll inside the
-dialog while Cancel and the confirmation button remain visible.
+dialog while Cancel and the confirmation button remain visible. ConfirmDialog,
+installer confirmation and scenario close warnings link the visible warning
+with aria-describedby; native Narrator behavior still needs separate validation.
 
 Returning focus is not specific to confirmations: every dialog hands it back to
 the control that opened it, so closing one never drops the keyboard at the top
-of the catalog. The application information dialog goes through the same shared
+of the catalog. When an opener disappears while a parent dialog survives (such
+as deleting a saved filter from the picker), focus stays in the topmost modal:
+a reachable matching control or the first reachable control is used before
+the page fallback. Deleting the last saved filter keeps the picker open with its creation action; closing it restores focus to **Filters**. The application information dialog goes through the same shared
 modal lifecycle as the rest, and a regression test opens it from a control and
 asserts the control has focus again after it closes. The navigation drawer restores focus to its
 menu button explicitly, because the burger outlives the panel. A card or row menu action that
@@ -404,10 +427,9 @@ The **Go to All Apps** brand button sits after Back in the title bar, followed b
 the running version. The update pill replaces the version in the same position,
 with the installed version in its tooltip. Clicking it installs the update
 and shows progress ([Desktop operations](desktop-operations.md) owns the update
-flow). **Top** appears after scrolling and returns the viewport to the
+flow). The arrow-and-text **Top** action appears once the viewport has scrolled past 200 px. In the catalog toolbar it uses a reserved slot beside refresh on desktop and at the right of the existing status row on narrow windows; on narrow utility pages it appears inline before the search shortcut. It returns the viewport to the
 start. Keyboard activation transfers focus to the search field or shortcut. Its hover motion
-and smooth scrolling honor reduced motion. The Settings page keeps its
-introduction and section links. More leads with Maintenance after the page title.
+and smooth scrolling honor reduced motion. Settings keeps its introduction and one scrollable layout without section links. More leads with Maintenance after the page title.
 
 In **Unrecognised applications**, long app names wrap so the full name is
 readable and the **Move to** control stays within the card in a narrow window.
@@ -430,6 +452,14 @@ saved-filter application and icon hydration. **Back** in the window title bar
 restores the previous visit and scroll position. A restored More destination
 with an empty history goes to More on Back.
 
+Hidden, Favorites and version-group lists expose rows in 48-item batches,
+with **Show more** and the scroll observer both making the next batch
+reachable. Counts and **Restore all** still include the complete filtered
+catalog. A single restoration or un-favorite does not collapse previously
+revealed rows or remove the next keyboard focus target; larger contractions
+reset paging. Scenario picker query changes and Auxiliary reason selections
+explicitly start a new page sequence.
+
 **Recently added** previews five entries below Catalog. **Show all** expands
 the list in place and **Show fewer** restores the preview. Entries stay grouped
 by the local day they first appeared in the catalog. Consecutive entries from
@@ -439,11 +469,9 @@ while they all fit its card and spends the last slot on a "View all" row only
 once a scenario is left out of the preview. Preview rows start at the top of
 each card. Dates show Today or Yesterday when applicable, and their tooltips
 show the full first-seen date. An empty scenario offers **Set up**, which opens
-and focuses its existing card on the Scenarios page.
+and focuses its existing card on the Scenarios page. Successful new scenario creation clears query and scope filters, preserves ordering, and focuses the created card once it is rendered. Cancel and rename return focus to the appropriate trigger; invalid names keep the editor and its accessible error. Scenario names wrap, including long tokens, while the action row reflows in narrow cards. The Scenarios heading, toolbar, and cards share a content frame. New scenario appears at the right of the heading; at narrow widths the same 48 by 40 px action shows a plus icon, with its tooltip and accessible name.
 
-The Backup & Restore page states the preferences included in the JSON file,
-then separates **Create backup** from **Recover settings**. Recovery groups a
-validated file import with the rotating local copy. Local recovery reports
+The Backup & Restore page puts **Create backup** and **Recover settings** before the detailed contents in reading order, with a settings-only note and explicit exclusions beside recovery. At 48 rem of actual content width or more, the contents card sits below Create backup on the left and Recover settings spans both rows on the right; smaller content stacks in reading order. Recovery groups a validated file import with the rotating local copy. Reading the file is visible near the chooser; only the latest import/restore intent controls the confirmation. Export and recovery retain separate nearby progress, error, success and recovery-warning feedback. The hidden file input is not a second tab stop. On confirmation or cancellation focus returns to the enabled recovery trigger, otherwise its heading. Local recovery reports
 only **Available** or **Not available yet** by parsing the existing backup slot
 with the normal preferences reader; it stores no timestamp or extra metadata.
 
@@ -456,13 +484,10 @@ menu is open, so seventy rows do not read as seventy violet outlines.
 **Auxiliary tools**, **Hidden** and **Installers & Docs** keep the title and
 the grid in one frame (`APP_ROW_PAGE`, up to 80 rem) so their left edges meet,
 and the grid fills it with as many 22 rem columns as fit (`APP_ROW_GRID`)
-instead of a fixed narrow column. Each row carries the page's main action in the
-same slot beside ⋮ — **Restore** on Hidden and Auxiliary tools, **Folder** on
+instead of a fixed narrow column. Primary cards align to the tallest card in each logical grid row even when versions are expanded. Each group spans two shared row tracks: an intrinsic primary-card track and an independent older-version branch track. Only following rows move by the tallest open branch in the logical row; opening one group does not change primary-card heights or preceding rows. The inset branch remains intact. Row titles use one line with an ellipsis and an exact full-name tooltip; the launch button retains the full accessible name. Main catalog tiles are unchanged. In the versioned Auxiliary and Installers & Docs lists, primary and older rows keep the actions inline regardless of grouping. At 26 rem or less, row actions hide their text label but keep a centered icon in a minimum 48 px wide button, full tooltip and accessible name; the version count and menu remain visible. Reason badges retain a full tooltip and use ellipsis when constrained. Wider rows keep the icon and text. Hidden has no version groups and retains its compact row treatment. Each row carries the page's main action in the
+same slot beside ⋮ — **Restore** on Hidden, **To catalog** on Auxiliary tools, **Folder** on
 Installers & Docs — and the menu does not repeat it; pressing it keeps keyboard
-focus on the neighbouring row when the row disappears. Hidden puts **Restore
-all** under its description, where Auxiliary tools has its reason filter, when
-more than one app is hidden; it asks first in the shared `ConfirmDialog`, naming
-the apps, and then restores them as one undoable step (`restoreApps`). Versions of
+focus on the neighbouring row when the row disappears; when the final row disappears, focus can return to the view heading. Hidden puts **Restore all** to the right of its heading, or **Restore matches (N)** while searching, when more than one eligible app remains. At narrow widths the same 48 by 40 px action uses a restore icon with its dynamic tooltip and accessible name. The description stays close to the title even with the taller action. The shared `ConfirmDialog` reviews IDs/names from the complete filtered scope, including unrevealed rows; background changes can remove reviewed IDs but never add unreviewed IDs. The confirmed eligible apps return as one undoable step (`restoreApps`). Versions of
 one product (same name without setup wording, architecture or version, and the
 same publisher) fold behind a `+N` toggle with the newest in front
 (`src/entities/app/lib/versionGroups.ts`); the older rows open and close through
@@ -471,17 +496,17 @@ Each version keeps its own action, and collapsing or removing the version
 returns focus to a surviving control in the same group.
 Auxiliary tools label each row with the reason it is a helper (the first
 auxiliary `visibilityReasons` entry) and offer chips that narrow the list to one
-reason, a single select below the `sm` width. Installers & Docs splits into
+reason, a single select below the `sm` width. A selected reason announces the shown count out of the current list. Installers & Docs splits into
 **Installers** and **Documentation** sections whose headings carry an icon, a
 rule and the count; each artifact row names its folder and keeps the full path
 in the tooltip — size and date live in `AppDetails`, which a list may not fetch
 per row — and an installer older than an installed program of the same product
 and publisher says **Installed X is newer**. A hidden or auxiliary card's menu
-offers _App info_, _Open folder_ and _Copy path_ — Restore is on the row, and
+offers _App info_, _Open folder_ and _Copy path_ — Restore or To catalog is on the row, and
 nothing there hides, elevates or uninstalls. "Nothing is hidden" replaces the grid when it is empty. A menu
 opened from a trigger in the right half of the window hangs from the trigger's
 right edge (`floatingMenuPosition`), so a row's ⋮ never gets a panel floating
-off to its side. An artifact row's menu has no _Uninstall_ — Windows cannot do
+off to its side. An artifact row names its primary action **Run installer** or **Open document** for assistive technology while retaining the existing guarded launch behavior. An artifact row's menu has no _Uninstall_ — Windows cannot do
 it for a file that was never installed — and no _Open folder_ either: the row's
 **Folder** button runs the same `openAppFolder` command as the card menu's
 _Open folder_, so the installer can be run or deleted by hand from where it
@@ -504,6 +529,8 @@ present for Windows Start Apps that resolve to a system file
 (`src/entities/app/lib/elevation.ts`). Artifact menus show none of the three.
 App info keeps **Copy report** for sharing the diagnostic details.
 
+A rejected primary preference write keeps explicit category and scenario create/rename forms (and category delete confirmation) open with an actionable error. Rejected scan-folder edits retain the draft unless the user has replaced it; success clears only the submitted draft. Category rename and scenario tile removal restore focus to the appropriate surviving control. Progressive lists announce the next actual batch rather than all remaining cards.
+
 ## Scenario launcher
 
 The tray's **Quick launch…** opens the Quick launch palette. **All scenarios…**
@@ -512,6 +539,16 @@ or remove up to three apps and scenarios, then save them together. Long names
 wrap in the editor. The search focus outline stays within the field in each
 contrast mode. An unavailable pin stays in its slot until the user removes it
 or its target is available again.
+
+Scenario execution resolves a stored durable preference identity, or an exact,
+unambiguous old local catalog alias. A tracked removable application requires
+its volume-anchored preference identity; a remembered name or drive letter is
+not identity evidence. Unverified entries stay unavailable and can be removed or
+reselected. A catalog migration may update a scenario when the previous and
+current records identify the same target. Resolved duplicate targets run once;
+if a launch and close entry resolve to the same target, closing that target is
+blocked and the conflicting row remains visible. The runner rechecks the live
+catalog before each operation and skips targets replaced during a run.
 
 **New scenario** opens the Scenarios page with the name field ready. The action
 is centered when the launcher is empty and sits in the header when there are
@@ -534,8 +571,12 @@ a date and for a name. Filters and ordering share one row at the supported
 minimum window width, which is what bounds how many filters this bar can hold; a
 scenario whose apps no longer resolve is reported on its own row instead, as a
 count beside its list sizes.
-Arrow keys move between the run buttons so Enter runs the scenario that has
-focus, and typing while a row is focused returns to the search field.
+Arrow keys move between the enabled run buttons from search or another run
+button, leaving native sort selection and other controls alone. Enter runs the
+focused scenario, and typing on a run button returns to search. Search and
+inline name editing leave composition keys to the IME.
+
+The scenario launcher loads on first request, with a visible opening status and an explicit error notification on load failure. The quick-launch palette and installer confirmation remain eager. Space and Enter on native focused controls are not redirected to search.
 
 ## Favorites
 
@@ -547,7 +588,7 @@ it spends as little height as possible before the first one. The title carries
 both counts (`4 applications · 2 scenarios`); the two blocks below it have a
 quiet label each instead of a heading with a description. A starred scenario is
 a compact card — a run button, the name, and the icons of the apps it launches —
-narrow enough for two in a row at the 446 px minimum; the name expands the full
+narrow enough for two in a row at the 446 px minimum; a single scenario fills the available narrow row. The name expands the full
 launch and close lists in place. Expanded lists use icon-only 32 px tiles; the
 full app name remains available as a tooltip and accessible name, and unresolved
 apps use a muted dashed tile. Applications keep the tile size chosen under
@@ -560,8 +601,7 @@ touch device keeps both actions visible.
 Opening the window straight into Favorites also loads the icons of the starred
 scenarios' apps, which a start on All Apps used to load as a side effect.
 
-The window reopens on the view that was open when it closed instead of always on
-All Apps (`src/app/model/useRememberedView.ts`); a stored value that is not a
+The window remembers the last supported top-level view rather than always opening All Apps. Category views are deliberately remembered as All Apps (`src/app/model/useRememberedView.ts`); a stored value that is not a
 current view starts on All Apps.
 
 ## Application information
@@ -570,6 +610,9 @@ The application information dialog presents discovery source, effective placemen
 
 Long names, descriptions, versions, and category labels wrap inside the dialog.
 The **Move to** menu also wraps long category labels within its own bounds.
+A known package installation path is not a successful filesystem check:
+**Install location found** displays Yes, No or Not available from the checked
+details. Unknown architecture reads Not available in both the dialog and report.
 
 Beside **Copy report**, an app with a folder to open offers **Measure folder**. The size is never fetched on its own: one press walks the folder once and shows "3 MB in 12 files", or "At least …" when the walk stopped at its bounds ([IPC and data](ipc-and-data.md#ipc)). An answer that arrives after the dialog moved to another app is dropped.
 
@@ -591,16 +634,17 @@ A source is where a record was discovered, with one deliberate widening: the
 `steam` source also matches a record whose derived `platformKind` is `steam`,
 so the Steam client (a Start Menu shortcut) lands in the same filter as the
 games of its library; the editor labels the choice `Steam (client and library
-games)` and explains what a source is. Type a search term to reveal **Filters**
-and create the first preset. With any saved preset the button stays visible
-in the catalog even after clearing search. It opens a bounded list of saved
-presets and **New filter**. An applied preset keeps its pressed state.
+games)` and explains what a source is. **Filters** sits at the right edge of search on catalog
+views, even with no query or presets, as an icon on narrow windows and an icon
+with a label on wider windows. Search has a steady border and one continuous
+focus outline, with no cursor-following glow. The button opens a bounded list of saved presets and
+**New filter**. An applied preset keeps its pressed state in the picker and is identified by the header chip; the trigger stays visually neutral. Deleting the last preset keeps the picker and its creation action available.
 
 Selecting a saved filter opens **All Apps** and closes the filters dialog. The
 header chip edits or clears the active filter. The status shows the match
 count while a filter is applied. In a narrow status row the number stays visible
 and its full label is available on hover and to screen readers. The chip sits in the catalog
-status line next to **Filters** and outside the count's
+status line outside the count's
 live region, and that line reserves the chip's height — 1.75 rem for a mouse,
 44 px under `(pointer: coarse)` — so applying or clearing a filter never changes
 the header height. It used to open a second row and push the catalog down by
@@ -648,7 +692,12 @@ storage fails. Editing is disabled while a scenario is running.
 
 The runner maps `forceClose ?? true` to `close_apps`' optional `allowForce` boolean;
 the client and backend default a missing IPC argument to false. Catalog-id
-resolution, protected-target checks and batch limits are unchanged. Graceful mode
+resolution and batch limits are unchanged. A scenario supplies the witnessed
+ids of every launch attempt to the native close command. If distinct rows
+resolve to the same executable or an overlapping dedicated process scope, the
+close target is refused rather than closing an app just launched. Invalid or
+stale protection evidence refuses the remaining batch; the notice reports
+refused targets. Graceful mode
 never reaches the termination stage or termination implementation; after the wait
 it enumerates matching processes and reports closed, idle or failed targets.
 Force mode retains the existing process identity checks and bounded termination
@@ -693,14 +742,15 @@ and the documentation names is pinned by a test (`the_tray_copy_is_pinned`:
 filter`, `Preview redacted log`, `Export log as XML`)
 are pinned by the tests of the screens that render them.
 
-Modal layering: every dialog, the navigation drawer included, is
-`role="dialog" aria-modal="true"` and runs through `useModalDialog` (initial
+Modal layering: every modal, the navigation drawer included, has `aria-modal="true"` and `role="dialog"` or `role="alertdialog"` and runs through `useModalDialog` (initial
 focus, focus trap, Escape, focus restoration, scroll lock). Only the **topmost**
 modal — the last `aria-modal` element in document order, which is the last one
 opened in the appropriate portal host — traps Tab or answers Escape
-(`shared/lib/modalLayering.ts`). Choosing **New filter** closes the picker.
-The editor traps Shift+Tab and Escape returns focus to **Filters**. Deleting the
-last preset with an empty query returns focus to search. The publisher group and **App info**
+(`shared/lib/modalLayering.ts`). Tab skips disabled, hidden, inert and negative-tab
+controls, and remains on the dialog itself while no controls are available.
+Escape during IME composition is left to the IME. Choosing **New filter** closes
+the picker.
+The editor traps Shift+Tab and Escape returns focus to **Filters**. Deleting the last preset leaves the picker open; closing that picker restores focus to **Filters**. The publisher group and **App info**
 append to the same shell host at the same elevation. App info opens above the
 group, and Escape returns focus to the card menu button. The same rule governs the window-wide
 shortcuts in `src/app/model/useGlobalShortcuts.ts`: while a modal is open,
@@ -722,12 +772,14 @@ receive an explicit `Highlight` outline under `forced-colors: active`, and the
 toggle switch draws its track border and knob in `ButtonText`/`Highlight` so
 its state remains visible without colour. Reduced motion is honoured through
 `motion.css`. Muted and subtle normal text keep at least 4.5:1 contrast on the
-application surfaces. Coarse-pointer devices give application buttons and
-links a minimum 44 by 44 pixel hit area while the custom Windows title bar
+application surfaces; enabled filter counts retain that contrast. Coarse-pointer
+devices give application buttons and links, including controls in body-portalled
+dialogs, a minimum 44 by 44 pixel hit area while the custom Windows title bar
 keeps its compact native-style height. Absolutely positioned overlay controls —
 the card menu and favourite buttons, the scenario tile remove badges, the
 search clear button — keep their own size: they sit on top of content, and
-growing them to 44 pixels covered the app icon on every catalog card. None of this is a WCAG conformance claim: unit tests prove roles,
+growing them to 44 pixels covered the app icon on every catalog card. Scenario
+remove badges remain visible without hover. None of this is a WCAG conformance claim: unit tests prove roles,
 names, focus order and keyboard paths in jsdom; Narrator, forced colours,
 100/150/200 % scaling, the minimum window and long names are checked by hand
 as part of the manual accessibility matrix.

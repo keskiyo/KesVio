@@ -50,7 +50,9 @@ button {
 
 @media (pointer: coarse) {
 	.app-shell button:where(:not(.absolute)),
-	.app-shell a[href]:where(:not(.absolute)) {
+	.app-shell a[href]:where(:not(.absolute)),
+	[aria-modal='true'] button:where(:not(.absolute)),
+	[aria-modal='true'] a[href]:where(:not(.absolute)) {
 		min-width: 44px;
 		min-height: 44px;
 	}

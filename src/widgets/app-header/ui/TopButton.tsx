@@ -17,7 +17,7 @@ export function TopButton({ focusTarget, onScrollToTop }: TopButtonProps) {
 					focusTarget.current?.focus({ preventScroll: true })
 				onScrollToTop()
 			}}
-			className="toolbar-top-button group inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-(--text-secondary) hover:bg-(--surface-raised) hover:text-(--text-primary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent-strong)"
+			className="toolbar-top-button group inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-(--text-secondary) hover:bg-(--surface-raised) hover:text-(--text-primary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent-strong) pointer-coarse:h-11 pointer-coarse:min-w-11"
 		>
 			<ArrowUp
 				size={14}

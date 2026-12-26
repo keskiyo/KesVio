@@ -40,6 +40,39 @@ it('omits global totals outside All Apps but keeps scan and search feedback', ()
 	expect(screen.getByRole('status')).toHaveTextContent('12 matches')
 })
 
+it('centers secondary views consistently, regardless of filter or scroll state', () => {
+	const props = header().props
+	const { rerender } = render(<Header {...props} showCatalogTotal={false} />)
+	const toolbar = screen.getByRole('banner').querySelector('.catalog-toolbar')
+	expect(toolbar).toHaveAttribute('data-center-search', 'true')
+	rerender(<Header {...props} showCatalogTotal={false} isRefreshing />)
+	expect(toolbar).toHaveAttribute('data-center-search', 'true')
+	rerender(<Header {...props} />)
+	expect(toolbar).not.toHaveAttribute('data-center-search')
+	rerender(
+		<Header
+			{...props}
+			showCatalogTotal={false}
+			filterControl={<button>Filters</button>}
+		/>,
+	)
+	expect(toolbar).toHaveAttribute('data-center-search', 'true')
+	const filters = screen.getByRole('button', { name: 'Filters' })
+	expect(
+		screen.getByRole('textbox').closest('.catalog-toolbar-search'),
+	).toContainElement(filters)
+	expect(screen.getByRole('status').parentElement).not.toContainElement(
+		filters,
+	)
+	rerender(
+		<Header
+			{...props}
+			showCatalogTotal={false}
+			activeFilter={{ name: 'Work', onEdit: vi.fn(), onClear: vi.fn() }}
+		/>,
+	)
+	expect(toolbar).toHaveAttribute('data-center-search', 'true')
+})
 function launchingHeader(query: string, bestMatch: string | null) {
 	const searchLaunch = {
 		bestMatch,
@@ -69,8 +102,18 @@ function launchingHeader(query: string, bestMatch: string | null) {
 it('offers a header action to return to the top after scrolling', async () => {
 	const onScrollToTop = vi.fn()
 	const view = header()
-	render(<Header {...view.props} onScrollToTop={onScrollToTop} />)
-	await userEvent.click(screen.getByRole('button', { name: 'Back to top' }))
+	const { rerender } = render(view)
+	const search = screen.getByRole('textbox')
+	const slot = screen
+		.getByRole('banner')
+		.querySelector('.catalog-toolbar-top')
+	expect(slot).toBeEmptyDOMElement()
+	rerender(<Header {...view.props} onScrollToTop={onScrollToTop} />)
+	const top = screen.getByRole('button', { name: 'Back to top' })
+	expect(slot).toContainElement(top)
+	expect(top).toHaveTextContent('Top')
+	expect(screen.getByRole('textbox')).toBe(search)
+	await userEvent.click(top)
 	expect(onScrollToTop).toHaveBeenCalledOnce()
 })
 
@@ -314,11 +357,16 @@ describe('Header', () => {
 		expect(input).toHaveFocus()
 	})
 
-	it('uses the graphite search border treatment', () => {
+	it('uses a steady graphite search border without a cursor-following glow', () => {
 		render(header())
 
 		expect(
 			screen.getByRole('textbox', { name: 'Search applications' }),
 		).toHaveClass('search-input')
+		const field = screen.getByRole('textbox', {
+			name: 'Search applications',
+		})
+		fireEvent.pointerMove(field)
+		expect(field.closest('label')?.querySelector('.spotlight')).toBeNull()
 	})
 })

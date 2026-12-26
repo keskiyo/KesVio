@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { SettingsUpdateControls } from '../../../../src/pages/settings/ui/sections/SettingsUpdateControls'
@@ -21,6 +21,25 @@ function updater(overrides: Partial<UpdaterState> = {}): UpdaterState {
 }
 
 describe('SettingsUpdateControls', () => {
+	it('does not allow a new check while installing', async () => {
+		const state = updater({
+			installing: true,
+			phase: 'downloading',
+			update: { version: '0.6.3' },
+		})
+		render(
+			<SettingsUpdateControls
+				updater={state}
+				onOpenGithub={vi.fn()}
+				onOpenTelegram={vi.fn()}
+			/>,
+		)
+		const button = screen.getByRole('button', { name: 'Check updates' })
+		expect(button).toBeDisabled()
+		await userEvent.click(button)
+		expect(state.checkNow).not.toHaveBeenCalled()
+	})
+
 	it('uses the shared updater and opens project links', async () => {
 		const state = updater()
 		const openGithub = vi.fn().mockResolvedValue(undefined)
@@ -33,6 +52,17 @@ describe('SettingsUpdateControls', () => {
 			/>,
 		)
 
+		const links = screen.getByRole('group', { name: 'Project links' })
+		expect(
+			within(links).getByRole('button', {
+				name: 'Open KesVio on GitHub',
+			}),
+		).toHaveTextContent('GitHub')
+		expect(
+			within(links).getByRole('button', {
+				name: 'Open @keskiyo on Telegram',
+			}),
+		).toHaveTextContent('Telegram')
 		await userEvent.click(
 			screen.getByRole('button', { name: 'Check updates' }),
 		)

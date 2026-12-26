@@ -10,6 +10,7 @@ interface DetailsState {
 export function useAppDetails(
 	appId: string,
 	appsClient: Pick<AppsClient, 'getAppDetails'>,
+	expectedIdentity?: string,
 ) {
 	const [request, setRequest] = useState(0)
 	const [state, setState] = useState<DetailsState>({
@@ -20,8 +21,11 @@ export function useAppDetails(
 	useEffect(() => {
 		let current = true
 		setState({ details: null, isLoading: true, error: null })
-		void appsClient
-			.getAppDetails(appId)
+		const requestDetails =
+			expectedIdentity === undefined
+				? appsClient.getAppDetails(appId)
+				: appsClient.getAppDetails(appId, expectedIdentity)
+		void requestDetails
 			.then(details => {
 				if (current)
 					setState({ details, isLoading: false, error: null })
@@ -37,7 +41,7 @@ export function useAppDetails(
 		return () => {
 			current = false
 		}
-	}, [appId, appsClient, request])
+	}, [appId, appsClient, request, expectedIdentity])
 	const retry = useCallback(() => setRequest(value => value + 1), [])
 	return { ...state, retry }
 }

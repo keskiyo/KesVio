@@ -18,8 +18,25 @@ const publisher = read(
 	'src/features/manage-filters/ui/SavedFilterDialog/PublisherCriteria.tsx',
 )
 const panel = read('src/shared/ui/CollapsiblePanel.tsx')
+const surfaces = read('src/app/styles/surfaces.css')
+const theme = read('src/app/styles/theme.css')
 
 describe('saved filter controls', () => {
+	it('joins the filter to search without changing the standalone search field', () => {
+		expect(surfaces).toMatch(
+			/\.catalog-toolbar-search:has\(> \.saved-filter-trigger\) \.search-input\s*\{[^}]*border-start-end-radius: 0;[^}]*border-end-end-radius: 0;/,
+		)
+	})
+
+	it('uses one continuous focus outline for the joined search control', () => {
+		expect(theme).toMatch(
+			/\.catalog-toolbar-search:has\(> \.saved-filter-trigger\):has\(\s*\.search-input:focus\s*\)\s*\{[^}]*outline: 2px solid/,
+		)
+		expect(theme).toMatch(
+			/\.catalog-toolbar-search:has\(> \.saved-filter-trigger\)\s+\.search-input:focus\s*\{[^}]*outline: none;/,
+		)
+	})
+
 	it('reuses the main search surface and shared destructive action', () => {
 		expect(nameField).toContain('search-input')
 		expect(actions).toContain('DANGER_VARIANT')

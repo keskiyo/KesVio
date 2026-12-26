@@ -30,9 +30,7 @@ export function useTrayScenarios({
 	)
 	useTrayMenuSync(entries, systemClient.setTrayScenarios)
 
-	useEffect(() => {
-		void systemClient.setTrayRunning?.(runningName).catch(() => {})
-	}, [runningName, systemClient])
+	useTrayMenuSync(runningName, systemClient.setTrayRunning)
 
 	useEffect(() => {
 		const listen = systemClient.onTrayScenarioRun

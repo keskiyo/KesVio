@@ -49,6 +49,55 @@ function props(
 }
 
 describe('CategorySection', () => {
+	it('keeps delete confirmation open when preferences cannot be saved', async () => {
+		const onDeleteCategory = vi
+			.fn()
+			.mockReturnValueOnce({ ok: false, error: 'Could not save' })
+			.mockReturnValueOnce({ ok: true })
+		render(<CategorySection {...props({ onDeleteCategory })} />)
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Delete Work category' }),
+		)
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Delete category' }),
+		)
+		expect(screen.getByRole('alertdialog')).toBeVisible()
+		expect(screen.getByRole('alert')).toHaveTextContent('Could not save')
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Delete category' }),
+		)
+		expect(screen.queryByRole('alertdialog')).toBeNull()
+	})
+	it('keeps the category named while editing, associates the save error, and restores Edit focus', async () => {
+		render(
+			<CategorySection
+				{...props({
+					onRenameCategory: vi.fn().mockReturnValue({
+						ok: false,
+						error: 'Name already used',
+					}),
+				})}
+			/>,
+		)
+		const edit = screen.getByRole('button', {
+			name: 'Rename Work category',
+		})
+		await userEvent.click(edit)
+		const input = screen.getByRole('textbox', {
+			name: 'Rename Work category',
+		})
+		expect(screen.getByRole('region', { name: 'Work' })).toBeVisible()
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Save category name' }),
+		)
+		expect(input).toHaveFocus()
+		expect(input).toHaveAttribute('aria-invalid', 'true')
+		expect(input).toHaveAccessibleDescription('Name already used')
+		await userEvent.keyboard('{Escape}')
+		expect(
+			screen.getByRole('button', { name: 'Rename Work category' }),
+		).toHaveFocus()
+	})
 	it('shows two measured rows and offers the full category only when tiles remain', async () => {
 		const apps = Array.from({ length: 7 }, (_, index) => ({
 			id: `app-${index}`,

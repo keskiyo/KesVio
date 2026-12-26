@@ -1,8 +1,10 @@
 import { Plus } from 'lucide-react'
+import { useRef } from 'react'
 import type { ScenarioListRowProps } from '../types'
 import { ScenarioTileRow } from './ScenarioTileRow/ScenarioTileRow'
 
 export function ScenarioListRow({
+	addButtonRef,
 	list,
 	label,
 	scenarioName,
@@ -14,6 +16,8 @@ export function ScenarioListRow({
 	onRemove,
 	identityOf,
 }: ScenarioListRowProps) {
+	const localAddRef = useRef<HTMLButtonElement>(null)
+	const addRef = addButtonRef ?? localAddRef
 	return (
 		<div className="flex min-w-0 flex-col gap-2 rounded-xl border border-(--border-neutral) bg-(--surface-inset) p-3 sm:flex-row sm:items-start">
 			<div className="flex items-center justify-between gap-2 sm:contents">
@@ -22,6 +26,7 @@ export function ScenarioListRow({
 				</span>
 				<button
 					type="button"
+					ref={addRef}
 					aria-label={`Add an app to the ${label} list of ${scenarioName}`}
 					disabled={disabled}
 					onClick={() => onAdd(list)}
@@ -41,6 +46,7 @@ export function ScenarioListRow({
 				markOf={markOf}
 				identityOf={identityOf}
 				onRemove={identity => onRemove(list, identity)}
+				removeFallbackRef={addRef}
 				listClassName="flex min-w-0 flex-wrap items-start gap-2"
 			/>
 		</div>

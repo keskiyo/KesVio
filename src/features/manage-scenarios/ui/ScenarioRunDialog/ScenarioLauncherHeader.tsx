@@ -34,7 +34,7 @@ export function ScenarioLauncherHeader({
 			</div>
 			{showSearch && (
 				<>
-					<div className="flex items-center gap-3 border-t border-(--border-neutral) px-4">
+					<div className="flex items-center gap-3 border-t border-(--border-neutral) px-4 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-(--accent-strong)">
 						<Search size={18} aria-hidden="true" />
 						<input
 							ref={inputRef}

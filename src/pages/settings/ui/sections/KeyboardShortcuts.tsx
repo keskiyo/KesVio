@@ -10,12 +10,7 @@ export function KeyboardShortcuts({
 	onSetGlobalShortcut,
 }: KeyboardShortcutsProps) {
 	return (
-		<section
-			id="settings-shortcuts"
-			aria-label="Keyboard shortcuts"
-			tabIndex={-1}
-			className={`${SETTINGS_SURFACE} scroll-mt-5 focus-visible:outline-2 focus-visible:outline-(--accent)`}
-		>
+		<section aria-label="Keyboard shortcuts" className={SETTINGS_SURFACE}>
 			<h2 className={SETTINGS_SECTION_LABEL}>Keyboard shortcuts</h2>
 			<dl>
 				<GlobalShortcutRow

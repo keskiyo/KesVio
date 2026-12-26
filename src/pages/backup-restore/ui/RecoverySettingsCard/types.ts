@@ -1,9 +1,11 @@
 import type { ChangeEvent, RefObject } from 'react'
-import type { PendingAction } from '../../types'
+import type { PendingAction, RecoveryFeedback } from '../../types'
 
 export interface RecoverySettingsCardProps {
 	inputRef: RefObject<HTMLInputElement>
 	pending: PendingAction
+	reading: boolean
+	feedback: RecoveryFeedback | null
 	localBackupAvailable: boolean
 	onSelect(event: ChangeEvent<HTMLInputElement>): Promise<void>
 	onRequestRestore(): void
@@ -13,13 +15,20 @@ export interface RecoverySettingsCardProps {
 
 export type ImportRecoveryMethodProps = Pick<
 	RecoverySettingsCardProps,
-	'inputRef' | 'pending' | 'onSelect' | 'onCancel' | 'onConfirm'
+	| 'inputRef'
+	| 'pending'
+	| 'reading'
+	| 'feedback'
+	| 'onSelect'
+	| 'onCancel'
+	| 'onConfirm'
 >
 
 export type LocalRecoveryMethodProps = Pick<
 	RecoverySettingsCardProps,
 	| 'pending'
 	| 'localBackupAvailable'
+	| 'feedback'
 	| 'onRequestRestore'
 	| 'onCancel'
 	| 'onConfirm'

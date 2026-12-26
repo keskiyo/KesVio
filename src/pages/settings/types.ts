@@ -106,8 +106,8 @@ export interface CatalogSettingsProps {
 export interface SettingsDiscoveryControlsProps {
 	settings: SystemSettings | null
 	saving: boolean
-	onSaveScanSettings(settings: ScanSettings): Promise<void>
-	onAddPath(kind: ScanPathKind, value: string): void
+	onSaveScanSettings(settings: ScanSettings): Promise<boolean>
+	onAddPath(kind: ScanPathKind, value: string): Promise<boolean>
 	onRemovePath(kind: ScanPathKind, value: string): void
 	onPickFolder(): Promise<string | null>
 }
@@ -124,12 +124,10 @@ export interface PathEditorProps {
 	browseLabel: string
 	removeDialogTitle: string
 	removeDialogDescription: string
-	value: string
 	paths: string[]
 	icon: ReactNode
 	disabled: boolean
-	onChange(value: string): void
-	onAdd(value: string): void
+	onAdd(value: string): Promise<boolean>
 	onBrowse(): Promise<string | null>
 	onRemove(value: string): void
 }

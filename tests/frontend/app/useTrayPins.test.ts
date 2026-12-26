@@ -36,7 +36,12 @@ it('keeps an unavailable portable pin in its slot and resolves its new id on rec
 		targetAvailability: undefined,
 	}
 	expect(resolveTrayPins(pins, [reconnected], [])).toEqual([
-		{ kind: 'app', id: 'editor-new', label: 'Portable editor' },
+		{
+			kind: 'app',
+			id: 'editor-new',
+			label: 'Portable editor',
+			expectedIdentity: '|portable-editor',
+		},
 		{ kind: 'scenario', id: null, label: 'Work' },
 	])
 })

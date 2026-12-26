@@ -53,8 +53,8 @@ export function FavoriteScenarioAppList({
 					{unavailable.map(entry => (
 						<li
 							key={entry.identity}
-							aria-label={`${entry.name}, unavailable`}
-							title={`${entry.name} — Unavailable`}
+							aria-label={`${entry.name}, ${entry.reason === 'conflict' ? 'already in launch list' : 'unavailable'}`}
+							title={`${entry.name} — ${entry.reason === 'conflict' ? 'Already in launch list' : 'Unavailable'}`}
 							className="grid size-8 shrink-0 place-items-center rounded-md border border-dashed border-(--border-neutral) bg-(--surface-inset) opacity-75"
 						>
 							{entry.iconBase64 ? (

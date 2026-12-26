@@ -1,5 +1,5 @@
 import { ChevronRight, LoaderCircle, Play, Settings2 } from 'lucide-react'
-import { resolveScenarioApps } from '../../../../entities/scenario'
+import { resolveScenarioLists } from '../../../../entities/scenario'
 import { CollapsiblePanel } from '../../../../shared/ui/CollapsiblePanel'
 import { FavoriteStar } from '../../../../shared/ui/FavoriteStar'
 import { FavoriteScenarioAppList } from './FavoriteScenarioAppList'
@@ -17,16 +17,7 @@ export function FavoriteScenarioCard({
 	onToggleFavorite,
 }: FavoriteScenarioCardProps) {
 	const panelId = `favorite-scenario-${scenario.id}`
-	const launch = resolveScenarioApps(
-		scenario.launchIdentities,
-		apps,
-		scenario.launchAppSnapshots,
-	)
-	const close = resolveScenarioApps(
-		scenario.closeIdentities,
-		apps,
-		scenario.closeAppSnapshots,
-	)
+	const { launch, close } = resolveScenarioLists(scenario, apps)
 	const blocked = isScenarioRunning && !running
 	const runLabel = running
 		? `${scenario.name} is running`

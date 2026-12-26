@@ -29,7 +29,7 @@ export function ArtifactSection({
 					{apps.length}
 				</span>
 			</h2>
-			<div className={APP_ROW_GRID}>
+			<div className={`${APP_ROW_GRID} app-version-grid`}>
 				<VersionedRows
 					groups={groupAppVersions(apps)}
 					renderRow={(app, versionToggle) => {
@@ -65,7 +65,9 @@ export function ArtifactSection({
 											label="Folder"
 											accessibleLabel={`Open the folder of ${app.name}`}
 											onClick={() =>
-												void actions.onOpenFolder(app)
+												void actions.fileActions.openFolder(
+													app,
+												)
 											}
 										/>
 									</>

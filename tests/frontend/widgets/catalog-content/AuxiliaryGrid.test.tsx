@@ -77,6 +77,40 @@ const launchNames = () =>
 		.map(button => button.getAttribute('aria-label'))
 
 describe('AuxiliaryGrid', () => {
+	it('keeps focus on the view heading after the final helper is moved into the catalog', async () => {
+		const view = props([tool('alpha', 'Alpha', 'Maker')])
+		const { rerender } = render(<AuxiliaryGrid {...view} />)
+		view.onPromote.mockImplementation(() =>
+			rerender(<AuxiliaryGrid {...view} apps={[]} />),
+		)
+		screen.getByRole('button', { name: 'To catalog: Alpha' }).focus()
+		await userEvent.keyboard('{Enter}')
+		await waitFor(() =>
+			expect(
+				screen.getByRole('heading', { name: 'Auxiliary tools' }),
+			).toHaveFocus(),
+		)
+	})
+	it('mounts only the first page of unique tool groups, with an explicit remainder', () => {
+		render(
+			<AuxiliaryGrid
+				{...props(
+					Array.from({ length: 100 }, (_, i) =>
+						tool(
+							String(i),
+							'Tool ' + String(i).padStart(3, '0'),
+							'Synthetic',
+						),
+					),
+				)}
+			/>,
+		)
+		expect(launchNames()).toHaveLength(48)
+		expect(
+			screen.getByRole('button', { name: 'Show 48 more' }),
+		).toBeVisible()
+	})
+
 	it('renders tools in one ungrouped alphabetical sequence', () => {
 		render(<AuxiliaryGrid {...props()} />)
 
@@ -109,7 +143,7 @@ describe('AuxiliaryGrid', () => {
 		const row = screen.getAllByRole('article')[0]
 		expect(region).toHaveClass('max-w-[80rem]')
 		expect(region).toContainElement(row ?? null)
-		expect(row?.parentElement?.parentElement).toHaveClass(
+		expect(row?.closest('.app-version-grid')).toHaveClass(
 			'grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))]',
 		)
 	})
@@ -119,7 +153,7 @@ describe('AuxiliaryGrid', () => {
 		render(<AuxiliaryGrid {...view} />)
 
 		await userEvent.click(
-			screen.getByRole('button', { name: 'Restore Alpha to catalog' }),
+			screen.getByRole('button', { name: 'To catalog: Alpha' }),
 		)
 
 		expect(view.onPromote).toHaveBeenCalledWith('alpha')
@@ -156,10 +190,12 @@ describe('AuxiliaryGrid', () => {
 		)
 
 		expect(launchNames()).toEqual(['Launch Uninstall Chat'])
+		expect(screen.getByRole('status')).toHaveTextContent('1 of 3 tools')
 		await userEvent.click(
 			within(filter).getByRole('button', { name: /^All/ }),
 		)
 		expect(launchNames()).toHaveLength(3)
+		expect(screen.getByRole('status')).toHaveTextContent('3 tools')
 	})
 
 	// On a narrow window the reason chips wrapped into six rows above the list; the same choice
@@ -184,6 +220,7 @@ describe('AuxiliaryGrid', () => {
 		)
 
 		expect(launchNames()).toEqual(['Launch Uninstall Chat'])
+		expect(screen.getByRole('status')).toHaveTextContent('1 of 2 tools')
 	})
 
 	it('expands one contiguous version branch and returns focus on close', async () => {
@@ -206,9 +243,11 @@ describe('AuxiliaryGrid', () => {
 		const controlled = document.getElementById(
 			toggle.getAttribute('aria-controls') ?? '',
 		)
-		const parent = toggle.closest('article')?.parentElement
+		const primary = toggle.closest('.app-version-primary')
+		const group = toggle.closest('.app-version-group')
 		expect(controlled).not.toBeNull()
-		expect(parent).toContainElement(controlled)
+		expect(primary?.parentElement).toBe(group)
+		expect(controlled?.parentElement).toBe(group)
 		expect(launchNames()).toEqual(['Launch Bun 1.3.14', 'Launch Deno 2.0'])
 
 		toggle.focus()
@@ -259,9 +298,7 @@ describe('AuxiliaryGrid', () => {
 		view.onPromote.mockImplementation(() =>
 			rerender(<AuxiliaryGrid {...view} apps={[primary]} />),
 		)
-		screen
-			.getByRole('button', { name: 'Restore Bun 1.3.11 to catalog' })
-			.focus()
+		screen.getByRole('button', { name: 'To catalog: Bun 1.3.11' }).focus()
 		await user.keyboard('{Enter}')
 		expect(view.onPromote).toHaveBeenCalledWith(older.id)
 		await waitFor(() =>

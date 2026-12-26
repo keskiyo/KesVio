@@ -17,16 +17,23 @@ export function useUpdateFailureNotice({
 
 	useEffect(() => {
 		if (!failure || !version) return
+		let active = true
 		toast.error(failure, {
 			id: 'update-failure',
 			action: {
 				label: 'Open release',
-				onClick: () =>
+				onClick: () => {
+					if (!active) return
 					void (
 						systemClient.openRelease?.(version) ??
 						systemClient.openGithub()
-					).catch(() => undefined),
+					).catch(() => undefined)
+				},
 			},
 		})
+		return () => {
+			active = false
+			toast.dismiss('update-failure')
+		}
 	}, [failure, version, systemClient])
 }

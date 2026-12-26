@@ -32,6 +32,54 @@ function renderNavigation(activeView: AppView) {
 }
 
 describe('AppNavigation', () => {
+	it('announces a category save failure, keeps the draft and restores focus after retry', async () => {
+		const onCreateCategory = vi
+			.fn()
+			.mockReturnValueOnce({ ok: false, error: 'Could not save' })
+			.mockReturnValueOnce({ ok: true, id: 'custom:synthetic' })
+		render(
+			<AppNavigation
+				categoryOrder={[]}
+				categories={categories}
+				counts={new Map()}
+				activeView="all"
+				appCount={3}
+				favoriteCount={0}
+				onSelectView={vi.fn()}
+				onSelectCategory={vi.fn()}
+				onCreateCategory={onCreateCategory}
+				onReorderCategory={vi.fn()}
+			/>,
+		)
+		const add = screen.getByRole('button', { name: 'Add category' })
+		await userEvent.click(add)
+		const input = screen.getByRole('textbox', { name: 'New category name' })
+		await userEvent.type(input, 'Synthetic')
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Save category name' }),
+		)
+		expect(input).toHaveFocus()
+		expect(input).toHaveValue('Synthetic')
+		expect(input).toHaveAttribute('aria-invalid', 'true')
+		expect(input).toHaveAccessibleDescription('Could not save')
+		await userEvent.keyboard('{Enter}')
+		expect(
+			screen.queryByRole('textbox', { name: 'New category name' }),
+		).toBeNull()
+		expect(add).toHaveFocus()
+	})
+	it('returns focus to Add category after cancelling the editor', async () => {
+		renderNavigation('all')
+		const add = screen.getByRole('button', { name: 'Add category' })
+		await userEvent.click(add)
+		expect(
+			screen.getByRole('textbox', { name: 'New category name' }),
+		).toHaveFocus()
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Cancel category editing' }),
+		)
+		expect(add).toHaveFocus()
+	})
 	it('marks a disconnected drive while keeping navigation and keyboard dragging available', async () => {
 		const onSelect = vi.fn()
 		render(

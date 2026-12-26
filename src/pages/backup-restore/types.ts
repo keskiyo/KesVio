@@ -1,7 +1,5 @@
-import type { RefObject } from 'react'
-
 export type PreferenceTransferResult =
-	{ ok: true } | { ok: false; error: string }
+	{ ok: true; warning?: string } | { ok: false; error: string }
 
 export interface PreferencesBackupActions {
 	onExport(): string
@@ -17,15 +15,23 @@ export type PendingAction =
 	| { kind: 'restore' }
 	| null
 
+export interface BackupFeedback {
+	message?: string
+	error?: string
+	warning?: string | undefined
+}
+
+export type RecoveryFeedback = BackupFeedback & { kind: 'import' | 'restore' }
+
 export interface BackupConfirmationProps {
 	question: string
 	confirmLabel: string
-	returnFocusRef: RefObject<HTMLButtonElement>
 	onCancel(): void
 	onConfirm(): void
 }
 
 export interface ExportSettingsCardProps {
 	exporting: boolean
+	feedback: BackupFeedback
 	onExport(): Promise<void>
 }

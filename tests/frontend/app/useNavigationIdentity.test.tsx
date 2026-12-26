@@ -10,12 +10,16 @@ function settings(version: string) {
 
 function updater(
 	overrides: Partial<
-		Pick<UpdaterState, 'update' | 'phase' | 'progress' | 'install'>
+		Pick<
+			UpdaterState,
+			'update' | 'phase' | 'progress' | 'install' | 'status'
+		>
 	> = {},
 ) {
 	return {
 		update: null,
 		phase: 'idle' as const,
+		status: 'idle' as const,
 		progress: null,
 		install: vi.fn().mockResolvedValue(undefined),
 		...overrides,

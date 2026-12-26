@@ -5,7 +5,11 @@ import {
 	groupAppsByCategory,
 	sortFavoritesFirst,
 } from '../../../../entities/app'
-import { staysVisibleWhenEmpty } from '../../../../entities/category'
+import {
+	staysVisibleWhenEmpty,
+	type AppCategory,
+	type CategoryDefinition,
+} from '../../../../entities/category'
 import { CategorySection } from '../CategorySection/CategorySection'
 import type { AppGridProps } from './types'
 
@@ -30,40 +34,45 @@ export function CategoryList(props: AppGridProps) {
 		() => new Set(props.favoriteAppIds),
 		[props.favoriteAppIds],
 	)
-	const visibleCategories = useMemo(
-		() =>
-			selectedCategory !== null
-				? [selectedCategory]
-				: props.categoryOrder.filter(category => {
-						if (groups.has(category)) return true
-						if (props.hasQuery) return false
-						const definition = props.categories.find(
-							item => item.id === category,
-						)
-						return (
-							definition !== undefined &&
-							staysVisibleWhenEmpty(definition)
-						)
-					}),
-		[
-			groups,
-			props.categoryOrder,
-			props.categories,
-			props.hasQuery,
-			selectedCategory,
-		],
-	)
+	const visibleCategories = useMemo(() => {
+		const order =
+			selectedCategory === null ? props.categoryOrder : [selectedCategory]
+		const definitions = new Map<AppCategory, CategoryDefinition>()
+		for (const item of props.categories)
+			if (!definitions.has(item.id)) definitions.set(item.id, item)
+		return order.flatMap(category => {
+			const definition = definitions.get(category)
+			if (!definition) return []
+			const apps = groups.get(category)
+			if (
+				selectedCategory === null &&
+				!apps &&
+				(props.hasQuery || !staysVisibleWhenEmpty(definition))
+			)
+				return []
+			return [
+				{
+					category,
+					definition,
+					apps: sortFavoritesFirst(apps ?? [], favoriteIds),
+				},
+			]
+		})
+	}, [
+		groups,
+		props.categoryOrder,
+		props.categories,
+		props.hasQuery,
+		selectedCategory,
+		favoriteIds,
+	])
 	return (
 		<div
 			ref={list}
 			aria-label="Applications by category"
 			className="space-y-4"
 		>
-			{visibleCategories.map(category => {
-				const definition = props.categories.find(
-					item => item.id === category,
-				)
-				if (!definition) return null
+			{visibleCategories.map(({ category, definition, apps }) => {
 				return (
 					<CategorySection
 						key={category}
@@ -75,10 +84,7 @@ export function CategoryList(props: AppGridProps) {
 						}
 						categories={props.categories}
 						categoryOrder={props.categoryOrder}
-						apps={sortFavoritesFirst(
-							groups.get(category) ?? [],
-							props.favoriteAppIds,
-						)}
+						apps={apps}
 						favoriteIds={favoriteIds}
 						collapsed={
 							overview &&

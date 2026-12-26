@@ -14,8 +14,6 @@ export function AppInformationCards({
 	isLoading,
 	onMove,
 }: AppInformationCardsProps) {
-	const hasKnownPackageInstallLocation =
-		app.sourceKind === 'msix' && Boolean(app.installLocation?.trim())
 	const hasPackageLaunchTarget = app.launchKind === 'app_user_model_id'
 	const targetLabel = hasPackageLaunchTarget ? 'Launch target' : 'Executable'
 	return (
@@ -45,13 +43,11 @@ export function AppInformationCards({
 				<DetailRows
 					rows={[
 						[
-							'Installed',
-							hasKnownPackageInstallLocation
-								? 'Yes'
-								: availability(
-										details?.installLocationExists,
-										isLoading,
-									),
+							'Install location found',
+							availability(
+								details?.installLocationExists,
+								isLoading,
+							),
 						],
 						[
 							hasPackageLaunchTarget

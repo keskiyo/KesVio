@@ -124,7 +124,7 @@ describe('update resource ownership', () => {
 		unmount()
 		await waitFor(() => expect(found.close).toHaveBeenCalledOnce())
 	})
-	it('holds the old resource through a failed installation after a new check', async () => {
+	it('does not replace the displayed or leased version during installation', async () => {
 		const first = update(),
 			second = update('0.4.3'),
 			download = deferred<void>()
@@ -138,15 +138,59 @@ describe('update resource ownership', () => {
 			installing = result.current.install()
 		})
 		await act(async () => result.current.checkNow())
+		expect(check).toHaveBeenCalledOnce()
+		expect(result.current.update?.version).toBe(first.version)
 		expect(first.close).not.toHaveBeenCalled()
 		await act(async () => {
 			download.resolve()
 			await installing
 		})
 		expect(first.install).toHaveBeenCalledOnce()
-		expect(first.close).toHaveBeenCalledOnce()
-		expect(second.close).not.toHaveBeenCalled()
+		expect(first.close).not.toHaveBeenCalled()
+		expect(result.current.phase).toBe('failed')
+		expect(result.current.update?.version).toBe(first.version)
 		expect(relaunch).not.toHaveBeenCalled()
+		await act(async () => result.current.checkNow())
+		expect(first.close).toHaveBeenCalledOnce()
+		expect(result.current.update?.version).toBe(second.version)
+		expect(result.current.phase).toBe('idle')
+		expect(result.current.error).toBeNull()
+		expect(second.close).not.toHaveBeenCalled()
+	})
+
+	it('does not start a newly discovered version through an old install callback', async () => {
+		const first = update()
+		const second = update('0.4.3')
+		check.mockResolvedValueOnce(first).mockResolvedValueOnce(second)
+		const { result } = renderHook(() => useUpdater({ autoCheck: false }))
+		await act(async () => result.current.checkNow())
+		const oldInstall = result.current.install
+		await act(async () => result.current.checkNow())
+		await act(async () => oldInstall())
+		expect(first.download).not.toHaveBeenCalled()
+		expect(second.download).not.toHaveBeenCalled()
+		await act(async () => result.current.install())
+		expect(second.download).toHaveBeenCalledOnce()
+	})
+	it('does not start an old version while a new manual check is pending', async () => {
+		const first = update()
+		const second = update('0.4.3')
+		const response = deferred<typeof second>()
+		check.mockResolvedValueOnce(first).mockReturnValueOnce(response.promise)
+		const { result } = renderHook(() => useUpdater({ autoCheck: false }))
+		await act(async () => result.current.checkNow())
+		let checking!: Promise<void>
+		act(() => {
+			checking = result.current.checkNow()
+		})
+		await act(async () => result.current.install())
+		expect(first.download).not.toHaveBeenCalled()
+		await act(async () => {
+			response.resolve(second)
+			await checking
+		})
+		await act(async () => result.current.install())
+		expect(second.download).toHaveBeenCalledOnce()
 	})
 	it('releases a download after unmount without beginning installation', async () => {
 		const found = update(),

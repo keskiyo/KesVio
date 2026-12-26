@@ -11,45 +11,37 @@ export function BackupRestorePage(actions: PreferencesBackupActions) {
 	return (
 		<section
 			aria-labelledby="backup-restore-title"
-			className="mx-auto w-full max-w-4xl"
+			className="@container mx-auto w-full max-w-4xl"
 		>
 			<CatalogViewHeader
 				icon={DatabaseBackup}
 				title="Backup & Restore"
 				titleId="backup-restore-title"
+				description="Settings only. Apps stay on your PC."
 			/>
-			<BackupContents />
-			<div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.2fr)]">
+			<div className="grid items-start gap-4 @min-[48rem]:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] @min-[48rem]:grid-rows-[auto_1fr]">
 				<ExportSettingsCard
 					exporting={backup.exporting}
+					feedback={backup.exportFeedback}
 					onExport={backup.exportSettings}
 				/>
-				<RecoverySettingsCard
-					inputRef={backup.inputRef}
-					pending={backup.pending}
-					localBackupAvailable={backup.localBackupAvailable}
-					onSelect={backup.selectImport}
-					onRequestRestore={backup.requestRestore}
-					onCancel={backup.cancelPending}
-					onConfirm={backup.confirmPending}
-				/>
+				<div className="min-w-0 @min-[48rem]:col-start-2 @min-[48rem]:row-span-2 @min-[48rem]:row-start-1">
+					<RecoverySettingsCard
+						inputRef={backup.inputRef}
+						pending={backup.pending}
+						reading={backup.reading}
+						feedback={backup.recoveryFeedback}
+						localBackupAvailable={backup.localBackupAvailable}
+						onSelect={backup.selectImport}
+						onRequestRestore={backup.requestRestore}
+						onCancel={backup.cancelPending}
+						onConfirm={backup.confirmPending}
+					/>
+				</div>
+				<div className="min-w-0 @min-[48rem]:col-start-1 @min-[48rem]:row-start-2">
+					<BackupContents />
+				</div>
 			</div>
-			{backup.message && (
-				<p
-					role="status"
-					className="mt-4 rounded-xl border border-(--category-green)/35 bg-(--category-green)/8 px-4 py-2.5 text-sm text-(--category-green)"
-				>
-					{backup.message}
-				</p>
-			)}
-			{backup.error && (
-				<p
-					role="alert"
-					className="mt-4 rounded-xl border border-(--category-red)/40 bg-(--category-red)/8 px-4 py-2.5 text-sm text-(--category-red)"
-				>
-					{backup.error}
-				</p>
-			)}
 		</section>
 	)
 }

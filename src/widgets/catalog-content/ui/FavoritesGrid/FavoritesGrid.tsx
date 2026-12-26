@@ -1,5 +1,8 @@
 import { Star } from 'lucide-react'
-import { useMemo } from 'react'
+import { useContext, useMemo } from 'react'
+import { useProgressiveList } from '../../../../shared/hooks/useProgressiveList'
+import { CatalogRevealContext } from '../../model/catalogRevealContext'
+import { CatalogMore } from '../CatalogMore'
 import { sortFavoritesFirst } from '../../../../entities/app'
 import { FavoriteScenarioList } from '../../../../features/manage-scenarios'
 import { SectionHeading } from '../../../../shared/ui/SectionHeading'
@@ -25,9 +28,15 @@ export function FavoritesGrid({
 	onRestore,
 	onDemote,
 }: FavoritesGridProps) {
+	const favoriteIds = useMemo(() => new Set(favoriteAppIds), [favoriteAppIds])
 	const ordered = useMemo(
-		() => sortFavoritesFirst(apps, favoriteAppIds),
-		[apps, favoriteAppIds],
+		() => sortFavoritesFirst(apps, favoriteIds),
+		[apps, favoriteIds],
+	)
+	const revealId = useContext(CatalogRevealContext)
+	const page = useProgressiveList(
+		ordered,
+		revealId ? ordered.findIndex(app => app.id === revealId) : -1,
 	)
 	const scenarioCount = favoriteScenarios.scenarios.length
 
@@ -80,11 +89,11 @@ export function FavoritesGrid({
 				/>
 				{ordered.length ? (
 					<div className="app-card-grid">
-						{ordered.map(app => (
+						{page.visible.map(app => (
 							<CatalogAppCard
 								key={app.id}
 								app={app}
-								isFavorite={favoriteAppIds.includes(app.id)}
+								isFavorite={favoriteIds.has(app.id)}
 								categories={categories}
 								categoryOrder={categoryOrder}
 								onToggleFavorite={onToggleFavorite}
@@ -98,6 +107,7 @@ export function FavoritesGrid({
 								onDemote={onDemote}
 							/>
 						))}
+						<CatalogMore list={page} />
 					</div>
 				) : (
 					(emptySearch ?? (

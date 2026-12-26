@@ -23,12 +23,7 @@ export function GeneralSettings({
 }: GeneralSettingsProps) {
 	const hideToTray = settings?.hideToTrayOnClose ?? true
 	return (
-		<section
-			id="settings-general"
-			aria-label="General"
-			tabIndex={-1}
-			className={`${SETTINGS_SURFACE} scroll-mt-5 focus-visible:outline-2 focus-visible:outline-(--accent)`}
-		>
+		<section aria-label="General" className={SETTINGS_SURFACE}>
 			<p className={SETTINGS_SECTION_LABEL}>Appearance</p>
 			<CatalogDensityRow density={density} onSetDensity={onSetDensity} />
 			<p className={SETTINGS_SECTION_LABEL}>Startup &amp; window</p>

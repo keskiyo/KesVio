@@ -1,7 +1,14 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { toast } from 'sonner'
-import type { AppInfo, AppView } from '../../entities/app'
+import {
+	appTargetIdentity,
+	isCatalogArtifact,
+	type AppInfo,
+	type AppView,
+} from '../../entities/app'
 import type { SystemClient, TrayFavoriteEntry } from '../../entities/system'
+
+import { useTrayMenuSync } from './useTrayMenuSync'
 
 const MAX_TRAY_FAVORITES = 5
 
@@ -16,6 +23,15 @@ interface TrayFavoritesOptions {
 	selectView(view: AppView): void
 }
 
+function isTrayLaunchable(app: AppInfo): boolean {
+	return (
+		!isCatalogArtifact(app) &&
+		app.visibilityClass !== 'auxiliary' &&
+		app.visibilityClass !== 'rejected' &&
+		app.targetAvailability !== 'target.unverifiable.unmounted_volume' &&
+		app.targetAvailability !== 'target.missing'
+	)
+}
 export function pickTrayFavorites(
 	apps: AppInfo[],
 	favoriteAppIds: string[],
@@ -23,11 +39,15 @@ export function pickTrayFavorites(
 	const byId = new Map(apps.map(app => [app.id, app]))
 	const favorites = favoriteAppIds
 		.map(id => byId.get(id))
-		.filter((app): app is AppInfo => app !== undefined)
+		.filter(
+			(app): app is AppInfo => app !== undefined && isTrayLaunchable(app),
+		)
 	return {
-		entries: favorites
-			.slice(0, MAX_TRAY_FAVORITES)
-			.map(app => ({ id: app.id, label: app.name })),
+		entries: favorites.slice(0, MAX_TRAY_FAVORITES).map(app => ({
+			id: app.id,
+			label: app.name,
+			expectedIdentity: appTargetIdentity(app),
+		})),
 		more: favorites.length > MAX_TRAY_FAVORITES,
 	}
 }
@@ -40,20 +60,20 @@ export function useTrayFavorites({
 	selectView,
 }: TrayFavoritesOptions) {
 	const latest = useRef({ apps, onLaunch, selectView })
-	const sent = useRef<string | null>(null)
 	latest.current = { apps, onLaunch, selectView }
-
-	useEffect(() => {
-		const picked = pickTrayFavorites(apps, favoriteAppIds)
-		const serialized = JSON.stringify(picked)
-		if (serialized === sent.current) return
-		sent.current = serialized
-		void systemClient
-			.setTrayFavorites?.(picked.entries, picked.more)
-			.catch(() => {
-				sent.current = null
-			})
-	}, [apps, favoriteAppIds, systemClient])
+	const { setTrayFavorites } = systemClient
+	const picked = useMemo(
+		() => pickTrayFavorites(apps, favoriteAppIds),
+		[apps, favoriteAppIds],
+	)
+	const send = useMemo(
+		() =>
+			setTrayFavorites &&
+			((value: ReturnType<typeof pickTrayFavorites>) =>
+				setTrayFavorites(value.entries, value.more)),
+		[setTrayFavorites],
+	)
+	useTrayMenuSync(picked, send)
 
 	useEffect(() => {
 		let active = true
@@ -67,10 +87,13 @@ export function useTrayFavorites({
 				.catch(() => {})
 		}
 		hold(
-			systemClient.onTrayLaunchApp?.(id => {
+			systemClient.onTrayLaunchApp?.((id, expectedIdentity) => {
 				if (!active) return
 				const app = latest.current.apps.find(
-					candidate => candidate.id === id,
+					candidate =>
+						candidate.id === id &&
+						isTrayLaunchable(candidate) &&
+						appTargetIdentity(candidate) === expectedIdentity,
 				)
 				if (app) void latest.current.onLaunch(app)
 				else toast.error('This app is no longer in the catalog')

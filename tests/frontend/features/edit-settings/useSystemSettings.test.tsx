@@ -52,6 +52,31 @@ const client: SystemClient = {
 }
 
 describe('useSystemSettings', () => {
+	it('returns false for a rejected add and true only when the retry is saved', async () => {
+		const setScanSettings = vi
+			.fn()
+			.mockRejectedValueOnce(new Error('Denied'))
+			.mockImplementation(async value => value)
+		const stableClient = { ...client, setScanSettings }
+		const { result } = renderHook(() =>
+			useSystemSettings({ client: stableClient }),
+		)
+		await waitFor(() => expect(result.current.settings).not.toBeNull())
+		await act(async () =>
+			expect(
+				await result.current.addPath('includedPaths', 'Synthetic'),
+			).toBe(false),
+		)
+		expect(result.current.settings?.scanSettings.includedPaths).toEqual([])
+		await act(async () =>
+			expect(
+				await result.current.addPath('includedPaths', 'Synthetic'),
+			).toBe(true),
+		)
+		expect(result.current.settings?.scanSettings.includedPaths).toEqual([
+			'Synthetic',
+		])
+	})
 	it('preserves an observed save when an older initial read resolves later', async () => {
 		const snapshot = await client.getSettings()
 		let finish: ((value: SystemSettings) => void) | undefined

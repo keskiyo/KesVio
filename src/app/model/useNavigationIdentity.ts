@@ -4,7 +4,10 @@ import type { UpdaterState } from '../../features/update-app'
 
 interface NavigationIdentityOptions {
 	systemClient: Pick<SystemClient, 'getSettings'>
-	updater: Pick<UpdaterState, 'update' | 'phase' | 'progress' | 'install'>
+	updater: Pick<
+		UpdaterState,
+		'update' | 'phase' | 'progress' | 'install' | 'status'
+	>
 }
 
 export function useNavigationIdentity({
@@ -27,19 +30,20 @@ export function useNavigationIdentity({
 	}, [getSettings])
 
 	const updateVersion = updater.update?.version ?? null
-	const { phase, progress, install } = updater
+	const { phase, progress, install, status } = updater
 	return useMemo(
 		() => ({
 			version,
 			update: updateVersion
 				? {
 						version: updateVersion,
+						checking: status === 'checking',
 						phase,
 						progress,
 						onInstall: () => void install(),
 					}
 				: null,
 		}),
-		[version, updateVersion, phase, progress, install],
+		[version, updateVersion, phase, progress, install, status],
 	)
 }

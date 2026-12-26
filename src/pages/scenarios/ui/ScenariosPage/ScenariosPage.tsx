@@ -1,5 +1,5 @@
 import { ListChecks, Plus } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { driveTriggerChoices } from '../../../../entities/scenario'
 import {
 	ScenarioCard,
@@ -11,6 +11,7 @@ import { CatalogViewHeader } from '../../../../widgets/catalog-content'
 import { ScenariosEmpty } from './ScenariosEmpty'
 import { ScenariosToolbar } from './ScenariosToolbar'
 import type { ScenariosPageProps } from './types'
+import { useScenarioCreation } from './useScenarioCreation'
 
 export function ScenariosPage({
 	scenarios,
@@ -34,12 +35,6 @@ export function ScenariosPage({
 	onRun,
 	onToggleFavorite,
 }: ScenariosPageProps) {
-	const [creating, setCreating] = useState(false)
-	useEffect(() => {
-		if (!createRequested) return
-		setCreating(true)
-		onCreateRequestHandled?.()
-	}, [createRequested, onCreateRequestHandled])
 	const drives = useMemo(() => driveTriggerChoices(apps), [apps])
 	const searchRef = useRef<HTMLInputElement>(null)
 	const setupCard = useRef<HTMLElement>(null)
@@ -49,99 +44,116 @@ export function ScenariosPage({
 		setupCard.current?.scrollIntoView?.({ block: 'nearest' })
 	}, [setupScenarioId])
 	const filters = useScenarioFilters({ scenarios, apps, favoriteScenarioIds })
+	const creation = useScenarioCreation({
+		onCreate,
+		createRequested,
+		onCreateRequestHandled,
+		results: filters.results,
+		resetFilters: filters.reset,
+	})
 	const runningStatus = scenarioRunStatus(runProgress ?? null)
 
 	return (
-		<section aria-labelledby="scenarios-title" className="w-full">
+		<section
+			aria-labelledby="scenarios-title"
+			className="mx-auto w-full max-w-3xl min-[1900px]:max-w-7xl"
+		>
 			<CatalogViewHeader
 				icon={ListChecks}
 				title="Scenarios"
 				titleId="scenarios-title"
 				count={scenarios.length}
 				noun="scenario"
+				actionLayout={creation.creating ? undefined : 'inline'}
 				action={
-					creating ? (
+					creation.creating ? (
 						<ScenarioNameEditor
 							label="New scenario name"
-							onCancel={() => setCreating(false)}
-							onSave={value => {
-								const result = onCreate(value)
-								if (result.ok) setCreating(false)
-								return result.ok ? null : result.error
-							}}
+							onCancel={creation.cancel}
+							onSave={creation.save}
 						/>
 					) : (
 						<button
 							type="button"
-							aria-label="Add scenario"
-							onClick={() => setCreating(true)}
-							className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-(--border-neutral) bg-(--surface-panel) px-3 text-sm font-medium text-(--text-primary) transition-colors hover:border-(--accent) hover:bg-(--surface-raised) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent-strong)"
+							ref={creation.createTrigger}
+							aria-label="New scenario"
+							title="New scenario"
+							onClick={creation.open}
+							className="inline-flex h-10 min-w-12 items-center justify-center gap-2 rounded-lg border border-(--border-neutral) bg-(--surface-panel) px-2.5 text-sm font-medium text-(--text-primary) transition-colors hover:border-(--accent) hover:bg-(--surface-raised) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent-strong) sm:px-3"
 						>
-							<Plus size={16} aria-hidden="true" />
-							New scenario
+							<Plus size={20} aria-hidden="true" />
+							<span className="sr-only sm:not-sr-only">
+								New scenario
+							</span>
 						</button>
 					)
 				}
 			/>
-			<div className="mx-auto max-w-3xl min-[1900px]:max-w-7xl">
-				{scenarios.length > 0 && (
-					<ScenariosToolbar
-						query={filters.query}
-						filter={filters.filter}
-						sort={filters.sort}
-						reversed={filters.reversed}
-						counts={filters.counts}
-						resultCount={filters.results.length}
-						inputRef={searchRef}
-						onQueryChange={filters.setQuery}
-						onFilterChange={filters.setFilter}
-						onSortChange={filters.setSort}
-						onToggleSortDirection={filters.toggleSortDirection}
-					/>
-				)}
-				{filters.results.length ? (
-					<div className="grid grid-cols-1 items-start gap-3 min-[1900px]:grid-cols-2">
-						{filters.results.map(scenario => (
-							<ScenarioCard
-								key={scenario.id}
-								focusTargetRef={
-									scenario.id === setupScenarioId
+			{scenarios.length > 0 && (
+				<ScenariosToolbar
+					query={filters.query}
+					filter={filters.filter}
+					sort={filters.sort}
+					reversed={filters.reversed}
+					counts={filters.counts}
+					resultCount={filters.results.length}
+					inputRef={searchRef}
+					onQueryChange={value => {
+						creation.clearReveal()
+						filters.setQuery(value)
+					}}
+					onFilterChange={value => {
+						creation.clearReveal()
+						filters.setFilter(value)
+					}}
+					onSortChange={filters.setSort}
+					onToggleSortDirection={filters.toggleSortDirection}
+				/>
+			)}
+			{filters.results.length ? (
+				<div className="grid grid-cols-1 items-start gap-3 min-[1900px]:grid-cols-2">
+					{filters.results.map(scenario => (
+						<ScenarioCard
+							key={scenario.id}
+							focusTargetRef={
+								scenario.id === creation.createdId
+									? creation.createdCard
+									: scenario.id === setupScenarioId
 										? setupCard
 										: undefined
-								}
-								scenario={scenario}
-								apps={apps}
-								selectableApps={selectableApps}
-								categories={categories}
-								running={runningId === scenario.id}
-								isScenarioRunning={isScenarioRunning}
-								runningStatus={
-									runningId === scenario.id
-										? runningStatus
-										: undefined
-								}
-								isFavorite={favoriteScenarioIds.includes(
-									scenario.id,
-								)}
-								onToggleFavorite={onToggleFavorite}
-								onRename={onRename}
-								onSetForceClose={onSetForceClose}
-								drives={drives}
-								onSetDriveTrigger={onSetDriveTrigger}
-								onDelete={onDelete}
-								onAddApp={onAddApp}
-								onRemoveApp={onRemoveApp}
-								onRun={onRun}
-							/>
-						))}
-					</div>
-				) : (
-					<ScenariosEmpty
-						filtered={filters.isFiltered}
-						onReset={filters.reset}
-					/>
-				)}
-			</div>
+							}
+							scenario={scenario}
+							apps={apps}
+							selectableApps={selectableApps}
+							categories={categories}
+							running={runningId === scenario.id}
+							isScenarioRunning={isScenarioRunning}
+							runningStatus={
+								runningId === scenario.id
+									? runningStatus
+									: undefined
+							}
+							isFavorite={favoriteScenarioIds.includes(
+								scenario.id,
+							)}
+							onToggleFavorite={onToggleFavorite}
+							onRename={onRename}
+							onSetForceClose={onSetForceClose}
+							drives={drives}
+							onSetDriveTrigger={onSetDriveTrigger}
+							onDelete={onDelete}
+							onAddApp={onAddApp}
+							onRemoveApp={onRemoveApp}
+							onRun={onRun}
+						/>
+					))}
+				</div>
+			) : (
+				<ScenariosEmpty
+					filtered={filters.isFiltered}
+					onReset={filters.reset}
+				/>
+			)}
 		</section>
 	)
 }

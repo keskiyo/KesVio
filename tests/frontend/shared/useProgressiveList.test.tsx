@@ -29,6 +29,54 @@ afterEach(() => {
 })
 
 describe('useProgressiveList', () => {
+	it('reports the actual new rows if a requested row is already shown in the next batch', () => {
+		const view = renderHook(() => useProgressiveList(list(96), 70))
+		expect(view.result.current.visible).toHaveLength(49)
+		expect(view.result.current.nextBatchCount).toBe(47)
+		act(() => view.result.current.revealMore())
+		expect(view.result.current.visible).toHaveLength(96)
+		expect(view.result.current.nextBatchCount).toBe(0)
+	})
+	it('reports one final batch and changes the count on a new filter scope', () => {
+		const view = renderHook(
+			({ count, scope }) => useProgressiveList(list(count), -1, scope),
+			{ initialProps: { count: 96, scope: 'all' } },
+		)
+		expect(view.result.current.nextBatchCount).toBe(48)
+		act(() => view.result.current.revealMore())
+		expect(view.result.current.hasMore).toBe(false)
+		view.rerender({ count: 56, scope: 'filtered' })
+		expect(view.result.current.nextBatchCount).toBe(8)
+	})
+	it('preserves the exposed rows after a small removal and resets for an actual scope change', () => {
+		const view = renderHook(
+			({ items, scope }) => useProgressiveList(items, -1, scope),
+			{
+				initialProps: { items: list(100), scope: '' },
+			},
+		)
+		act(() => view.result.current.revealMore())
+		expect(view.result.current.visible).toHaveLength(96)
+		view.rerender({
+			items: list(100).filter(id => id !== 'app-70'),
+			scope: '',
+		})
+		expect(view.result.current.visible).toHaveLength(96)
+		view.rerender({ items: list(99), scope: 'different query' })
+		expect(view.result.current.visible).toHaveLength(48)
+	})
+
+	it('ignores a queued intersection after the observer is detached', () => {
+		const view = renderHook(() => useProgressiveList(list(200)))
+		act(() =>
+			view.result.current.sentinelRef(document.createElement('div')),
+		)
+		const oldCallback = reveal
+		act(() => view.result.current.sentinelRef(null))
+		act(() => oldCallback?.())
+		expect(view.result.current.visible).toHaveLength(48)
+	})
+
 	it('starts with one batch and reveals more on demand', () => {
 		const view = renderHook(({ items }) => useProgressiveList(items), {
 			initialProps: { items: list(200) },

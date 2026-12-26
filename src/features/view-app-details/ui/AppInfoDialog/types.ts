@@ -14,7 +14,6 @@ export interface AppInfoDialogProps {
 export interface AdditionalInformationProps {
 	details: AppDetails | null
 	isLoading: boolean
-	hasKnownPackageInstallLocation: boolean
 	hasPackageLaunchTarget: boolean
 }
 

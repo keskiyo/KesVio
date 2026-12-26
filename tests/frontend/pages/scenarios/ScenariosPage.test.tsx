@@ -1,5 +1,6 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { ScenariosPage } from '../../../../src/pages/scenarios'
 import type { Scenario } from '../../../../src/entities/scenario'
@@ -106,6 +107,104 @@ async function confirmPicker(picker: HTMLElement) {
 }
 
 describe('ScenariosPage', () => {
+	it('does not steal focus if the user has already moved to another control', async () => {
+		function Harness() {
+			const [scenario, setScenario] = useState({ ...gaming })
+			return (
+				<ScenariosPage
+					{...props([scenario])}
+					onRemoveApp={() => {
+						setScenario(current => ({
+							...current,
+							launchIdentities: [],
+						}))
+						screen
+							.getByRole('button', { name: 'New scenario' })
+							.focus()
+					}}
+				/>
+			)
+		}
+		render(<Harness />)
+		const remove = screen.getByRole('button', {
+			name: 'Remove Backpack Battles from the Launch list of Gaming',
+		})
+		remove.focus()
+		await userEvent.keyboard('{Enter}')
+		expect(remove).not.toBeInTheDocument()
+		expect(
+			screen.getByRole('button', { name: 'New scenario' }),
+		).toHaveFocus()
+	})
+	it.each(['Launch', 'Close'] as const)(
+		'returns focus to Add after removing the last unavailable tile from %s',
+		async label => {
+			const key =
+				label === 'Launch' ? 'launchIdentities' : 'closeIdentities'
+			function Harness() {
+				const [scenario, setScenario] = useState({
+					...empty,
+					[key]: ['missing'],
+				})
+				return (
+					<ScenariosPage
+						{...props([scenario])}
+						onRemoveApp={() =>
+							setScenario(current => ({ ...current, [key]: [] }))
+						}
+					/>
+				)
+			}
+			render(<Harness />)
+			const remove = screen.getByRole('button', {
+				name: new RegExp(`Remove .* from the ${label} list of Empty`),
+			})
+			remove.focus()
+			await userEvent.keyboard('{Enter}')
+			await waitFor(() =>
+				expect(
+					screen.getByRole('button', {
+						name: `Add an app to the ${label} list of Empty`,
+					}),
+				).toHaveFocus(),
+			)
+		},
+	)
+	it('moves focus to the next tile after removing a middle app in the launch list', async () => {
+		function Harness() {
+			const [scenario, setScenario] = useState({
+				...gaming,
+				launchIdentities: ['game', 'chat', 'missing'],
+			})
+			return (
+				<ScenariosPage
+					{...props([scenario])}
+					onRemoveApp={(_id, _list, identity) =>
+						setScenario(current => ({
+							...current,
+							launchIdentities: current.launchIdentities.filter(
+								item => item !== identity,
+							),
+						}))
+					}
+				/>
+			)
+		}
+		render(<Harness />)
+		screen
+			.getByRole('button', {
+				name: 'Remove Discord from the Launch list of Gaming',
+			})
+			.focus()
+		await userEvent.keyboard('{Enter}')
+		await waitFor(() =>
+			expect(
+				screen.getByRole('button', {
+					name: 'Remove Unavailable application from the Launch list of Gaming',
+				}),
+			).toHaveFocus(),
+		)
+	})
 	it('titles the view and counts scenarios', () => {
 		const view = props([gaming])
 		render(<ScenariosPage {...view} />)
@@ -131,21 +230,33 @@ describe('ScenariosPage', () => {
 		expect(screen.queryByText(/Ctrl\+Shift\+K/)).toBeNull()
 	})
 
-	it('uses the same available width as auxiliary tools', () => {
+	it('keeps the header and scenario cards in the same centered content column', () => {
 		render(<ScenariosPage {...props([gaming])} />)
 
 		const page = screen.getByRole('region', { name: 'Scenarios' })
-		expect(page).toHaveClass('w-full')
-		expect(page).not.toHaveClass('mx-auto')
-		expect(page).not.toHaveClass('max-w-3xl')
+		expect(page).toHaveClass(
+			'mx-auto',
+			'max-w-3xl',
+			'min-[1900px]:max-w-7xl',
+		)
+		expect(page).toContainElement(
+			screen.getByRole('heading', { name: 'Scenarios' }),
+		)
+		expect(page).toContainElement(
+			screen.getByRole('region', { name: 'Gaming' }),
+		)
 	})
 
-	it('keeps scenario cards in the compact content column', () => {
+	it('keeps a named and keyboard-operable create action in the heading', async () => {
 		render(<ScenariosPage {...props([gaming])} />)
-
-		const card = screen.getByRole('region', { name: 'Gaming' })
-		expect(card.parentElement?.parentElement).toHaveClass('mx-auto')
-		expect(card.parentElement?.parentElement).toHaveClass('max-w-3xl')
+		const add = screen.getByRole('button', { name: 'New scenario' })
+		expect(add).toHaveAttribute('title', 'New scenario')
+		expect(add.parentElement).not.toHaveClass('w-full')
+		add.focus()
+		await userEvent.keyboard('{Enter}')
+		expect(
+			screen.getByRole('textbox', { name: 'New scenario name' }),
+		).toHaveFocus()
 	})
 
 	it('shows the current operation count for the running scenario', () => {
@@ -165,7 +276,7 @@ describe('ScenariosPage', () => {
 		render(<ScenariosPage {...view} />)
 
 		await userEvent.click(
-			screen.getByRole('button', { name: 'Add scenario' }),
+			screen.getByRole('button', { name: 'New scenario' }),
 		)
 		await userEvent.type(
 			screen.getByRole('textbox', { name: 'New scenario name' }),
@@ -178,6 +289,172 @@ describe('ScenariosPage', () => {
 		expect(view.onCreate).toHaveBeenCalledWith('Focus')
 	})
 
+	it.each(['Favorites', 'Recent', 'query'])(
+		'reveals and focuses a new scenario under %s',
+		async mode => {
+			const view = props(
+				[{ ...gaming, lastRunAt: 100 }, work],
+				['gaming'],
+			)
+			const { rerender } = render(<ScenariosPage {...view} />)
+			const sort = screen.getByRole('combobox', {
+				name: 'Sort scenarios',
+			})
+			await userEvent.selectOptions(sort, 'name')
+			await userEvent.click(
+				screen.getByRole('button', {
+					name: /default order, press to reverse it/,
+				}),
+			)
+			if (mode === 'query') {
+				await userEvent.type(
+					screen.getByRole('searchbox', { name: 'Search scenarios' }),
+					'no-match-xyz',
+				)
+			} else {
+				await userEvent.click(
+					screen.getByRole('button', {
+						name: new RegExp(`^${mode}`),
+					}),
+				)
+			}
+			await userEvent.click(
+				screen.getByRole('button', { name: 'New scenario' }),
+			)
+			await userEvent.type(
+				screen.getByRole('textbox', { name: 'New scenario name' }),
+				'Focus{Enter}',
+			)
+			rerender(
+				<ScenariosPage
+					{...view}
+					scenarios={[
+						...view.scenarios,
+						{ ...empty, id: 'new', name: 'Focus' },
+					]}
+				/>,
+			)
+			const card = await screen.findByRole('region', { name: 'Focus' })
+			await waitFor(() => expect(card).toHaveFocus())
+			expect(card).toHaveAttribute('tabindex', '-1')
+			expect(sort).toHaveValue('name')
+			expect(
+				screen.getByRole('button', { name: /reversed order/ }),
+			).toHaveAttribute('aria-pressed', 'true')
+			expect(
+				screen.getByRole('button', { name: /^All/ }),
+			).toHaveAttribute('aria-pressed', 'true')
+			expect(
+				screen.getByRole('searchbox', { name: 'Search scenarios' }),
+			).toHaveValue('')
+		},
+	)
+
+	it('restores focus on canceled creation and preserves the filter', async () => {
+		render(<ScenariosPage {...props([gaming], ['gaming'])} />)
+		await userEvent.click(
+			screen.getByRole('button', { name: /^Favorites/ }),
+		)
+		await userEvent.click(
+			screen.getByRole('button', { name: 'New scenario' }),
+		)
+		await userEvent.keyboard('{Escape}')
+		expect(
+			screen.getByRole('button', { name: 'New scenario' }),
+		).toHaveFocus()
+		expect(
+			screen.getByRole('button', { name: /^Favorites/ }),
+		).toHaveAttribute('aria-pressed', 'true')
+	})
+
+	it('keeps focus and associates an inline validation error with the name', async () => {
+		const view = props([gaming])
+		view.onCreate.mockReturnValue({
+			ok: false,
+			error: 'Scenario name already exists',
+		})
+		render(<ScenariosPage {...view} />)
+		await userEvent.click(
+			screen.getByRole('button', { name: 'New scenario' }),
+		)
+		await userEvent.type(
+			screen.getByRole('textbox', { name: 'New scenario name' }),
+			'Gaming',
+		)
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Save scenario name' }),
+		)
+		const input = screen.getByRole('textbox', { name: 'New scenario name' })
+		expect(input).toHaveFocus()
+		expect(input).toHaveAttribute('aria-invalid', 'true')
+		expect(input).toHaveAccessibleDescription(
+			'Scenario name already exists',
+		)
+	})
+
+	it.each(['cancel', 'save'])(
+		'restores rename trigger focus after %s',
+		async action => {
+			render(<ScenariosPage {...props([gaming])} />)
+			await userEvent.click(
+				screen.getByRole('button', { name: 'Rename Gaming' }),
+			)
+			await userEvent.keyboard(
+				action === 'cancel' ? '{Escape}' : '{Enter}',
+			)
+			expect(
+				screen.getByRole('button', { name: 'Rename Gaming' }),
+			).toHaveFocus()
+		},
+	)
+
+	it('traps each queued close warning and restores the original Close Add trigger', async () => {
+		const view = {
+			...props([empty]),
+			apps: [...catalog, explorer, unclosable],
+			selectableApps: [...catalog, explorer, unclosable],
+		}
+		render(<ScenariosPage {...view} />)
+		const opener = screen.getByRole('button', {
+			name: 'Add an app to the Close list of Empty',
+		})
+		const picker = await openPicker('Close', 'Empty')
+		await check(picker, new RegExp(explorer.name))
+		await check(picker, new RegExp(unclosable.name))
+		await confirmPicker(picker)
+		const first = screen.getByRole('alertdialog', {
+			name: `Add ${explorer.name} to the close list`,
+		})
+		expect(first).toHaveAttribute('aria-modal', 'true')
+		expect(
+			within(first).getByRole('button', { name: 'Cancel' }),
+		).toHaveFocus()
+		await userEvent.keyboard('{Escape}')
+		expect(first).toBeInTheDocument()
+		expect(view.onAddApp).not.toHaveBeenCalled()
+		for (let i = 0; i < 5; i++) {
+			await userEvent.tab()
+			expect(first).toContainElement(
+				document.activeElement as HTMLElement,
+			)
+		}
+		await userEvent.click(
+			within(first).getByRole('button', { name: 'Add anyway' }),
+		)
+		const second = screen.getByRole('alertdialog', {
+			name: `Add ${unclosable.name} to the close list`,
+		})
+		expect(
+			within(second).getByRole('button', { name: 'Cancel' }),
+		).toHaveFocus()
+		await userEvent.click(
+			within(second).getByRole('button', { name: 'Cancel' }),
+		)
+		expect(view.onAddApp.mock.calls).toEqual([
+			['empty', 'close', 'explorer'],
+		])
+		expect(opener).toHaveFocus()
+	})
 	it('renames a scenario in place', async () => {
 		const view = props([gaming])
 		render(<ScenariosPage {...view} />)
@@ -334,6 +611,7 @@ describe('ScenariosPage', () => {
 			name: 'Add Проводник to the close list',
 		})
 		expect(warning).toHaveTextContent(/ends the shell/)
+		expect(warning).toHaveAccessibleDescription(/ends the shell/)
 
 		await userEvent.click(
 			within(warning).getByRole('button', { name: 'Add anyway' }),

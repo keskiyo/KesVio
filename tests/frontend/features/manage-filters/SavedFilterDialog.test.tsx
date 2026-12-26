@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { SavedFilterDialog } from '../../../../src/features/manage-filters'
+import { SavedFilterDialog } from '../../../../src/features/manage-filters/ui/SavedFilterDialog/SavedFilterDialog'
 
 describe('saved filter editor', () => {
 	it('focuses the name and saves selected criteria', async () => {

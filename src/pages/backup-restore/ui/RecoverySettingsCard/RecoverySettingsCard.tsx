@@ -8,6 +8,8 @@ import type { RecoverySettingsCardProps } from './types'
 export function RecoverySettingsCard({
 	inputRef,
 	pending,
+	reading,
+	feedback,
 	localBackupAvailable,
 	onSelect,
 	onRequestRestore,
@@ -21,10 +23,16 @@ export function RecoverySettingsCard({
 				title="Recover settings"
 				description="Choose a file or the local backup."
 			/>
+			<p className="mt-3 text-xs leading-5 text-(--text-muted)">
+				Excludes scan folders and tray behaviour in KesVio, plus Windows
+				startup settings.
+			</p>
 			<div className="mt-5 divide-y divide-(--border-neutral)">
 				<ImportRecoveryMethod
 					inputRef={inputRef}
 					pending={pending}
+					reading={reading}
+					feedback={feedback}
 					onSelect={onSelect}
 					onCancel={onCancel}
 					onConfirm={onConfirm}
@@ -32,6 +40,7 @@ export function RecoverySettingsCard({
 				<LocalRecoveryMethod
 					pending={pending}
 					localBackupAvailable={localBackupAvailable}
+					feedback={feedback}
 					onRequestRestore={onRequestRestore}
 					onCancel={onCancel}
 					onConfirm={onConfirm}

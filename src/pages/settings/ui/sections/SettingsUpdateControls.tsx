@@ -1,4 +1,4 @@
-import { Clock, ExternalLink, RefreshCw, Send } from 'lucide-react'
+import { Clock, RefreshCw, Send } from 'lucide-react'
 import {
 	ACTION_BUTTON_PRIMARY,
 	ACTION_BUTTON_QUIET,
@@ -18,8 +18,8 @@ export function SettingsUpdateControls({
 	return (
 		<>
 			<SettingsRow
-				icon={GithubIcon}
-				title="Updates and source"
+				icon={RefreshCw}
+				title="Updates"
 				description={
 					updater.update
 						? `Version ${updater.update.version} is available.`
@@ -28,27 +28,22 @@ export function SettingsUpdateControls({
 			>
 				<button
 					type="button"
-					disabled={updater.status === 'checking'}
+					disabled={
+						updater.installing || updater.status === 'checking'
+					}
 					onClick={() => void updater.checkNow()}
 					className={ACTION_BUTTON_PRIMARY}
 				>
 					<RefreshCw
 						size={16}
 						className={
-							updater.status === 'checking' ? 'animate-spin' : ''
+							updater.status === 'checking'
+								? 'animate-spin motion-reduce:animate-none'
+								: ''
 						}
 						aria-hidden="true"
 					/>
 					Check updates
-				</button>
-				<button
-					type="button"
-					aria-label="Open KesVio on GitHub"
-					onClick={() => void onOpenGithub()}
-					className={ACTION_BUTTON_QUIET}
-				>
-					<GithubIcon size={16} aria-hidden="true" />
-					keskiyo
 				</button>
 			</SettingsRow>
 			<div className="flex flex-wrap items-center gap-4 border-b border-slate-200 p-5">
@@ -69,27 +64,30 @@ export function SettingsUpdateControls({
 					}
 				/>
 			</div>
-			<button
-				type="button"
-				aria-label="Open @keskiyo on Telegram"
-				onClick={() => void onOpenTelegram()}
-				className="flex w-full items-center gap-4 p-5 text-left hover:bg-violet-100/55 focus-visible:outline-2 focus-visible:outline-violet-500"
+			<div
+				role="group"
+				aria-label="Project links"
+				className="flex flex-wrap gap-2 px-5 py-2"
 			>
-				<span className="telegram-accent grid size-10 place-items-center rounded-xl">
-					<Send size={19} aria-hidden="true" />
-				</span>
-				<span className="flex-1">
-					<span className="block font-medium">Telegram</span>
-					<span className="mt-1 block text-sm text-slate-600">
-						@keskiyo
-					</span>
-				</span>
-				<ExternalLink
-					size={17}
-					className="text-slate-500"
-					aria-hidden="true"
-				/>
-			</button>
+				<button
+					type="button"
+					aria-label="Open KesVio on GitHub"
+					onClick={() => void onOpenGithub()}
+					className={ACTION_BUTTON_QUIET}
+				>
+					<GithubIcon size={16} aria-hidden="true" />
+					GitHub
+				</button>
+				<button
+					type="button"
+					aria-label="Open @keskiyo on Telegram"
+					onClick={() => void onOpenTelegram()}
+					className={ACTION_BUTTON_QUIET}
+				>
+					<Send size={16} aria-hidden="true" />
+					Telegram
+				</button>
+			</div>
 		</>
 	)
 }

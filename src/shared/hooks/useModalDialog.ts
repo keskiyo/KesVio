@@ -22,24 +22,30 @@ export function useModalDialog({
 	useBodyScrollLock()
 	useFocusTrap(ref)
 
-	const restoreTarget = useRef<Element | null>(null)
+	const restoreTarget = useRef<Element | null | undefined>(undefined)
 	useLayoutEffect(() => {
-		restoreTarget.current =
-			restoreFocusTo?.current ?? document.activeElement
+		if (restoreTarget.current === undefined)
+			restoreTarget.current =
+				restoreFocusTo?.current ?? document.activeElement
 		const target =
 			initialFocusRef?.current ??
 			ref.current?.querySelector<HTMLElement>('button')
 		target?.focus()
 	}, [initialFocusRef, ref, restoreFocusTo])
 	useEffect(() => {
-		const opener = restoreTarget.current
+		const opener = restoreTarget.current ?? null
 		return () => restoreFocus(opener)
 	}, [])
 
 	useEffect(() => {
 		if (!onDismiss || !dismissible) return
 		function onKeyDown(event: KeyboardEvent) {
-			if (event.key !== 'Escape') return
+			if (
+				event.key !== 'Escape' ||
+				event.isComposing ||
+				event.defaultPrevented
+			)
+				return
 			if (ref.current && !isTopmostModal(ref.current)) return
 			event.preventDefault()
 			onDismiss?.()

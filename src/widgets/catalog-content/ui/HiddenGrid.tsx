@@ -1,25 +1,28 @@
 import { EyeOff, RotateCcw, SearchX } from 'lucide-react'
-import { useState } from 'react'
+import { useContext, useMemo } from 'react'
+import { useProgressiveList } from '../../../shared/hooks/useProgressiveList'
+import { CatalogRevealContext } from '../model/catalogRevealContext'
+import { CatalogMore } from './CatalogMore'
 import { sortFavoritesFirst } from '../../../entities/app'
-import { ConfirmDialog } from '../../../shared/ui/ConfirmDialog'
 import type { HiddenGridProps } from '../types'
 import { AppRow } from './AppRow/AppRow'
 import { APP_ROW_GRID, APP_ROW_PAGE } from './AppRow/data'
 import { RowAction } from './AppRow/RowAction'
 import { CatalogViewHeader } from './CatalogViewHeader'
 import { ViewEmptyState } from './ViewEmptyState'
-
-const NAMES_SHOWN = 5
-
-function hiddenNamesSummary(names: string[]): string {
-	const shown = names.slice(0, NAMES_SHOWN).join(', ')
-	const rest = names.length - NAMES_SHOWN
-	return rest > 0 ? `${shown} and ${rest} more` : shown
-}
+import { HiddenBulkRestore } from './HiddenBulkRestore'
 
 export function HiddenGrid(props: HiddenGridProps) {
-	const [confirmingRestoreAll, setConfirmingRestoreAll] = useState(false)
-	const apps = sortFavoritesFirst(props.apps, props.favoriteAppIds)
+	const apps = useMemo(
+		() => sortFavoritesFirst(props.apps, new Set(props.favoriteAppIds)),
+		[props.apps, props.favoriteAppIds],
+	)
+	const revealId = useContext(CatalogRevealContext)
+	const matches = props.hasQuery || Boolean(props.hasSavedFilter)
+	const page = useProgressiveList(
+		apps,
+		revealId ? apps.findIndex(app => app.id === revealId) : -1,
+	)
 	return (
 		<section aria-labelledby="hidden-title" className={APP_ROW_PAGE}>
 			<CatalogViewHeader
@@ -27,41 +30,20 @@ export function HiddenGrid(props: HiddenGridProps) {
 				title="Hidden"
 				titleId="hidden-title"
 				count={apps.length}
+				focusableTitle
 				description="Applications removed from your main catalog."
-			/>
-			{apps.length > 1 && (
-				<div className="mb-3 grid sm:flex">
-					<RowAction
-						icon={RotateCcw}
-						label="Restore all"
-						accessibleLabel={`Restore all ${apps.length} apps to catalog`}
-						onClick={() => setConfirmingRestoreAll(true)}
+				actionLayout="inline"
+				action={
+					<HiddenBulkRestore
+						apps={apps}
+						matches={matches}
+						onRestore={props.onRestoreAll}
 					/>
-				</div>
-			)}
-			{confirmingRestoreAll && (
-				<ConfirmDialog
-					tone="calm"
-					label="Restore all hidden apps"
-					title={`Restore all ${apps.length} apps?`}
-					description="Apps return to their categories. You can undo this."
-					confirmLabel="Restore all"
-					confirmIcon={RotateCcw}
-					closeLabel="Close restoring all hidden apps"
-					onClose={() => setConfirmingRestoreAll(false)}
-					onConfirm={() => {
-						setConfirmingRestoreAll(false)
-						props.onRestoreAll(apps.map(app => app.id))
-					}}
-				>
-					<p className="text-sm break-words text-(--text-secondary)">
-						{hiddenNamesSummary(apps.map(app => app.name))}
-					</p>
-				</ConfirmDialog>
-			)}
+				}
+			/>
 			{apps.length ? (
 				<div className={APP_ROW_GRID}>
-					{apps.map(app => (
+					{page.visible.map(app => (
 						<AppRow
 							key={app.id}
 							app={app}
@@ -84,14 +66,19 @@ export function HiddenGrid(props: HiddenGridProps) {
 							}
 						/>
 					))}
+					<CatalogMore list={page} />
 				</div>
 			) : (
 				(props.emptySearch ??
-				(props.hasQuery ? (
+				(matches ? (
 					<ViewEmptyState
 						icon={SearchX}
 						title="No matching hidden apps"
-						description="Try a different search."
+						description={
+							props.hasSavedFilter
+								? 'Try a different search or filter.'
+								: 'Try a different search.'
+						}
 					/>
 				) : (
 					<ViewEmptyState

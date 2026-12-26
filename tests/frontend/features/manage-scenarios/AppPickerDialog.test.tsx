@@ -62,6 +62,15 @@ function setup(props: Partial<Parameters<typeof AppPickerDialog>[0]> = {}) {
 }
 
 describe('AppPickerDialog', () => {
+	it('lets the IME consume Escape before closing the picker', () => {
+		const { onClose } = setup()
+		const search = screen.getByRole('searchbox', { name: LABEL })
+		fireEvent.keyDown(search, { key: 'Escape', isComposing: true })
+		expect(onClose).not.toHaveBeenCalled()
+		fireEvent.keyDown(search, { key: 'Escape' })
+		expect(onClose).toHaveBeenCalledOnce()
+	})
+
 	it('is a modal dialog that takes focus in its search field', () => {
 		setup()
 
@@ -177,6 +186,22 @@ describe('AppPickerDialog', () => {
 		expect(screen.getByRole('switch', { name: /Discord/ })).toBeChecked()
 	})
 
+	it('reports the total selection separately from the current search matches', async () => {
+		const { onConfirm } = setup()
+		await userEvent.click(screen.getByRole('switch', { name: /Discord/ }))
+		await userEvent.type(
+			screen.getByRole('searchbox', { name: LABEL }),
+			'zzz',
+		)
+		expect(screen.getByRole('dialog', { name: LABEL })).toHaveTextContent(
+			'1 selected · 0 matches',
+		)
+		await userEvent.click(
+			screen.getByRole('button', { name: 'Add selected apps' }),
+		)
+		expect(onConfirm).toHaveBeenCalledExactlyOnceWith([catalog[0]])
+	})
+
 	it('confirms nothing while nothing is switched on', async () => {
 		const { onConfirm } = setup()
 
@@ -226,16 +251,16 @@ describe('AppPickerDialog', () => {
 
 		expect(screen.getAllByRole('switch')).toHaveLength(48)
 		expect(screen.getByRole('dialog', { name: LABEL })).toHaveTextContent(
-			'0 selected of 400',
+			'0 selected · 400 matches',
 		)
 
 		await userEvent.click(
-			screen.getByRole('button', { name: 'Show 352 more' }),
+			screen.getByRole('button', { name: 'Show 48 more' }),
 		)
 
 		expect(screen.getAllByRole('switch')).toHaveLength(96)
 		expect(
-			screen.getByRole('button', { name: 'Show 304 more' }),
+			screen.getByRole('button', { name: 'Show 48 more' }),
 		).toBeVisible()
 	})
 

@@ -17,7 +17,6 @@ export interface InstallersDocsGridProps {
 	onLaunch(app: AppInfo): Promise<void>
 	onMoveApp(id: string, category: AppCategory): void
 	onInfo(app: AppInfo): void
-	onOpenFolder(app: AppInfo): Promise<void>
 	onManageInWindows(): Promise<void>
 	fileActions: AppFileActions
 	onHide(id: string): void

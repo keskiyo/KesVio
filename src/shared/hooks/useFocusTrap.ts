@@ -1,37 +1,42 @@
 import { useEffect, type RefObject } from 'react'
 import { isTopmostModal } from '../lib/modalLayering'
 
-const FOCUSABLE =
-	'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])'
-
-function isReachable(element: HTMLElement): boolean {
-	return (
-		!element.hasAttribute('hidden') &&
-		element.getAttribute('aria-hidden') !== 'true' &&
-		!(element as HTMLButtonElement).disabled
-	)
-}
+import { reachableFocusTargets } from '../lib/focus'
 
 export function useFocusTrap(ref: RefObject<HTMLElement | null>) {
 	useEffect(() => {
 		const container = ref.current
 		if (!container) return
 		function onKeyDown(event: KeyboardEvent) {
-			if (event.key !== 'Tab' || !container || !isTopmostModal(container))
+			if (
+				event.key !== 'Tab' ||
+				event.defaultPrevented ||
+				!container ||
+				!isTopmostModal(container)
+			)
 				return
-			const items = Array.from(
-				container.querySelectorAll<HTMLElement>(FOCUSABLE),
-			).filter(isReachable)
-			if (items.length === 0) return
+			const items = reachableFocusTargets(container)
+			if (items.length === 0) {
+				event.preventDefault()
+				if (!container.hasAttribute('tabindex')) container.tabIndex = -1
+				container.focus({ preventScroll: true })
+				return
+			}
 			const first = items[0]
 			const last = items[items.length - 1]
 			const active = document.activeElement
 			if (event.shiftKey) {
-				if (active === first || !container.contains(active)) {
+				if (
+					active === first ||
+					!items.includes(active as HTMLElement)
+				) {
 					event.preventDefault()
 					last.focus()
 				}
-			} else if (active === last) {
+			} else if (
+				active === last ||
+				!items.includes(active as HTMLElement)
+			) {
 				event.preventDefault()
 				first.focus()
 			}

@@ -23,18 +23,16 @@ export function groupAppsByCategory(
 	return groups
 }
 
+const appNameCollator = new Intl.Collator(undefined, { sensitivity: 'base' })
+
 export function sortFavoritesFirst(
 	apps: readonly AppInfo[],
-	favoriteAppIds: readonly string[],
+	favoriteIds: ReadonlySet<string>,
 ): AppInfo[] {
-	const isFavorite = new Set(favoriteAppIds)
 	return [...apps].sort((a, b) => {
-		const aFav = isFavorite.has(a.id) ? 0 : 1
-		const bFav = isFavorite.has(b.id) ? 0 : 1
-		return (
-			aFav - bFav ||
-			a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
-		)
+		const aFav = favoriteIds.has(a.id) ? 0 : 1
+		const bFav = favoriteIds.has(b.id) ? 0 : 1
+		return aFav - bFav || appNameCollator.compare(a.name, b.name)
 	})
 }
 

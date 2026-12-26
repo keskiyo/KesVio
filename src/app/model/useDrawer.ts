@@ -14,15 +14,14 @@ export function useDrawer(desktopNavigation: boolean) {
 		if (desktopNavigation) setOpen(false)
 	}, [desktopNavigation])
 
-	useEffect(() => {
-		if (open) setMounted(true)
-	}, [open])
-
 	return {
 		open,
 		mounted,
 		close,
-		onOpen: () => setOpen(true),
+		onOpen: () => {
+			setMounted(true)
+			setOpen(true)
+		},
 		onExited: () => setMounted(false),
 	}
 }

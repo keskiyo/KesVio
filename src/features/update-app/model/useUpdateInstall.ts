@@ -12,6 +12,9 @@ export function useUpdateInstall(
 	relaunch: () => Promise<void>,
 ) {
 	const [phase, setPhase] = useState<UpdateInstallPhase>('idle')
+	const [attemptedVersion, setAttemptedVersion] = useState<string | null>(
+		null,
+	)
 	const [progress, setProgress] = useState<number | null>(null)
 	const [error, setError] = useState<string | null>(null)
 	const inFlight = useRef(false)
@@ -28,6 +31,7 @@ export function useUpdateInstall(
 		const available = resource.acquire()
 		if (!available) return
 		inFlight.current = true
+		setAttemptedVersion(available.version)
 		setError(null)
 		setPhase('downloading')
 		setProgress(0)
@@ -76,6 +80,7 @@ export function useUpdateInstall(
 		}
 	}, [resource, relaunch, phase])
 	return {
+		attemptedVersion,
 		phase,
 		progress,
 		error,

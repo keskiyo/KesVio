@@ -8,7 +8,6 @@ import type { BackupConfirmationProps } from '../types'
 export function BackupConfirmation({
 	question,
 	confirmLabel,
-	returnFocusRef,
 	onCancel,
 	onConfirm,
 }: BackupConfirmationProps) {
@@ -18,11 +17,6 @@ export function BackupConfirmation({
 	useEffect(() => {
 		confirmationRef.current?.focus()
 	}, [])
-
-	function cancel() {
-		onCancel()
-		returnFocusRef.current?.focus()
-	}
 
 	return (
 		<div
@@ -41,7 +35,7 @@ export function BackupConfirmation({
 			<div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2">
 				<button
 					type="button"
-					onClick={cancel}
+					onClick={onCancel}
 					className={ACTION_BUTTON_NEUTRAL}
 				>
 					Cancel

@@ -18,7 +18,7 @@ export function ScenariosToolbar({
 }: ScenariosToolbarProps) {
 	return (
 		<div className="mb-4 flex flex-col gap-3 rounded-2xl border border-(--border-neutral) bg-(--surface-panel) p-3">
-			<div className="flex items-center gap-2 rounded-lg border border-(--border-neutral) bg-(--surface-inset) px-3">
+			<div className="flex items-center gap-2 rounded-lg border border-(--border-neutral) bg-(--surface-inset) px-3 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-(--accent-strong)">
 				<Search size={16} aria-hidden="true" />
 				<input
 					ref={inputRef}

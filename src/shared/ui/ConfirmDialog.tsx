@@ -1,6 +1,6 @@
 import { SECONDARY_CONTROL } from './buttonVariants'
 import { type LucideIcon, TriangleAlert, Trash2, X } from 'lucide-react'
-import { useRef } from 'react'
+import { useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useModalDialog } from '../hooks/useModalDialog'
 import type { ReactNode } from 'react'
@@ -42,6 +42,7 @@ export function ConfirmDialog({
 	onConfirm,
 	onClose,
 }: ConfirmDialogProps) {
+	const descriptionId = useId()
 	const dialogRef = useRef<HTMLElement>(null)
 	const cancelRef = useRef<HTMLButtonElement>(null)
 	useModalDialog({ ref: dialogRef, initialFocusRef: cancelRef })
@@ -53,6 +54,7 @@ export function ConfirmDialog({
 				role="alertdialog"
 				aria-modal="true"
 				aria-label={label}
+				aria-describedby={descriptionId}
 				className="motion-panel flex max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100vw-2rem))] flex-col rounded-2xl border border-(--border-neutral) bg-(--surface-panel) p-5 text-(--text-primary) shadow-(--shadow-dialog)"
 			>
 				<div className="-m-1 min-h-0 overflow-y-auto overscroll-contain p-1 wrap-anywhere">
@@ -68,7 +70,10 @@ export function ConfirmDialog({
 						</span>
 						<div className="min-w-0 flex-1">
 							<h2 className="text-base font-semibold">{title}</h2>
-							<p className="mt-2 text-sm leading-6 text-(--text-muted)">
+							<p
+								id={descriptionId}
+								className="mt-2 text-sm leading-6 text-(--text-muted)"
+							>
 								{description}
 							</p>
 						</div>

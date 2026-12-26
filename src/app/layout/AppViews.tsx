@@ -26,7 +26,6 @@ export function AppViews({
 	onFirstScan,
 	onForceFullScan,
 	onRefreshCatalog,
-	onOpenFolder,
 	fileActions,
 }: AppViewsProps) {
 	const [scanPromptDismissed, setScanPromptDismissed] = useState(false)
@@ -173,6 +172,7 @@ export function AppViews({
 							installedApps: catalog.primaryApps,
 							isLoading: state.isLoading,
 							hasQuery: deferredQuery.trim().length > 0,
+							hasSavedFilter: Boolean(catalog.activeFilter),
 							searchQuery: state.query,
 							bestMatch,
 							diagnostics: state.catalogDiagnostics,
@@ -204,7 +204,6 @@ export function AppViews({
 							onMoveApp: state.moveApp,
 							onLaunch: dialogs.installerLaunch.requestLaunch,
 							onInfo: dialogs.appInfo.open,
-							onOpenFolder,
 							onManageInWindows: systemClient.openAppsSettings,
 							fileActions,
 							onHide: state.hideApp,

@@ -200,10 +200,10 @@ describe('useAppFeedback', () => {
 		)
 
 		await act(() =>
-			result.current.openFolder({
+			result.current.fileActions.openFolder({
 				id: 'setup',
 				name: 'Setup',
-			} as Parameters<typeof result.current.openFolder>[0]),
+			} as Parameters<typeof result.current.fileActions.openFolder>[0]),
 		)
 
 		expect(toastError).toHaveBeenCalledWith(
@@ -276,6 +276,24 @@ describe('useAppFeedback', () => {
 		expect(toastError).toHaveBeenCalledWith(
 			'Could not launch Editor as administrator',
 		)
+	})
+
+	it('does not share elevation answers between different ids with the same preference witness', async () => {
+		const onCanLaunchElevated = vi
+			.fn()
+			.mockResolvedValueOnce(true)
+			.mockResolvedValueOnce(false)
+		const { result } = renderHook(() =>
+			useAppFeedback(options({ onCanLaunchElevated })),
+		)
+		const ask = result.current.fileActions.canLaunchElevated!
+		await expect(
+			ask({ ...editor, preferenceIdentity: 'shared' }),
+		).resolves.toBe(true)
+		await expect(
+			ask({ ...editor, id: 'editor-safe', preferenceIdentity: 'shared' }),
+		).resolves.toBe(false)
+		expect(onCanLaunchElevated).toHaveBeenCalledTimes(2)
 	})
 
 	it('asks Windows once per app and retries only after a failed answer', async () => {

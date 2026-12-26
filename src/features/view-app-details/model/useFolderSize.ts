@@ -17,31 +17,36 @@ export function folderSizeLabel(size: FolderSize): string {
 export function useFolderSize(
 	appId: string,
 	appsClient: Pick<AppsClient, 'measureAppFolder'>,
+	expectedIdentity?: string,
 ) {
 	const [state, setState] = useState<FolderSizeState>({ status: 'idle' })
-	const currentId = useRef(appId)
+	const key = JSON.stringify([appId, expectedIdentity])
+	const current = useRef({ key, version: 0 })
 	const { measureAppFolder } = appsClient
 
 	useEffect(() => {
-		currentId.current = appId
+		current.current = { key, version: current.current.version + 1 }
 		setState({ status: 'idle' })
 		return () => {
-			currentId.current = ''
+			current.current = { key: '', version: current.current.version + 1 }
 		}
-	}, [appId])
+	}, [key])
 
 	const measure = useCallback(async () => {
-		if (!measureAppFolder) return
-		const requested = appId
+		if (!measureAppFolder || current.current.key !== key) return
+		const requested = { key, version: current.current.version + 1 }
+		current.current = requested
 		setState({ status: 'measuring' })
 		try {
-			const size = await measureAppFolder(requested)
-			if (currentId.current === requested)
+			const size = await (expectedIdentity === undefined
+				? measureAppFolder(appId)
+				: measureAppFolder(appId, expectedIdentity))
+			if (current.current === requested)
 				setState({ status: 'done', size })
 		} catch {
-			if (currentId.current === requested) setState({ status: 'failed' })
+			if (current.current === requested) setState({ status: 'failed' })
 		}
-	}, [appId, measureAppFolder])
+	}, [appId, key, expectedIdentity, measureAppFolder])
 
 	const label =
 		state.status === 'done'

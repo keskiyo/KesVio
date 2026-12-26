@@ -11,7 +11,7 @@ interface Props {
 export function BrowserCache({ clear, measure }: Props) {
 	const [busy, setBusy] = useState(false)
 	const [status, setStatus] = useState(
-		'Temporary WebView2 files only. Keeps your catalog and settings.',
+		'Temporary files only. Keeps your catalog and settings.',
 	)
 	async function run(clean: boolean) {
 		if (busy) return

@@ -1,8 +1,3 @@
-.telegram-accent {
-	color: var(--color-telegram-text);
-	background: color-mix(in oklab, var(--color-telegram) 15%, transparent);
-}
-
 .utility-accent-button {
 	background: var(--utility-accent);
 }

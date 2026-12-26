@@ -1,8 +1,6 @@
 import {
 	type AppInfo,
-	type AppView,
 	appIdentity,
-	createMarkLookup,
 	filterVisibleApps,
 	selectRecentApps,
 } from '../../../entities/app'
@@ -29,7 +27,6 @@ export interface MorePreview {
 
 interface PreviewInput {
 	categorizedApps: AppInfo[]
-	favoriteAppIds: string[]
 	firstSeenAt: Record<string, number>
 	hiddenAppIds: string[]
 	scenarios: Scenario[]
@@ -37,15 +34,14 @@ interface PreviewInput {
 
 export function buildMorePreview({
 	categorizedApps,
-	favoriteAppIds,
 	firstSeenAt,
 	hiddenAppIds,
 	scenarios,
 }: PreviewInput): MorePreview {
-	const isHidden = createMarkLookup(hiddenAppIds, [])
-	const isFavorite = createMarkLookup(favoriteAppIds, [])
-	const area = (view: AppView) =>
-		filterVisibleApps(categorizedApps, view, isHidden, isFavorite)
+	const hiddenOrder = new Map(hiddenAppIds.map((id, index) => [id, index]))
+	const isHidden = (app: AppInfo) => hiddenOrder.has(app.id)
+	const area = (view: 'auxiliary' | 'hidden' | 'installers_docs') =>
+		filterVisibleApps(categorizedApps, view, isHidden, () => false)
 	const seenAt = (app: AppInfo): number | null => {
 		const value = firstSeenAt[appIdentity(app)]
 		return Number.isFinite(value) && value > 0 ? value : null
@@ -53,7 +49,6 @@ export function buildMorePreview({
 	const firstSeen = (app: AppInfo) => seenAt(app) ?? 0
 	const previewItems = (apps: AppInfo[]): MorePreviewItem[] =>
 		apps.map(app => ({ app, firstSeenAt: seenAt(app) }))
-	const hiddenOrder = new Map(hiddenAppIds.map((id, index) => [id, index]))
 
 	return {
 		auxiliary: previewItems(

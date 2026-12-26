@@ -82,8 +82,16 @@ describe('saved filter live scope', () => {
 		expect(result.current.scopedApps).toEqual([editor])
 		act(() => vi.advanceTimersByTime(60_000))
 		expect(result.current.scopedApps).toEqual([])
-		rerender({ ...state, activeView: 'settings' })
-		expect(vi.getTimerCount()).toBe(0)
+		for (const activeView of [
+			'settings',
+			'catalog_health',
+			'backup_restore',
+		] as const) {
+			rerender({ ...state, activeView })
+			expect(vi.getTimerCount()).toBe(0)
+			rerender(state)
+			expect(vi.getTimerCount()).toBe(1)
+		}
 		rerender(state)
 		expect(vi.getTimerCount()).toBe(1)
 		unmount()

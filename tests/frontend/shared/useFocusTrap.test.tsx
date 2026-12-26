@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef } from 'react'
 import { describe, expect, it } from 'vitest'
@@ -28,6 +28,77 @@ function Trapped({ disabledMiddle = false }: { disabledMiddle?: boolean }) {
 }
 
 describe('useFocusTrap', () => {
+	it('contains Tab in both directions when all controls are disabled', () => {
+		function Pending() {
+			const dialog = useRef<HTMLDivElement>(null)
+			useFocusTrap(dialog)
+			return (
+				<>
+					<button type="button">Background</button>
+					<div
+						ref={dialog}
+						role="dialog"
+						aria-modal="true"
+						tabIndex={-1}
+					>
+						<button type="button" disabled>
+							Pending
+						</button>
+					</div>
+				</>
+			)
+		}
+		render(<Pending />)
+		const background = screen.getByRole('button', { name: 'Background' })
+		const modal = screen.getByRole('dialog')
+		for (const shiftKey of [false, true]) {
+			background.focus()
+			expect(
+				fireEvent.keyDown(background, { key: 'Tab', shiftKey }),
+			).toBe(false)
+			expect(modal).toHaveFocus()
+		}
+	})
+
+	it('wraps past unreachable controls without landing outside', () => {
+		function Excluded() {
+			const dialog = useRef<HTMLDivElement>(null)
+			useFocusTrap(dialog)
+			return (
+				<div ref={dialog} role="dialog" aria-modal="true">
+					<div hidden>
+						<button type="button">Hidden</button>
+					</div>
+					<button type="button">First</button>
+					<button type="button">Last</button>
+					<button type="button" tabIndex={-1}>
+						Programmatic
+					</button>
+					<div aria-hidden="true">
+						<button type="button">Hidden parent</button>
+					</div>
+					<div
+						ref={node => {
+							node?.setAttribute('inert', '')
+						}}
+					>
+						<button type="button">Inert</button>
+					</div>
+				</div>
+			)
+		}
+		render(<Excluded />)
+		const first = screen.getByRole('button', { name: 'First' })
+		const last = screen.getByRole('button', { name: 'Last' })
+		last.focus()
+		expect(fireEvent.keyDown(last, { key: 'Tab' })).toBe(false)
+		expect(first).toHaveFocus()
+		expect(fireEvent.keyDown(first, { key: 'Tab', shiftKey: true })).toBe(
+			false,
+		)
+		expect(last).toHaveFocus()
+	})
+
 	// The hook used to filter candidates by `offsetParent`, which jsdom never provides — the set
 	// collapsed to the focused element alone and the trap quietly did nothing. These assertions
 	// only hold while the trap actually cycles.

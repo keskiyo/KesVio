@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toAppClientError } from '../../../shared/api/tauri/errors'
 import { useCatalogMaintenance } from './useCatalogMaintenance'
 import { useSettingsFeedback } from './useSettingsFeedback'
@@ -25,6 +25,7 @@ export function useSystemSettings({
 }: Options) {
 	const [settings, setSettings] = useState<SystemSettings | null>(null)
 	const [saving, setSaving] = useState(false)
+	const savingRef = useRef(false)
 	const { error, errorArea, reportError, clearError } = useSettingsFeedback()
 	const maintenance = useCatalogMaintenance({
 		reporter: { reportError, clearError },
@@ -66,7 +67,8 @@ export function useSystemSettings({
 		area: SettingsArea,
 		apply: () => Promise<Partial<SystemSettings>>,
 	) {
-		if (!settings || saving) return
+		if (!settings || savingRef.current) return false
+		savingRef.current = true
 		setSaving(true)
 		clearError()
 		try {
@@ -74,15 +76,18 @@ export function useSystemSettings({
 			setSettings(current =>
 				current ? { ...current, ...patch } : current,
 			)
+			return true
 		} catch (reason) {
 			reportError(area, toAppClientError(reason).message)
+			return false
 		} finally {
+			savingRef.current = false
 			setSaving(false)
 		}
 	}
 
 	async function saveScanSettings(next: ScanSettings) {
-		await persist('discovery', async () => ({
+		return persist('discovery', async () => ({
 			scanSettings: await client.setScanSettings(next),
 		}))
 	}
@@ -105,16 +110,16 @@ export function useSystemSettings({
 		}))
 	}
 
-	function addPath(kind: PathKind, value: string) {
+	async function addPath(kind: PathKind, value: string) {
 		const trimmed = value.trim()
-		if (!settings || !trimmed) return
+		if (!settings || !trimmed || savingRef.current) return false
 		if (
 			settings.scanSettings[kind].some(
 				path => path.toLowerCase() === trimmed.toLowerCase(),
 			)
 		)
-			return
-		void saveScanSettings({
+			return true
+		return saveScanSettings({
 			...settings.scanSettings,
 			[kind]: [...settings.scanSettings[kind], trimmed],
 		})

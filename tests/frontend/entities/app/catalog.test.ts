@@ -40,7 +40,10 @@ describe('catalog utilities', () => {
 			{ id: 'battlenet', name: 'Battle.net', category: 'games' },
 		] as AppInfo[]
 		// Favorites come first sorted alphabetically among themselves, then the rest alphabetically.
-		const ordered = sortFavoritesFirst(games, ['telegram', 'battlenet'])
+		const ordered = sortFavoritesFirst(
+			games,
+			new Set(['telegram', 'battlenet']),
+		)
 		expect(ordered.map(app => app.id)).toEqual([
 			'battlenet',
 			'telegram',
@@ -51,6 +54,75 @@ describe('catalog utilities', () => {
 		expect(games[0].id).toBe('steam')
 	})
 
+	it('matches the original locale comparison on 1000 generated catalogs without replacing objects', () => {
+		const names = [
+			'Alpha',
+			'ALPHA',
+			'alpha',
+			'éclair',
+			'eclair',
+			'ECLAIR',
+			'Программа',
+			'программа',
+			'Ёлка',
+			'Елка',
+			'Игра Game',
+			'Tool 2',
+			'Tool 10',
+			'工具',
+			'Ångström',
+			'A\u030Angstro\u0308m',
+			'İstanbul',
+			'Istanbul',
+			'Σ',
+			'σ',
+			'ς',
+			'🙂',
+			'',
+		]
+		let seed = 0x5eed
+		const next = () => {
+			seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+			return seed
+		}
+		for (let run = 0; run < 1000; run++) {
+			const catalog = Array.from(
+				{ length: run === 0 ? 0 : next() % 40 },
+				(_, index) => ({
+					id: String(index),
+					name: names[(next() >>> 16) % names.length],
+					category: 'games',
+				}),
+			) as AppInfo[]
+			const input = [...catalog]
+			for (let pass = 0; pass < 2; pass++) {
+				const favorites = new Set(
+					catalog
+						.filter(() => (next() >>> 16) % 3 === 0)
+						.map(app => app.id),
+				)
+				const expected = [...catalog].sort(
+					(a, b) =>
+						Number(favorites.has(b.id)) -
+							Number(favorites.has(a.id)) ||
+						a.name.localeCompare(b.name, undefined, {
+							sensitivity: 'base',
+						}),
+				)
+				const actual = sortFavoritesFirst(catalog, favorites)
+				expect(actual).not.toBe(catalog)
+				expect(actual.map(app => app.id)).toEqual(
+					expected.map(app => app.id),
+				)
+				expect(
+					actual.every((app, index) => app === expected[index]),
+				).toBe(true)
+				expect(
+					catalog.every((app, index) => app === input[index]),
+				).toBe(true)
+			}
+		}
+	})
 	it('routes an application drop to a category', () => {
 		expect(
 			getDropAction(

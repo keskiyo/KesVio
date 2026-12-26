@@ -65,6 +65,39 @@ function reachable() {
 afterEach(() => vi.restoreAllMocks())
 
 describe('ScenarioTileRow', () => {
+	it('keeps removal identity and disabled state for available and missing apps', async () => {
+		const user = userEvent.setup()
+		const onRemove = vi.fn()
+		const props = {
+			label: 'Close',
+			scenarioName: 'Evening',
+			apps: [app(0)],
+			unavailable: [
+				{
+					identity: 'missing',
+					name: 'Old',
+					iconBase64: null,
+					reason: 'conflict' as const,
+				},
+			],
+			listClassName: 'flex',
+			identityOf: () => 'current',
+			onRemove,
+		}
+		const { rerender } = render(<ScenarioTileRow {...props} disabled />)
+		const button = (name: string) =>
+			screen.getByRole('button', {
+				name: `Remove ${name} from the Close list of Evening`,
+			})
+		expect(button('App 0')).toBeDisabled()
+		expect(button('Old')).toBeDisabled()
+		expect(screen.getByText('Conflict')).toBeInTheDocument()
+		rerender(<ScenarioTileRow {...props} />)
+		await user.click(button('App 0'))
+		await user.click(button('Old'))
+		expect(onRemove.mock.calls).toEqual([['current'], ['missing']])
+	})
+
 	// Every tile stays in the list and stays laid out whatever is hidden, so the reading always
 	// describes the whole list. Shortening the list before measuring it made each pass agree with
 	// the last one and take another tile away, until two were left on a window wide enough for ten.

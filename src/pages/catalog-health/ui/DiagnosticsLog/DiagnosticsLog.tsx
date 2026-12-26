@@ -12,6 +12,16 @@ export function DiagnosticsLog({ onExport, onPreview }: DiagnosticsLogProps) {
 	const preview = useDiagnosticsPreview(onPreview)
 	const [exporting, setExporting] = useState(false)
 	const [message, setMessage] = useState<string | null>(null)
+	const status = [
+		preview.loading
+			? 'Loading preview...'
+			: preview.text !== null
+				? 'Preview ready.'
+				: null,
+		exporting ? 'Saving diagnostics log...' : message,
+	]
+		.filter(Boolean)
+		.join(' ')
 
 	async function save() {
 		setExporting(true)
@@ -44,6 +54,7 @@ export function DiagnosticsLog({ onExport, onPreview }: DiagnosticsLogProps) {
 					<button
 						type="button"
 						disabled={preview.loading || exporting}
+						aria-busy={preview.loading}
 						onClick={() => void preview.show()}
 						className={ACTION_BUTTON_NEUTRAL}
 					>
@@ -54,6 +65,7 @@ export function DiagnosticsLog({ onExport, onPreview }: DiagnosticsLogProps) {
 					<button
 						type="button"
 						disabled={exporting}
+						aria-busy={exporting}
 						onClick={() => void save()}
 						className={ACTION_BUTTON_NEUTRAL}
 					>
@@ -63,10 +75,10 @@ export function DiagnosticsLog({ onExport, onPreview }: DiagnosticsLogProps) {
 				</div>
 			</div>
 			<p
-				aria-live="polite"
-				className={`text-sm leading-6 text-(--text-muted) ${message ? 'mt-2' : 'h-0 overflow-hidden'}`}
+				role="status"
+				className={`text-sm leading-6 text-(--text-muted) ${status ? 'mt-2' : 'h-0 overflow-hidden'}`}
 			>
-				{message}
+				{status}
 			</p>
 			{preview.error && (
 				<p role="alert" className="text-sm text-(--category-red)">

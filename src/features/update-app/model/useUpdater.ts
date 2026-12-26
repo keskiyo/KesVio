@@ -1,6 +1,6 @@
 import { relaunch } from '@tauri-apps/plugin-process'
 import { check } from '@tauri-apps/plugin-updater'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { UpdaterState } from '../types'
 import { createUpdateResource } from './updateResource'
 import { useUpdateCheck } from './useUpdateCheck'
@@ -24,10 +24,23 @@ export function useUpdater(options?: { autoCheck?: boolean }): UpdaterState {
 		resource,
 		options?.autoCheck ?? true,
 	)
-	const installation = useUpdateInstall(resource, relaunch)
+	const lease = useUpdateInstall(resource, relaunch)
+	const { attemptedVersion, install: installLease, ...installation } = lease
+	const install = useCallback(
+		() =>
+			resource.get() === available ? installLease() : Promise.resolve(),
+		[resource, available, installLease],
+	)
+	const previousFailure =
+		installation.phase === 'failed' &&
+		attemptedVersion !== available?.version
 	return {
 		...checking,
 		...installation,
+		install,
+		...(previousFailure
+			? { phase: 'idle' as const, error: null, progress: null }
+			: {}),
 		update: updatePresentation(available),
 	}
 }

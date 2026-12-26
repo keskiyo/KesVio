@@ -19,7 +19,7 @@ import { reasonOptions } from './reasonOptions'
 
 export function AuxiliaryGrid(props: AuxiliaryGridProps) {
 	const apps = useMemo(
-		() => sortFavoritesFirst(props.apps, props.favoriteAppIds),
+		() => sortFavoritesFirst(props.apps, new Set(props.favoriteAppIds)),
 		[props.apps, props.favoriteAppIds],
 	)
 	const options = useMemo(() => reasonOptions(apps), [apps])
@@ -36,7 +36,10 @@ export function AuxiliaryGrid(props: AuxiliaryGridProps) {
 				icon={Wrench}
 				title="Auxiliary tools"
 				titleId="auxiliary-title"
-				count={apps.length}
+				count={shown.length}
+				filteredTotal={selected ? apps.length : undefined}
+				announceCount
+				focusableTitle
 				noun="tool"
 				description="Helper executables discovered by KesVio."
 			/>
@@ -48,8 +51,9 @@ export function AuxiliaryGrid(props: AuxiliaryGridProps) {
 						selected={selected}
 						onSelect={setChosen}
 					/>
-					<div className={APP_ROW_GRID}>
+					<div className={`${APP_ROW_GRID} app-version-grid`}>
 						<VersionedRows
+							key={selected ?? 'all'}
 							groups={groupAppVersions(shown)}
 							renderRow={(app, versionToggle) => {
 								const reason = auxiliaryReason(app)
@@ -69,7 +73,12 @@ export function AuxiliaryGrid(props: AuxiliaryGridProps) {
 										onDemote={props.onDemote}
 										chips={
 											reason && (
-												<span className={ROW_CHIP}>
+												<span
+													className={ROW_CHIP}
+													title={visibilityReasonLabel(
+														reason,
+													)}
+												>
 													{visibilityReasonLabel(
 														reason,
 													)}
@@ -81,8 +90,8 @@ export function AuxiliaryGrid(props: AuxiliaryGridProps) {
 												{versionToggle}
 												<RowAction
 													icon={RotateCcw}
-													label="Restore"
-													accessibleLabel={`Restore ${app.name} to catalog`}
+													label="To catalog"
+													accessibleLabel={`To catalog: ${app.name}`}
 													onClick={() =>
 														props.onPromote(app.id)
 													}

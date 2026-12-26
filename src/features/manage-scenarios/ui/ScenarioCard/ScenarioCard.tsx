@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { appIdentity } from '../../../../entities/app'
-import { resolveScenarioApps } from '../../../../entities/scenario'
+import { resolveScenarioLists } from '../../../../entities/scenario'
 import { useScenarioAppPicker } from '../../model/useScenarioAppPicker'
 import type { ScenarioCardProps } from '../../types'
+import { restoreFocus } from '../../../../shared/lib/focus'
 import { ConfirmDialog } from '../../../../shared/ui/ConfirmDialog'
 import { AppPickerDialog } from '../AppPickerDialog/AppPickerDialog'
 import { ScenarioCloseWarning } from '../ScenarioCloseWarning'
@@ -33,21 +34,18 @@ export function ScenarioCard({
 }: ScenarioCardProps) {
 	const [deleting, setDeleting] = useState(false)
 	const picker = useScenarioAppPicker({ scenario, onAddApp })
-	const launch = resolveScenarioApps(
-		scenario.launchIdentities,
-		apps,
-		scenario.launchAppSnapshots,
-	)
-	const close = resolveScenarioApps(
-		scenario.closeIdentities,
-		apps,
-		scenario.closeAppSnapshots,
-	)
-
+	const closeAdd = useRef<HTMLButtonElement>(null)
+	const hadWarning = useRef(false)
+	const warningOpen = Boolean(picker.confirming)
+	useEffect(() => {
+		if (hadWarning.current && !warningOpen) restoreFocus(closeAdd.current)
+		hadWarning.current = warningOpen
+	}, [warningOpen])
+	const { launch, close } = resolveScenarioLists(scenario, apps)
 	return (
 		<section
 			ref={focusTargetRef}
-			tabIndex={focusTargetRef ? -1 : undefined}
+			tabIndex={-1}
 			aria-label={scenario.name}
 			className="flex flex-col gap-3 rounded-2xl border border-(--border-neutral) bg-(--surface-panel) p-4 shadow-(--shadow-summary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent-strong)"
 		>
@@ -69,7 +67,9 @@ export function ScenarioCard({
 				apps={launch.apps}
 				unavailable={launch.unavailable}
 				disabled={running}
-				identityOf={appIdentity}
+				identityOf={app =>
+					launch.identityByAppId.get(app.id) ?? appIdentity(app)
+				}
 				onAdd={picker.open}
 				onRemove={(list, identity) =>
 					onRemoveApp(scenario.id, list, identity)
@@ -77,13 +77,16 @@ export function ScenarioCard({
 			/>
 			<ScenarioListRow
 				list="close"
+				addButtonRef={closeAdd}
 				label="Close"
 				scenarioName={scenario.name}
 				apps={close.apps}
 				unavailable={close.unavailable}
 				disabled={running}
 				markOf={picker.markOf}
-				identityOf={appIdentity}
+				identityOf={app =>
+					close.identityByAppId.get(app.id) ?? appIdentity(app)
+				}
 				onAdd={picker.open}
 				onRemove={(list, identity) =>
 					onRemoveApp(scenario.id, list, identity)
@@ -106,6 +109,7 @@ export function ScenarioCard({
 			)}
 			{picker.confirming && (
 				<ScenarioCloseWarning
+					key={picker.confirming.id}
 					appName={picker.confirming.name}
 					message={picker.confirmationMessage ?? ''}
 					onCancel={picker.cancelConfirmation}

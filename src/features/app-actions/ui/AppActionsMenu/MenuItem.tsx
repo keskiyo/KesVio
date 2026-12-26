@@ -10,7 +10,6 @@ export function MenuItem({
 	onClick,
 	tone = 'default',
 	disabled = false,
-	iconClassName,
 	withSpotlight = true,
 }: MenuItemProps) {
 	const spotlight = useSpotlight()
@@ -31,9 +30,7 @@ export function MenuItem({
 			className={`${MENU_ITEM_BASE} ${toneClass}`}
 		>
 			{withSpotlight && <SpotlightLayer size={70} />}
-			{Icon && (
-				<Icon size={15} className={iconClassName} aria-hidden="true" />
-			)}
+			{Icon && <Icon size={15} aria-hidden="true" />}
 			{TrailingIcon ? (
 				<span className="min-w-0 flex-1">{label}</span>
 			) : (

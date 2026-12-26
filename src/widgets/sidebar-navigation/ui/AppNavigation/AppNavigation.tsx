@@ -25,6 +25,11 @@ import { isMoreDestination } from '../../model/isMoreDestination'
 
 export function AppNavigation(props: AppNavigationProps) {
 	const [adding, setAdding] = useState(false)
+	const addButton = useRef<HTMLButtonElement>(null)
+	function finishAdd() {
+		setAdding(false)
+		addButton.current?.focus()
+	}
 	const navigationRef = useRef<HTMLElement>(null)
 	const sensors = useSensors(
 		useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -99,6 +104,7 @@ export function AppNavigation(props: AppNavigationProps) {
 					</p>
 					<button
 						type="button"
+						ref={addButton}
 						aria-label="Add category"
 						onClick={() => setAdding(true)}
 						className="grid size-7 place-items-center rounded-lg border border-(--border-neutral) bg-(--surface-raised) text-(--text-muted) transition-colors hover:bg-(--utility-accent) hover:text-(--text-primary) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent-strong)"
@@ -110,10 +116,10 @@ export function AppNavigation(props: AppNavigationProps) {
 					<div className="motion-panel mb-2">
 						<CategoryNameEditor
 							label="New category name"
-							onCancel={() => setAdding(false)}
+							onCancel={finishAdd}
 							onSave={value => {
 								const result = props.onCreateCategory(value)
-								if (result.ok) setAdding(false)
+								if (result.ok) finishAdd()
 								return result.ok ? null : result.error
 							}}
 						/>

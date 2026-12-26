@@ -18,11 +18,35 @@ function pill(phase: UpdateInstallPhase, progress: number | null = null) {
 }
 
 describe('UpdatePill', () => {
+	it('disables installing the old version while checking', async () => {
+		const onInstall = vi.fn()
+		render(
+			<UpdatePill
+				version="0.5.4"
+				phase="idle"
+				progress={null}
+				checking
+				onInstall={onInstall}
+			/>,
+		)
+		const button = screen.getByRole('button', { name: 'Checking updates…' })
+		expect(button).toBeDisabled()
+		await userEvent.click(button)
+		expect(onInstall).not.toHaveBeenCalled()
+	})
+
 	it('leaves unknown download progress indeterminate', () => {
 		pill('downloading', null)
-		expect(screen.getByRole('progressbar')).not.toHaveAttribute(
-			'aria-valuenow',
-		)
+		const bar = screen.getByRole('progressbar')
+		expect(bar).not.toHaveAttribute('aria-valuenow')
+		expect(bar.style.getPropertyValue('--update-progress')).toBe('0%')
+	})
+
+	it('distinguishes a known zero from an unknown download size', () => {
+		pill('downloading', 0)
+		const bar = screen.getByRole('progressbar')
+		expect(bar).toHaveAttribute('aria-valuenow', '0')
+		expect(bar.style.getPropertyValue('--update-progress')).toBe('0%')
 	})
 	// The update dialog was withdrawn: the pill itself starts the download, so one click must
 	// install without any confirmation step in between.

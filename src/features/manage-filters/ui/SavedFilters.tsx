@@ -26,12 +26,19 @@ export function SavedFilters(props: SavedFiltersProps) {
 				ref={trigger}
 				type="button"
 				aria-label="Filters"
-				title="Filters"
+				title={
+					props.activeId ? 'Saved filters (active)' : 'Saved filters'
+				}
 				aria-haspopup="dialog"
-				className={`${iconButton} size-7 pointer-coarse:size-11`}
+				aria-expanded={open}
+				aria-description={
+					props.activeId ? 'Saved filter applied' : undefined
+				}
+				className="saved-filter-trigger inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-r-xl border border-l-0 border-(--border-neutral) bg-(--surface-inset) px-2.5 text-xs font-medium text-(--text-secondary) hover:bg-(--surface-raised) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent-strong) lg:pointer-fine:h-9 lg:pointer-fine:rounded-r-lg"
 				onClick={() => setOpen(true)}
 			>
-				<Filter size={15} aria-hidden="true" />
+				<Filter size={18} aria-hidden="true" />
+				<span className="hidden xl:inline">Filters</span>
 			</button>
 			{open && (
 				<SavedFilterPicker

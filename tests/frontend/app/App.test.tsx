@@ -147,6 +147,43 @@ function setDesktopNavigation(matches: boolean) {
 }
 
 describe('App', () => {
+	it('removes hidden favorites from the native tray and refuses a stale click', async () => {
+		let click: ((id: string, expectedIdentity: string) => void) | undefined
+		const setTrayFavorites = vi.fn().mockResolvedValue(undefined)
+		const { client, store } = renderApp(
+			{},
+			{
+				setTrayFavorites,
+				onTrayLaunchApp: async handler => {
+					click = handler
+					return () => undefined
+				},
+			},
+		)
+		await waitFor(() =>
+			expect(store.getState().apps).toHaveLength(apps.length),
+		)
+		act(() => store.getState().toggleFavorite('code'))
+		await waitFor(() =>
+			expect(setTrayFavorites).toHaveBeenLastCalledWith(
+				[
+					{
+						id: 'code',
+						label: 'Visual Studio Code',
+						expectedIdentity: '|code',
+					},
+				],
+				false,
+			),
+		)
+		act(() => store.getState().hideApp('code'))
+		await waitFor(() =>
+			expect(setTrayFavorites).toHaveBeenLastCalledWith([], false),
+		)
+		act(() => click?.('code', '|code'))
+		expect(client.launchApp).not.toHaveBeenCalled()
+		expect(store.getState().favoriteAppIds).toContain('code')
+	})
 	it('opens and focuses the exact empty scenario selected from More', async () => {
 		const { client, store } = renderApp()
 		await act(async () => {
@@ -271,23 +308,24 @@ describe('App', () => {
 		)
 	})
 
-	it('offers the first filter during search and hides it on clearing the query', async () => {
+	it('offers the first filter even when search is empty and keeps the entry point stable', async () => {
 		renderApp()
 		await screen.findByText('Steam')
 		const button = () => screen.queryByRole('button', { name: 'Filters' })
 		const input = screen.getByPlaceholderText('Search apps…')
-		expect(button()).toBeNull()
+		const trigger = button()
+		expect(trigger).toBeVisible()
 		await userEvent.type(input, ' ')
-		expect(button()).toBeNull()
+		expect(button()).toBe(trigger)
 		await userEvent.type(input, 'steam')
 		await userEvent.click(button()!)
 		expect(screen.getByRole('button', { name: 'New filter' })).toBeVisible()
 		await userEvent.keyboard('{Escape}')
 		await userEvent.clear(input)
-		expect(button()).toBeNull()
+		expect(button()).toBe(trigger)
 	})
 
-	it('returns focus to search when deleting the last preset removes the trigger', async () => {
+	it('keeps the picker and returns focus to the persistent trigger after deleting the last preset', async () => {
 		const { store } = renderApp()
 		await screen.findByText('Steam')
 		act(() => {
@@ -302,8 +340,12 @@ describe('App', () => {
 				name: 'Delete filter',
 			}),
 		)
-		expect(screen.queryByRole('button', { name: 'Filters' })).toBeNull()
-		expect(screen.getByPlaceholderText('Search apps…')).toHaveFocus()
+		const picker = screen.getByRole('dialog', { name: 'Filters' })
+		expect(
+			within(picker).getByRole('button', { name: 'New filter' }),
+		).toBeVisible()
+		await userEvent.keyboard('{Escape}')
+		expect(screen.getByRole('button', { name: 'Filters' })).toHaveFocus()
 	})
 
 	it('uses permanent navigation at 1024px and hides the burger', async () => {
@@ -698,7 +740,7 @@ describe('App', () => {
 
 		act(() =>
 			deliver?.({
-				generation: 9,
+				generation: 1,
 				upserted: [
 					app({
 						id: 'background',
@@ -713,6 +755,53 @@ describe('App', () => {
 		)
 
 		expect(await screen.findByText('Background Tool')).toBeInTheDocument()
+		expect(success).not.toHaveBeenCalled()
+		expect(info).not.toHaveBeenCalled()
+	})
+
+	it('repairs a skipped catalog generation before displaying background results', async () => {
+		const success = vi.spyOn(toast, 'success').mockClear()
+		const info = vi.spyOn(toast, 'info').mockClear()
+		const missing = app({
+			id: 'missing-generation',
+			name: 'Earlier Tool',
+			path: 'C:\\Earlier.exe',
+			category: 'development',
+		})
+		const background = app({
+			id: 'background',
+			name: 'Background Tool',
+			path: 'C:\\Background.exe',
+			category: 'development',
+		})
+		const getApps = vi
+			.fn()
+			.mockResolvedValueOnce({ apps, hasCache: true, generation: 7 })
+			.mockResolvedValueOnce({
+				apps: [...apps, missing, background],
+				hasCache: true,
+				generation: 9,
+			})
+		let deliver: ((delta: CatalogDelta) => void) | undefined
+		renderApp({
+			getApps,
+			onCatalogDelta: vi.fn(async handler => {
+				deliver = handler
+				return () => undefined
+			}),
+		})
+		await screen.findByRole('heading', { name: 'Games' })
+		act(() =>
+			deliver?.({
+				generation: 9,
+				upserted: [background],
+				removedIds: [],
+				summary: { added: 1, removed: 0, updated: 0 },
+			}),
+		)
+		expect(await screen.findByText('Background Tool')).toBeInTheDocument()
+		expect(screen.getByText('Earlier Tool')).toBeInTheDocument()
+		expect(getApps).toHaveBeenCalledTimes(2)
 		expect(success).not.toHaveBeenCalled()
 		expect(info).not.toHaveBeenCalled()
 	})
@@ -1322,6 +1411,7 @@ describe('App', () => {
 			expect(client.launchApp).toHaveBeenCalledWith({
 				id: 'code',
 				requestId: expect.any(Number),
+				expectedIdentity: '|code',
 			}),
 		)
 	})
@@ -1384,6 +1474,7 @@ describe('App', () => {
 		expect(client.launchApp).toHaveBeenCalledWith({
 			id: 'code',
 			requestId: expect.any(Number),
+			expectedIdentity: '|code',
 		})
 	})
 
@@ -1589,7 +1680,9 @@ describe('App', () => {
 			name: 'Installers 1',
 		})
 		expect(
-			within(installers).getByRole('button', { name: 'Launch Steam' }),
+			within(installers).getByRole('button', {
+				name: 'Run installer Steam',
+			}),
 		).toBeInTheDocument()
 		expect(
 			screen.queryByRole('region', { name: /^Documentation/ }),
@@ -1630,7 +1723,7 @@ describe('App', () => {
 			name: 'Documentation 1',
 		})
 		expect(
-			within(docs).getByRole('button', { name: 'Launch Steam' }),
+			within(docs).getByRole('button', { name: 'Open document Steam' }),
 		).toBeInTheDocument()
 		expect(
 			screen.queryByRole('region', { name: /^Installers \d/ }),
@@ -1705,7 +1798,7 @@ describe('App', () => {
 		).not.toBeInTheDocument()
 		await userEvent.click(
 			screen.getByRole('button', {
-				name: 'Restore Runtime Helper to catalog',
+				name: 'To catalog: Runtime Helper',
 			}),
 		)
 		store.getState().setActiveView('all')
@@ -1814,6 +1907,64 @@ describe('App', () => {
 		expect(card?.closest('section')).not.toHaveClass('focus-within:z-[300]')
 	})
 
+	it('closes application information if the same catalog id changes physical identity', async () => {
+		const original = {
+			...apps.find(app => app.id === 'code')!,
+			volumeId: '11111111',
+			preferenceIdentity: 'volume:first',
+		}
+		const replacement = {
+			...apps.find(app => app.id === 'code')!,
+			volumeId: '22222222',
+			preferenceIdentity: 'volume:second',
+		}
+		const { store, client } = renderApp({
+			getApps: vi.fn().mockResolvedValue({
+				apps: apps.map(app =>
+					app.id === original.id ? original : app,
+				),
+				hasCache: true,
+				generation: 1,
+			}),
+		})
+		await userEvent.click(
+			await screen.findByRole('button', {
+				name: 'Manage Visual Studio Code',
+			}),
+		)
+		await userEvent.click(
+			screen.getByRole('menuitem', { name: 'App info' }),
+		)
+		await screen.findByRole('dialog', {
+			name: 'Visual Studio Code information',
+		})
+		await waitFor(() =>
+			expect(client.getAppDetails).toHaveBeenCalledWith(
+				original.id,
+				'11111111|volume:first',
+			),
+		)
+		act(() =>
+			store.setState({
+				apps: apps.map(app =>
+					app.id === replacement.id ? replacement : app,
+				),
+				catalogGeneration: 2,
+			}),
+		)
+		await waitFor(() =>
+			expect(
+				screen.queryByRole('dialog', {
+					name: 'Visual Studio Code information',
+				}),
+			).not.toBeInTheDocument(),
+		)
+		expect(client.getAppDetails).not.toHaveBeenCalledWith(
+			original.id,
+			'22222222|volume:second',
+		)
+	})
+
 	it('shows application information from the grip menu', async () => {
 		renderApp()
 		const manage = await screen.findByRole('button', {
@@ -1880,6 +2031,33 @@ describe('App', () => {
 			top: 0,
 			behavior: 'smooth',
 		})
+	})
+
+	it('keeps navigation mounted during exit and restores focus before reopening', async () => {
+		vi.stubEnv('MODE', 'production')
+		try {
+			renderApp()
+			await screen.findByText('Steam')
+			const trigger = screen.getByRole('button', {
+				name: 'Open navigation',
+			})
+			await userEvent.click(trigger)
+			const drawer = screen.getByRole('dialog', {
+				name: 'App navigation',
+			})
+			expect(drawer.contains(document.activeElement)).toBe(true)
+			await userEvent.keyboard('{Escape}')
+			expect(drawer).toBeInTheDocument()
+			await waitFor(() => expect(drawer).not.toBeInTheDocument())
+			await waitFor(() => expect(trigger).toHaveFocus())
+			await userEvent.click(trigger)
+			const reopened = screen.getByRole('dialog', {
+				name: 'App navigation',
+			})
+			expect(reopened.contains(document.activeElement)).toBe(true)
+		} finally {
+			vi.unstubAllEnvs()
+		}
 	})
 
 	it('opens the navigation drawer and closes it with Escape', async () => {
@@ -2079,6 +2257,23 @@ describe('App', () => {
 				expect(success).toHaveBeenCalledWith('Gaming: 2 launched'),
 			)
 			expect(success).toHaveBeenCalledTimes(1)
+		})
+		it('does not execute a scenario member hidden since it was added', async () => {
+			const warnings = vi.spyOn(toast, 'warning').mockClear()
+			const { client, store } = await withScenario(['steam', 'code'])
+			act(() => store.getState().hideApp('code'))
+			await userEvent.click(
+				await screen.findByRole('button', { name: 'Run Gaming' }),
+			)
+			await waitFor(() =>
+				expect(warnings).toHaveBeenCalledWith(
+					'Gaming: 1 launched, 1 unavailable to launch',
+				),
+			)
+			expect(client.launchApp).toHaveBeenCalledOnce()
+			expect(client.launchApp).toHaveBeenCalledWith(
+				expect.objectContaining({ id: 'steam' }),
+			)
 		})
 		it('reports a run that failed as a warning rather than an error', async () => {
 			const errors = vi.spyOn(toast, 'error').mockClear()

@@ -57,7 +57,6 @@ export interface MenuItemProps {
 	onClick?(): void
 	tone?: 'default' | 'danger'
 	disabled?: boolean
-	iconClassName?: string
 	withSpotlight?: boolean
 }
 

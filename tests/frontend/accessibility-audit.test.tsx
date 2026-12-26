@@ -1,30 +1,9 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { App } from '../../src/app/App'
-import { createAppStore } from '../../src/app/store/appStore'
-import type { AppInfo, AppsClient } from '../../src/entities/app'
-import type { SystemClient } from '../../src/entities/system'
+import { app, prepareAppTest, renderTestApp } from './renderTestApp'
 
-function app(
-	value: Partial<AppInfo> &
-		Pick<AppInfo, 'id' | 'name' | 'path' | 'category'>,
-): AppInfo {
-	return {
-		iconBase64: null,
-		launchKind: 'executable',
-		sourceKind: 'registry',
-		platformKind: null,
-		description: null,
-		version: null,
-		publisher: null,
-		installLocation: null,
-		canUninstall: false,
-		...value,
-	}
-}
-
-const apps: AppInfo[] = [
+const apps = [
 	app({
 		id: 'steam',
 		name: 'Steam',
@@ -42,104 +21,24 @@ const apps: AppInfo[] = [
 ]
 
 function renderApp() {
-	const client: AppsClient = {
-		getApps: vi.fn().mockResolvedValue({ apps, hasCache: true }),
-		refreshApps: vi.fn().mockResolvedValue({ apps, generation: 1 }),
-		cancelScan: vi.fn().mockResolvedValue(undefined),
-		launchApp: vi.fn().mockResolvedValue(undefined),
-		closeApps: vi.fn().mockResolvedValue({
-			closed: 0,
-			notRunning: 0,
-			unavailable: 0,
-			failed: 0,
-		}),
-		onScanProgress: vi.fn().mockResolvedValue(() => undefined),
-		getAppDetails: vi.fn().mockResolvedValue({
-			fileSizeBytes: null,
-			fileCreatedAt: null,
-			fileModifiedAt: null,
-			architecture: 'unknown',
-			signature: 'unavailable',
-			executableExists: null,
-			installLocationExists: null,
-		}),
-		openAppFolder: vi.fn().mockResolvedValue(undefined),
-	}
-	const systemClient: SystemClient = {
-		getSettings: vi.fn().mockResolvedValue({
-			version: '0.1.0',
-			shortcut: { available: true, label: 'Win+Shift+Q', error: null },
-			scanSettings: {
-				autoScanFixedDrives: true,
-				includedPaths: [],
-				excludedPaths: [],
-			},
-			fixedDrives: ['C:\\'],
-			hideToTrayOnClose: true,
-			startupEntry: 'disabled',
-		}),
-		setScanSettings: vi.fn().mockImplementation(async s => s),
-		setCloseBehavior: vi.fn().mockImplementation(async value => value),
-		setGlobalShortcut: vi.fn().mockImplementation(async binding => ({
-			available: true,
-			label: binding.key,
-			error: null,
-		})),
-		setStartupEnabled: vi.fn().mockResolvedValue('disabled'),
-		savePreferencesBackup: vi.fn().mockResolvedValue(true),
-		exportDiagnosticsLog: vi.fn().mockResolvedValue(true),
-		previewDiagnosticsLog: vi
-			.fn()
-			.mockResolvedValue('<diagnostics redacted="true" />'),
-		pickFolder: vi.fn().mockResolvedValue(null),
-		openTelegram: vi.fn().mockResolvedValue(undefined),
-		openGithub: vi.fn().mockResolvedValue(undefined),
-		openAppsSettings: vi.fn().mockResolvedValue(undefined),
-	}
-	const store = createAppStore(client, localStorage)
-	render(
-		<App store={store} systemClient={systemClient} appsClient={client} />,
+	return renderTestApp(
+		apps,
+		{},
+		{
+			setGlobalShortcut: vi.fn().mockImplementation(async binding => ({
+				available: true,
+				label: binding.key,
+				error: null,
+			})),
+		},
 	)
-	return { client, store }
 }
 
 // The flows this audit cycle added each open a modal from a control that may itself go away
 // (a menu item, a drawer button). A keyboard user must land inside the dialog and come back to
 // where they were; a screen-reader user must hear the dialog's name and its fields.
 describe('accessibility audit — audit-cycle flows', () => {
-	beforeEach(() => {
-		localStorage.clear()
-		document.body.style.overflow = ''
-		Object.defineProperty(window, 'matchMedia', {
-			configurable: true,
-			value: vi.fn(() => ({
-				matches: false,
-				media: '',
-				onchange: null,
-				addEventListener: vi.fn(),
-				removeEventListener: vi.fn(),
-				addListener: vi.fn(),
-				removeListener: vi.fn(),
-				dispatchEvent: vi.fn(),
-			})),
-		})
-		Object.defineProperty(Element.prototype, 'scrollIntoView', {
-			configurable: true,
-			value: vi.fn(),
-		})
-		Object.defineProperty(Element.prototype, 'scrollTo', {
-			configurable: true,
-			value: vi.fn(),
-		})
-		Object.defineProperty(window, 'scrollTo', {
-			configurable: true,
-			value: vi.fn(),
-		})
-		vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-			cb(0)
-			return 1
-		})
-	})
+	beforeEach(prepareAppTest)
 
 	it('opens the filter editor from Filters and returns focus to the catalog trigger', async () => {
 		renderApp()

@@ -8,18 +8,21 @@ export interface SettingsReporter {
 }
 
 export function useSettingsFeedback() {
-	const [error, setError] = useState<string | null>(null)
-	const [errorArea, setErrorArea] = useState<SettingsArea | null>(null)
+	const [failure, setFailure] = useState<{
+		area: SettingsArea
+		message: string
+	} | null>(null)
 
 	const reportError = useCallback((area: SettingsArea, message: string) => {
-		setError(message)
-		setErrorArea(area)
+		setFailure({ area, message })
 	}, [])
 
-	const clearError = useCallback(() => {
-		setError(null)
-		setErrorArea(null)
-	}, [])
+	const clearError = useCallback(() => setFailure(null), [])
 
-	return { error, errorArea, reportError, clearError }
+	return {
+		error: failure?.message ?? null,
+		errorArea: failure?.area ?? null,
+		reportError,
+		clearError,
+	}
 }

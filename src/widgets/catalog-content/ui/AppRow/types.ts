@@ -27,6 +27,7 @@ export interface RowActionProps {
 	icon: LucideIcon
 	label: string
 	accessibleLabel: string
+	compactLabel?: boolean
 	onClick(): void
 }
 

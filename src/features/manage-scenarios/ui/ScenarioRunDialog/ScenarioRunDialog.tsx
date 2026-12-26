@@ -36,6 +36,7 @@ export function ScenarioRunDialog({
 	useModalDialog({
 		ref: dialogRef,
 		initialFocusRef: hasScenarios ? inputRef : createRef,
+		onDismiss: onClose,
 	})
 	const createAction = (
 		<button
@@ -65,7 +66,6 @@ export function ScenarioRunDialog({
 	const onKeyDown = createLauncherKeyHandler({
 		dialogRef,
 		inputRef,
-		onClose,
 		onExpandActive: (index, open) => {
 			const scenario = filters.results[index]
 			if (scenario) toggle(scenario.id, open)

@@ -114,7 +114,7 @@ describe('catalog card grid', () => {
 		)
 
 		expect(scenarios).toContain(
-			'grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))]',
+			'grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))]',
 		)
 		expect(scenarios).toContain('items-start')
 	})

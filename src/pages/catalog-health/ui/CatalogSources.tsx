@@ -10,7 +10,16 @@ import { SourceStatusList } from './SourceStatusList'
 
 export function CatalogSources({ health, scanning }: CatalogSourcesProps) {
 	const { rows, summary } = health
-	const [expanded, setExpanded] = useState(summary.attention.length > 0)
+	const attention = summary.attention.length
+	const [expandedChoice, setExpandedChoice] = useState<boolean | null>(
+		attention > 0 ? true : null,
+	)
+	if (expandedChoice === null && attention > 0) setExpandedChoice(true)
+	const expanded = expandedChoice ?? attention > 0
+	const detailsLabel =
+		attention > 0
+			? `${attention} ${attention === 1 ? 'needs' : 'need'} attention`
+			: `${summary.total} ${summary.total === 1 ? 'source' : 'sources'}`
 	const contentId = 'catalog-sources'
 	return (
 		<section
@@ -36,17 +45,19 @@ export function CatalogSources({ health, scanning }: CatalogSourcesProps) {
 			/>
 			{rows.length > 0 && (
 				<>
-					<div className="mt-4">
+					<div className="@container mt-4">
 						<SourceStatusList rows={rows} />
 					</div>
 					<button
 						type="button"
 						aria-expanded={expanded}
 						aria-controls={contentId}
-						onClick={() => setExpanded(value => !value)}
+						onClick={() => setExpandedChoice(!expanded)}
 						className={`mt-3 ${DISCLOSURE_BUTTON}`}
 					>
-						<span className="flex-1">Source details</span>
+						<span className="min-w-0 flex-1 wrap-anywhere">
+							Source details ({detailsLabel})
+						</span>
 						<ChevronDown
 							size={16}
 							aria-hidden="true"

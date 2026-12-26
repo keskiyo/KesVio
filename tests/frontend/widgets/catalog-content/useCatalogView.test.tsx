@@ -1,8 +1,11 @@
-import { renderHook } from '@testing-library/react'
+import { renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_PREFERENCES } from '../../../../src/app/store/preferences'
 import { useCatalogView } from '../../../../src/widgets/catalog-content/model/useCatalogView'
 import {
 	splitHydrationIds,
+	EMPTY_CRITERIA,
+	type SavedFilter,
 	type AppInfo,
 	type AppLaunchStats,
 	type AppView,
@@ -47,6 +50,9 @@ function view(state: {
 	favoriteScenarioIds?: string[]
 	appLaunchStats?: AppLaunchStats
 	firstSeenAt?: Record<string, number>
+	query?: string
+	savedFilters?: SavedFilter[]
+	activeSavedFilterId?: string
 }) {
 	return renderHook(() =>
 		useCatalogView({
@@ -69,12 +75,65 @@ function view(state: {
 			documentAppIds: [],
 			documentAppIdentities: [],
 			promotedAppIds: [],
-			query: '',
+			query: state.query ?? '',
+			savedFilters: state.savedFilters,
+			activeSavedFilterId: state.activeSavedFilterId,
 		}),
 	)
 }
 
 describe('useCatalogView', () => {
+	it('keeps More previews when only favorites change', () => {
+		const state = {
+			...DEFAULT_PREFERENCES,
+			apps: [app('Editor'), app('Setup', 'installer')],
+			query: '',
+			activeView: 'favorites' as const,
+		}
+		const { result, rerender } = renderHook(
+			(favoriteAppIds: string[]) =>
+				useCatalogView({ ...state, favoriteAppIds }),
+			{ initialProps: [] as string[] },
+		)
+		const preview = result.current.morePreview
+		expect(preview.installersDocs[0].app.id).toBe('Setup')
+		expect(result.current.filteredApps).toHaveLength(0)
+		rerender(['Editor'])
+		expect(result.current.filteredApps.map(item => item.id)).toEqual([
+			'Editor',
+		])
+		expect(result.current.morePreview).toBe(preview)
+	})
+
+	it('applies the saved-filter scope before deferred search ranking in the real catalog hook', async () => {
+		const indexed = {
+			...app('Editor Installed'),
+			sourceKind: 'registry' as const,
+		}
+		const portable = app('Editor Portable')
+		const other = {
+			...app('Music Installed'),
+			sourceKind: 'registry' as const,
+		}
+		const { result } = view({
+			apps: [portable, indexed, other],
+			query: 'Editor',
+			savedFilters: [
+				{
+					id: 'installed',
+					name: 'Installed',
+					criteria: { ...EMPTY_CRITERIA, sources: ['registry'] },
+				},
+			],
+			activeSavedFilterId: 'installed',
+		})
+		await waitFor(() =>
+			expect(result.current.filteredApps.map(item => item.id)).toEqual([
+				indexed.id,
+			]),
+		)
+	})
+
 	it('keeps installers and docs out of the Ctrl+K palette', () => {
 		const { result } = view({
 			apps: [

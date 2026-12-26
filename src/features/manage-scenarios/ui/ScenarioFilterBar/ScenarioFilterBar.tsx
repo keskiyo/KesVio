@@ -36,7 +36,7 @@ export function ScenarioFilterBar({
 							className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent-strong) disabled:cursor-not-allowed disabled:opacity-50 ${active ? 'border-(--accent)/55 bg-(--accent)/20 text-(--text-primary)' : 'border-(--border-neutral) bg-(--surface-panel) text-(--text-muted) hover:bg-(--surface-raised)'}`}
 						>
 							{option.label}
-							<span className="text-[0.6875rem] tabular-nums opacity-70">
+							<span className="text-[0.6875rem] tabular-nums">
 								{count}
 							</span>
 						</button>

@@ -35,16 +35,15 @@ export function CatalogMaintenance({
 	}, [confirming])
 
 	return (
-		<div
-			id="settings-maintenance"
-			tabIndex={-1}
-			aria-label="Catalog maintenance"
-			className="flex scroll-mt-5 flex-col focus-visible:outline-2 focus-visible:outline-(--accent)"
-		>
+		<div aria-label="Catalog maintenance" className="flex flex-col">
 			<SettingsRow
 				icon={RefreshCw}
 				title="Catalog maintenance"
-				description="Rebuild the application catalog."
+				description={
+					canReset
+						? 'Rescan configured sources or rebuild the catalog.'
+						: 'Rescan all configured sources.'
+				}
 			>
 				<button
 					ref={forceTriggerRef}

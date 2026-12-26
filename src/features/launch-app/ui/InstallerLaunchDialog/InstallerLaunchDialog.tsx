@@ -3,7 +3,7 @@ import {
 	ACTION_BUTTON_PRIMARY,
 } from '../../../../shared/ui/buttonVariants'
 import { AlertTriangle, Loader2, X } from 'lucide-react'
-import { useRef } from 'react'
+import { useId, useRef } from 'react'
 import { useModalDialog } from '../../../../shared/hooks/useModalDialog'
 import type { InstallerLaunchDialogProps } from './types'
 
@@ -13,6 +13,7 @@ export function InstallerLaunchDialog({
 	onCancel,
 	onConfirm,
 }: InstallerLaunchDialogProps) {
+	const descriptionId = useId()
 	const dialogRef = useRef<HTMLElement>(null)
 	const cancelRef = useRef<HTMLButtonElement>(null)
 	useModalDialog({
@@ -32,7 +33,9 @@ export function InstallerLaunchDialog({
 				ref={dialogRef}
 				role="alertdialog"
 				aria-modal="true"
+				tabIndex={-1}
 				aria-label={`Run installer ${app.name}`}
+				aria-describedby={descriptionId}
 				className="motion-panel w-full max-w-lg rounded-2xl border border-(--border-neutral) bg-(--surface-panel) p-5 text-(--text-primary) shadow-(--shadow-dialog)"
 			>
 				<header className="flex items-start gap-3">
@@ -43,7 +46,10 @@ export function InstallerLaunchDialog({
 						<h2 className="truncate font-semibold">
 							Run {app.name}?
 						</h2>
-						<p className="mt-2 text-sm leading-6 text-(--text-muted)">
+						<p
+							id={descriptionId}
+							className="mt-2 text-sm leading-6 text-(--text-muted)"
+						>
 							Installers can change system files and settings.
 							Continue only if you trust this source.
 						</p>
@@ -83,7 +89,7 @@ export function InstallerLaunchDialog({
 						{pending && (
 							<Loader2
 								size={15}
-								className="animate-spin"
+								className="animate-spin motion-reduce:animate-none"
 								aria-hidden="true"
 							/>
 						)}
