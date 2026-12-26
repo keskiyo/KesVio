@@ -10,6 +10,7 @@ export interface TrayPinEntry {
 	kind: TrayPin['kind']
 	id: string | null
 	label: string
+	expectedIdentity?: string
 }
 
 export function trayPinKey(pin: TrayPin): string {

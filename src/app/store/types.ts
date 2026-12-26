@@ -65,6 +65,7 @@ export interface AppState {
 	legacyCanonicalPreferences: LegacyCanonicalPreferences
 	unknownPreferenceFields: Record<string, unknown>
 	preferencesPersisted: boolean
+	preferencesBackupWarning: string | null
 	preferencesRevision: number
 	undoable: UndoEntry | null
 	categories: CategoryDefinition[]
@@ -91,7 +92,12 @@ export interface AppState {
 	cancelScan(): Promise<void>
 	launch(app: AppInfo): Promise<void>
 	launchElevated(app: AppInfo): Promise<void>
-	closeApps(ids: string[], allowForce?: boolean): Promise<CloseAppsResult>
+	closeApps(
+		ids: string[],
+		allowForce?: boolean,
+		expectedIdentities?: Record<string, string>,
+		protectedLaunches?: Record<string, string>,
+	): Promise<CloseAppsResult>
 	createScenario(
 		name: string,
 	): { ok: true; id: string } | { ok: false; error: string }
@@ -142,6 +148,8 @@ export interface AppState {
 	): { ok: true } | { ok: false; error: string }
 	deleteSavedFilter(id: string): void
 	selectSavedFilter(id: string | null): void
+	flushCatalogEvents(authoritative?: boolean): void
+	clearCatalogEvents(): void
 	applyDelta(delta: CatalogDelta): void
 	applyPatches(patches: AppHydrationPatch[]): void
 }
@@ -150,5 +158,10 @@ export type SetAppState = StoreApi<AppState>['setState']
 export type GetAppState = StoreApi<AppState>['getState']
 
 export type PersistPreferences = () => void
+
+export type RekeyPendingLaunches = (
+	rekeys: ReadonlyMap<string, string>,
+	apps: AppInfo[],
+) => ReadonlySet<string>
 
 export type RunTransaction = (label: string, change: () => void) => void

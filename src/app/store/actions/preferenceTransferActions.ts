@@ -1,26 +1,31 @@
 import {
-	CURRENT_PREFERENCES_VERSION,
+	appIdentity,
+	appTargetIdentity,
+	type AppInfo,
+} from '../../../entities/app'
+import {
 	hasPreferenceBackup,
-	hasNewerStoredPreferences,
 	parsePreferenceImport,
 	readPreferenceBackup,
 	serializePreferences,
 	type AppPreferencesV25,
 	type PreferenceTransferResult,
 } from '../preferences'
-import { reconcileMarks } from '../reconciliation'
+import { adoptCatalog } from '../catalogAdoption'
+import { createPersistedChange } from '../transaction'
+import { preferenceState, preferencesFromState } from '../preferenceState'
 import type {
 	AppState,
 	GetAppState,
-	PersistPreferences,
+	RekeyPendingLaunches,
 	SetAppState,
 } from '../types'
 
 interface PreferenceTransferOptions {
 	set: SetAppState
 	get: GetAppState
-	persist: PersistPreferences
 	storage: Storage
+	rekeyPendingLaunches: RekeyPendingLaunches
 }
 
 type PreferenceTransferActions = Pick<
@@ -32,92 +37,72 @@ type PreferenceTransferActions = Pick<
 	| 'hasPreferencesBackup'
 >
 
-function preferencesFromState(state: AppState): AppPreferencesV25 {
-	return {
-		version: CURRENT_PREFERENCES_VERSION,
-		catalogDensity: state.catalogDensity,
-		categories: state.categories,
-		categoryOrder: state.categoryOrder,
-		favoriteAppIds: state.favoriteAppIds,
-		favoriteAppIdentities: state.favoriteAppIdentities,
-		collapsedCategories: state.collapsedCategories,
-		categoryOverrides: state.categoryOverrides,
-		categoryOverrideIdentities: state.categoryOverrideIdentities,
-		hiddenAppIds: state.hiddenAppIds,
-		hiddenAppIdentities: state.hiddenAppIdentities,
-		promotedAppIds: state.promotedAppIds,
-		promotedAppIdentities: state.promotedAppIdentities,
-		installerAppIds: state.installerAppIds,
-		installerAppIdentities: state.installerAppIdentities,
-		documentAppIds: state.documentAppIds,
-		documentAppIdentities: state.documentAppIdentities,
-		scenarios: state.scenarios,
-		favoriteScenarioIds: state.favoriteScenarioIds,
-		trayPins: state.trayPins,
-		firstSeenAt: state.firstSeenAt,
-		firstSeenVolumes: state.firstSeenVolumes,
-		savedFilters: state.savedFilters,
-		appLaunchStats: state.appLaunchStats,
-		launchHistorySince: state.launchHistorySince,
-		legacyCanonicalPreferences: state.legacyCanonicalPreferences,
-		unknownFields: state.unknownPreferenceFields,
+function uniqueIdentities(apps: AppInfo[]): Map<string, AppInfo | null> {
+	const unique = new Map<string, AppInfo | null>()
+	for (const app of apps) {
+		const identity = appIdentity(app)
+		unique.set(identity, unique.has(identity) ? null : app)
 	}
+	return unique
 }
 
-function preferenceState(preferences: AppPreferencesV25) {
-	return {
-		catalogDensity: preferences.catalogDensity,
-		categories: preferences.categories,
-		categoryOrder: preferences.categoryOrder,
-		favoriteAppIds: preferences.favoriteAppIds,
-		favoriteAppIdentities: preferences.favoriteAppIdentities,
-		collapsedCategories: preferences.collapsedCategories,
-		categoryOverrides: preferences.categoryOverrides,
-		categoryOverrideIdentities: preferences.categoryOverrideIdentities,
-		hiddenAppIds: preferences.hiddenAppIds,
-		hiddenAppIdentities: preferences.hiddenAppIdentities,
-		promotedAppIds: preferences.promotedAppIds,
-		promotedAppIdentities: preferences.promotedAppIdentities,
-		installerAppIds: preferences.installerAppIds,
-		installerAppIdentities: preferences.installerAppIdentities,
-		documentAppIds: preferences.documentAppIds,
-		documentAppIdentities: preferences.documentAppIdentities,
-		scenarios: preferences.scenarios,
-		favoriteScenarioIds: preferences.favoriteScenarioIds,
-		trayPins: preferences.trayPins,
-		firstSeenAt: preferences.firstSeenAt,
-		firstSeenVolumes: preferences.firstSeenVolumes,
-		savedFilters: preferences.savedFilters,
-		appLaunchStats: preferences.appLaunchStats,
-		launchHistorySince: preferences.launchHistorySince ?? Date.now(),
-		legacyCanonicalPreferences: preferences.legacyCanonicalPreferences,
-		unknownPreferenceFields: preferences.unknownFields ?? {},
+function liveIdentityRekeys(
+	before: AppInfo[],
+	after: AppInfo[],
+): Map<string, string> {
+	const original = uniqueIdentities(before)
+	const current = uniqueIdentities(after)
+	const rekeys = new Map<string, string>()
+	for (const [index, app] of after.entries()) {
+		const previous = before[index]
+		if (
+			!previous ||
+			previous.id !== app.id ||
+			appTargetIdentity(previous) !== appTargetIdentity(app)
+		)
+			continue
+		const old = appIdentity(previous)
+		const next = appIdentity(app)
+		if (
+			old !== next &&
+			original.get(old) === previous &&
+			current.get(next) === app
+		)
+			rekeys.set(old, next)
 	}
+	return rekeys
 }
-
 export function createPreferenceTransferActions({
 	set,
 	get,
-	persist,
 	storage,
+	rekeyPendingLaunches,
 }: PreferenceTransferOptions): PreferenceTransferActions {
+	const persistChange = createPersistedChange({
+		set,
+		get,
+		storage,
+		beforePublish: (before, candidate) => {
+			const rekeys = liveIdentityRekeys(before.apps, candidate.apps)
+			if (rekeys.size) rekeyPendingLaunches(rekeys, candidate.apps)
+		},
+	})
 	function applyPreferences(
 		preferences: AppPreferencesV25,
 	): PreferenceTransferResult {
-		if (hasNewerStoredPreferences(storage)) {
-			return {
-				ok: false,
-				error: 'Settings cannot be replaced by this version of KesVio.',
-			}
-		}
-		set(state => ({
-			...preferenceState(preferences),
+		const state = get()
+		const candidate = { ...state, ...preferenceState(preferences) }
+		const adopted = adoptCatalog(candidate, candidate.apps, false)
+		const document = preferencesFromState({
+			...candidate,
+			...adopted.patch,
+		})
+		return persistChange({
+			apps: adopted.patch.apps,
+			...preferenceState(document),
 			undoable: null,
 			preferencesRevision: state.preferencesRevision + 1,
-		}))
-		set(reconcileMarks(get(), get().apps) ?? {})
-		persist()
-		return { ok: true }
+		})
 	}
 
 	return {
@@ -137,7 +122,15 @@ export function createPreferenceTransferActions({
 		},
 		restorePreferencesBackup() {
 			const result = readPreferenceBackup(storage)
-			return result.ok ? applyPreferences(result.preferences) : result
+			if (!result.ok) return result
+			const applied = applyPreferences(result.preferences)
+			if (!applied.ok || !result.warning) return applied
+			return {
+				ok: true,
+				warning: [result.warning, applied.warning]
+					.filter(Boolean)
+					.join(' '),
+			}
 		},
 	}
 }

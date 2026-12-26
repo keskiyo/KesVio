@@ -32,20 +32,23 @@ export {
 	type CatalogCounts,
 	createMarkLookup,
 	filterVisibleApps,
+	filterCatalogApps,
 	selectCatalogCounts,
 	selectRecentApps,
 	selectUnclassifiedApps,
 	selectSearchScopeCounts,
 	type SearchScopeCounts,
 } from './model/catalogSelectors'
-export { appIdentity } from './lib/appIdentity'
+export {
+	appIdentity,
+	appTargetIdentity,
+	nativeAppIdentity,
+} from './lib/appIdentity'
 export { categoryView, categoryViewId, isCatalogView } from './lib/appView'
 export { deduplicateVisibleApps } from './lib/appDeduplication'
 export {
 	classificationReasonsLabel,
-	descriptionLabel,
 	displayVersion,
-	metadataRows,
 	SOURCE_LABELS,
 	targetAvailabilityLabel,
 	visibilityReasonLabel,
@@ -57,6 +60,7 @@ export {
 	newerInstalledVersions,
 } from './lib/versionGroups'
 export {
+	architectureLabel,
 	buildAppReport,
 	formatFileDate,
 	formatFileSize,

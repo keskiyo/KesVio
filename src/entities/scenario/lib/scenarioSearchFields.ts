@@ -32,7 +32,7 @@ function appNames(scenario: Scenario, lookup: ScenarioCatalogLookup): string[] {
 	for (const [identities, snapshots] of scenarioLists(scenario)) {
 		for (const identity of identities) {
 			const snapshot = snapshots[identity]
-			const app = findScenarioApp(lookup, identity, snapshot)
+			const app = findScenarioApp(lookup, identity)
 			const name = app?.name ?? snapshot?.name
 			if (name) names.push(name)
 		}

@@ -9,14 +9,15 @@ import { createIconActions } from './actions/iconActions'
 import { createLaunchActions } from './actions/launchActions'
 import { createLifecycleActions } from './actions/lifecycleActions'
 import { createPersist } from './persist'
+import { preferenceState } from './preferenceState'
 import { createPreferenceTransferActions } from './actions/preferenceTransferActions'
 import { createSavedFilterActions } from './actions/savedFilterActions'
 import { createScenarioActions } from './actions/scenarioActions'
 import { createScenarioMembershipActions } from './actions/scenarioMembershipActions'
 import { createScenarioPolicyActions } from './actions/scenarioPolicyActions'
-import { createTransaction } from './transaction'
+import { createPersistedChange, createTransaction } from './transaction'
 import { createUndoActions } from './actions/undoActions'
-import { readPreferences } from './preferences'
+import { readPreferenceBackupWarning, readPreferences } from './preferences'
 import type { AppPreferencesV25 } from './preferences'
 import type { AppsClient } from '../../entities/app'
 import { normalizeTrayPins } from '../../entities/system'
@@ -36,36 +37,12 @@ function initialState(preferences: AppPreferencesV25) {
 		catalogDiagnostics: null,
 		error: null,
 		activeView: 'all' as const,
-		catalogDensity: preferences.catalogDensity,
-		favoriteAppIds: preferences.favoriteAppIds,
-		favoriteAppIdentities: preferences.favoriteAppIdentities,
-		categoryOrder: preferences.categoryOrder,
-		collapsedCategories: preferences.collapsedCategories,
-		categoryOverrides: preferences.categoryOverrides,
-		categoryOverrideIdentities: preferences.categoryOverrideIdentities,
-		hiddenAppIds: preferences.hiddenAppIds,
-		hiddenAppIdentities: preferences.hiddenAppIdentities,
-		promotedAppIds: preferences.promotedAppIds,
-		promotedAppIdentities: preferences.promotedAppIdentities,
-		installerAppIds: preferences.installerAppIds,
-		installerAppIdentities: preferences.installerAppIdentities,
-		documentAppIds: preferences.documentAppIds,
-		documentAppIdentities: preferences.documentAppIdentities,
-		scenarios: preferences.scenarios,
-		favoriteScenarioIds: preferences.favoriteScenarioIds,
-		trayPins: preferences.trayPins,
-		firstSeenAt: preferences.firstSeenAt,
-		firstSeenVolumes: preferences.firstSeenVolumes,
-		savedFilters: preferences.savedFilters,
-		appLaunchStats: preferences.appLaunchStats,
-		launchHistorySince: preferences.launchHistorySince ?? Date.now(),
+		...preferenceState(preferences),
 		activeSavedFilterId: null,
-		legacyCanonicalPreferences: preferences.legacyCanonicalPreferences,
-		unknownPreferenceFields: preferences.unknownFields ?? {},
 		preferencesPersisted: true,
+		preferencesBackupWarning: null,
 		preferencesRevision: 0,
 		undoable: null,
-		categories: preferences.categories,
 		launchingIds: [],
 	}
 }
@@ -83,17 +60,36 @@ export function createAppStore(
 			storage,
 		})
 		const transact = createTransaction({ set, get, persist })
+		const persistChange = createPersistedChange({ set, get, storage })
+		const { rekeyPendingLaunches, ...launchActions } = createLaunchActions({
+			set,
+			get,
+			client,
+			persist,
+		})
 		return {
 			...initialState(preferences),
+			preferencesBackupWarning: readPreferenceBackupWarning(storage),
 			setTrayPins: pins => {
 				set({ trayPins: normalizeTrayPins(pins) })
 				persist()
 			},
 			...createLifecycleActions({ set, get, client }),
-			...createCatalogActions({ set, get, client, persist }),
-			...createCatalogSyncActions({ set, get, persist }),
+			...createCatalogActions({
+				set,
+				get,
+				client,
+				persist,
+				rekeyPendingLaunches,
+			}),
+			...createCatalogSyncActions({
+				set,
+				get,
+				persist,
+				rekeyPendingLaunches,
+			}),
 			...createIconActions({ get, client }),
-			...createLaunchActions({ set, get, client, persist }),
+			...launchActions,
 			...createAppearanceActions({ set, persist }),
 			...createAppMarkActions({ set, get, persist, transact }),
 			...createAppPlacementActions({ set, get, transact }),
@@ -101,7 +97,7 @@ export function createAppStore(
 				set,
 				get,
 				persist,
-				transact,
+				persistChange,
 				idFactory,
 			}),
 			...createScenarioActions({
@@ -109,12 +105,18 @@ export function createAppStore(
 				get,
 				persist,
 				transact,
+				persistChange,
 				idFactory,
 			}),
 			...createScenarioMembershipActions({ set, get, transact }),
 			...createScenarioPolicyActions({ set, get, transact }),
 			...createSavedFilterActions({ set, get, transact, idFactory }),
-			...createPreferenceTransferActions({ set, get, persist, storage }),
+			...createPreferenceTransferActions({
+				set,
+				get,
+				storage,
+				rekeyPendingLaunches,
+			}),
 			...createUndoActions({ set, get, persist }),
 		}
 	})

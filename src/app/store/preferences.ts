@@ -11,10 +11,10 @@ export {
 } from './preferences/preferencesSchema'
 export {
 	hasPreferenceBackup,
-	hasNewerStoredPreferences,
 	parsePreferenceImport,
 	readPreferenceBackup,
 	readPreferences,
+	readPreferenceBackupWarning,
+	savePreferences,
 	serializePreferences,
-	writePreferences,
 } from './preferences/preferencesStorage'

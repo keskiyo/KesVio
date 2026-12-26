@@ -8,6 +8,7 @@ export type {
 	SystemClient,
 	SystemSettings,
 	TrayFavoriteEntry,
+	TrayAppLaunch,
 	TrayView,
 	WindowBackdrop,
 } from './model/system.types'

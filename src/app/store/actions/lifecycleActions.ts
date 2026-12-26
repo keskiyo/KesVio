@@ -21,6 +21,7 @@ export function createLifecycleActions({
 		initializationUsers = Math.max(0, initializationUsers - 1)
 		if (initializationUsers > 0) return
 		initializationDispose?.()
+		get().clearCatalogEvents()
 		initializationDispose = null
 		initializationPromise = null
 	}
@@ -31,7 +32,9 @@ export function createLifecycleActions({
 			if (!initializationPromise) {
 				initializationPromise = (async () => {
 					const disposers: Array<() => void> = []
+					let disposed = false
 					const disposeAll = () => {
+						disposed = true
 						disposers.splice(0).forEach(dispose => {
 							try {
 								dispose()
@@ -49,7 +52,11 @@ export function createLifecycleActions({
 						handler: (value: T) => void,
 					) => {
 						if (registration)
-							disposers.push(await registration(handler))
+							disposers.push(
+								await registration(value => {
+									if (!disposed) handler(value)
+								}),
+							)
 					}
 					try {
 						await subscribe(client.onCatalogDelta, get().applyDelta)
@@ -67,10 +74,8 @@ export function createLifecycleActions({
 									),
 								})),
 						)
-						disposers.push(
-							await client.onScanProgress(scanProgress =>
-								set({ scanProgress }),
-							),
+						await subscribe(client.onScanProgress, scanProgress =>
+							set({ scanProgress }),
 						)
 						await subscribe(client.onLaunchStatus, status =>
 							get().clearLaunching(status.id, status.requestId),
@@ -79,6 +84,7 @@ export function createLifecycleActions({
 						if (get().hasCache) await client.startBackgroundSync?.()
 					} catch (error) {
 						disposeAll()
+						get().clearCatalogEvents()
 						initializationUsers = 0
 						initializationDispose = null
 						initializationPromise = null

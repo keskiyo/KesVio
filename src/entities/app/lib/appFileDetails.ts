@@ -28,7 +28,10 @@ function signatureLabel(status: AppDetails['signature']): string {
 	return NOT_AVAILABLE
 }
 
-function architectureLabel(architecture: AppDetails['architecture']): string {
+export function architectureLabel(
+	architecture: AppDetails['architecture'] | undefined,
+): string {
+	if (!architecture || architecture === 'unknown') return NOT_AVAILABLE
 	return architecture === 'notApplicable' ? 'Not applicable' : architecture
 }
 

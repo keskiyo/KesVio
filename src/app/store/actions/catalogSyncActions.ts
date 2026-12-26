@@ -1,13 +1,13 @@
 import { scanChanges } from '../scanChanges'
-import { reconcileDriveCategories } from '../driveCategories'
-import { identityRekeys, rekeyRecord } from '../identityRekey'
-import { catalogGenerationOrder, mergeIcon } from '../catalogGeneration'
-import { reconcileFirstSeen, rekeyFirstSeen } from '../firstSeen'
-import { reconcileMarks } from '../reconciliation'
+import { adoptCatalog } from '../catalogAdoption'
+import { mergeIcon } from '../catalogGeneration'
+import { createCatalogEventBuffer } from '../catalogEventBuffer'
+import type { CatalogDelta, AppHydrationPatch } from '../../../entities/app'
 import type {
 	AppState,
 	GetAppState,
 	PersistPreferences,
+	RekeyPendingLaunches,
 	SetAppState,
 } from '../types'
 
@@ -15,95 +15,67 @@ interface CatalogSyncOptions {
 	set: SetAppState
 	get: GetAppState
 	persist: PersistPreferences
+	rekeyPendingLaunches: RekeyPendingLaunches
 }
 
-type CatalogSyncActions = Pick<AppState, 'applyDelta' | 'applyPatches'>
+type CatalogSyncActions = Pick<
+	AppState,
+	'applyDelta' | 'applyPatches' | 'flushCatalogEvents' | 'clearCatalogEvents'
+>
 
 export function createCatalogSyncActions({
 	set,
 	get,
 	persist,
+	rekeyPendingLaunches,
 }: CatalogSyncOptions): CatalogSyncActions {
-	return {
-		applyDelta(delta) {
-			if (
-				catalogGenerationOrder(
-					delta.generation,
-					get().catalogGeneration,
-				) === 'stale'
-			)
-				return
-			const state = get()
-			const removed = new Set(delta.removedIds)
-			const apps = new Map(
-				state.apps
-					.filter(app => !removed.has(app.id))
-					.map(app => [app.id, app]),
-			)
-			for (const app of delta.upserted)
-				apps.set(app.id, mergeIcon(apps.get(app.id), app))
-			const merged = [...apps.values()]
-			const rekeys = identityRekeys(state.apps, merged)
-			const firstSeen = reconcileFirstSeen(
-				merged,
-				rekeyFirstSeen(
-					{
-						firstSeenAt: state.firstSeenAt,
-						firstSeenVolumes: state.firstSeenVolumes,
-					},
-					rekeys,
-				),
-				Date.now(),
-			)
-			const appLaunchStats = rekeyRecord(state.appLaunchStats, rekeys)
-			set({
-				apps: merged,
-				catalogGeneration: delta.generation,
-				lastScanChanges:
-					delta.generation === state.catalogGeneration
-						? state.scanChangesBaseline?.generation ===
-							delta.generation
-							? scanChanges(state.scanChangesBaseline.apps, delta)
-							: state.lastScanChanges
-						: scanChanges(state.apps, delta),
-				scanChangesBaseline: null,
-				...firstSeen,
-				appLaunchStats,
-			})
-			const marks = reconcileMarks(get(), get().apps)
-			if (marks) set(marks)
-			const drives = reconcileDriveCategories(get(), get().apps)
-			if (drives) set(drives)
-			if (
-				firstSeen.firstSeenAt !== state.firstSeenAt ||
-				firstSeen.firstSeenVolumes !== state.firstSeenVolumes ||
-				appLaunchStats !== state.appLaunchStats ||
-				marks ||
-				drives
-			)
-				persist()
-		},
-		applyPatches(patches) {
-			const generation = get().catalogGeneration
-			const current = patches.filter(
-				patch =>
-					catalogGenerationOrder(patch.generation, generation) ===
-					'same',
-			)
-			if (!current.length) return
-			const byId = new Map(current.map(patch => [patch.id, patch]))
-			set(state => ({
-				apps: state.apps.map(app => {
-					const patch = byId.get(app.id)
-					if (!patch) return app
-					const {
-						id: _id,
-						generation: _generation,
-						...fields
-					} = patch
-					return { ...app, ...fields }
-				}),
-			}))
-		},
+	function applyDelta(delta: CatalogDelta) {
+		const state = get()
+		if (delta.generation === state.catalogGeneration) {
+			if (state.scanChangesBaseline?.generation === delta.generation)
+				set({
+					lastScanChanges: scanChanges(
+						state.scanChangesBaseline.apps,
+						delta,
+					),
+					scanChangesBaseline: null,
+				})
+			return
+		}
+		const removed = new Set(delta.removedIds)
+		const apps = new Map(
+			state.apps
+				.filter(app => !removed.has(app.id))
+				.map(app => [app.id, app]),
+		)
+		for (const app of delta.upserted)
+			apps.set(app.id, mergeIcon(apps.get(app.id), app))
+		const adopted = adoptCatalog(state, [...apps.values()])
+		rekeyPendingLaunches(adopted.rekeys, adopted.patch.apps)
+		set({
+			...adopted.patch,
+			hasCache: true,
+			catalogGeneration: delta.generation,
+			lastScanChanges: scanChanges(state.apps, delta),
+			scanChangesBaseline: null,
+		})
+		if (adopted.changed) persist()
 	}
+
+	function applyPatches(patches: AppHydrationPatch[]) {
+		if (!patches.length) return
+		const byId = new Map<string, AppHydrationPatch>()
+		for (const patch of patches)
+			byId.set(patch.id, { ...byId.get(patch.id), ...patch })
+		set(state => ({
+			apps: state.apps.map(app => {
+				const patch = byId.get(app.id)
+				if (!patch) return app
+				const { id: _id, generation: _generation, ...fields } = patch
+				return { ...app, ...fields }
+			}),
+		}))
+	}
+
+	return createCatalogEventBuffer(get, applyDelta, applyPatches)
 }

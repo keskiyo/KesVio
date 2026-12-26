@@ -19,6 +19,16 @@ export interface CategorizedAppsState {
 	documentAppIdentities: string[]
 }
 
+const projections = new WeakMap<AppInfo, { key: string; value: AppInfo }>()
+
+function project(app: AppInfo, key: string, derive: () => AppInfo): AppInfo {
+	const cached = projections.get(app)
+	if (cached?.key === key) return cached.value
+	const value = derive()
+	projections.set(app, { key, value })
+	return value
+}
+
 export function selectCategorizedApps(state: CategorizedAppsState): AppInfo[] {
 	const promotedIds = new Set(state.promotedAppIds)
 	const promotedIdentities = new Set(state.promotedAppIdentities)
@@ -29,16 +39,19 @@ export function selectCategorizedApps(state: CategorizedAppsState): AppInfo[] {
 	const categorize = (app: AppInfo): AppInfo => {
 		const drive = driveCategoryFor(app)
 		if (drive)
-			return {
+			return project(app, 'drive', () => ({
 				...app,
-				artifactKind: 'application' as const,
+				artifactKind: 'application',
 				category: drive.id,
-				visibilityClass: 'primary' as const,
-			}
+				visibilityClass: 'primary',
+			}))
 		if (isCatalogArtifact(app)) {
 			return app.category === INSTALLERS_DOCS_CATEGORY
 				? app
-				: { ...app, category: INSTALLERS_DOCS_CATEGORY }
+				: project(app, 'artifact', () => ({
+						...app,
+						category: INSTALLERS_DOCS_CATEGORY,
+					}))
 		}
 		const placedAs =
 			installerIds.has(app.id) ||
@@ -49,12 +62,12 @@ export function selectCategorizedApps(state: CategorizedAppsState): AppInfo[] {
 					? ('documentation' as const)
 					: null
 		if (placedAs)
-			return {
+			return project(app, placedAs, () => ({
 				...app,
 				artifactKind: placedAs,
 				category: INSTALLERS_DOCS_CATEGORY,
 				userPlacedArtifact: true,
-			}
+			}))
 		const override =
 			state.categoryOverrideIdentities[appIdentity(app)] ??
 			state.categoryOverrides[app.id]
@@ -71,18 +84,23 @@ export function selectCategorizedApps(state: CategorizedAppsState): AppInfo[] {
 			safeCategory !== app.category
 		if (safeCategory === app.category && !promote && !manualCategory)
 			return app
-		const categorized = {
-			...app,
-			category: safeCategory,
-			...(manualCategory ? { categoryReasons: ['user=category'] } : {}),
-		}
-		return promote
-			? {
-					...categorized,
-					visibilityClass: 'primary' as const,
-					userPromoted: true,
-				}
-			: categorized
+		return project(
+			app,
+			`category:${safeCategory}:${manualCategory}:${promote}`,
+			() => ({
+				...app,
+				category: safeCategory,
+				...(manualCategory
+					? { categoryReasons: ['user=category'] }
+					: {}),
+				...(promote
+					? {
+							visibilityClass: 'primary' as const,
+							userPromoted: true,
+						}
+					: {}),
+			}),
+		)
 	}
 	return deduplicateVisibleApps(state.apps.map(categorize))
 }

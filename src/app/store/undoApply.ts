@@ -62,14 +62,74 @@ export function applyUndoPatch(
 		)
 	if (patch.categories.length)
 		next.categories = reverseEntities(state.categories, patch.categories)
-	if (patch.scenarios.length)
-		next.scenarios = reverseEntities(state.scenarios, patch.scenarios)
+	if (patch.scenarios.length) {
+		const scenarios = new Map(
+			state.scenarios.map(scenario => [scenario.id, scenario]),
+		)
+		next.scenarios = reverseEntities(state.scenarios, patch.scenarios).map(
+			scenario => {
+				const current = scenarios.get(scenario.id)
+				return current && current.lastRunAt !== scenario.lastRunAt
+					? { ...scenario, lastRunAt: current.lastRunAt }
+					: scenario
+			},
+		)
+	}
 	if (patch.savedFilters.length)
 		next.savedFilters = reverseEntities(
 			state.savedFilters,
 			patch.savedFilters,
 		)
 	return next
+}
+
+export function undoUsesChangedKey(
+	patch: UndoPatch | undefined,
+	keys: ReadonlySet<string>,
+): boolean {
+	if (!patch || keys.size === 0) return false
+	return [...keys].some(
+		identity =>
+			Object.values(patch.lists).some(
+				reversal =>
+					reversal.restore.includes(identity) ||
+					reversal.drop.includes(identity),
+			) ||
+			Object.prototype.hasOwnProperty.call(
+				patch.records.categoryOverrideIdentities ?? {},
+				identity,
+			) ||
+			Object.prototype.hasOwnProperty.call(
+				patch.records.categoryOverrides ?? {},
+				identity,
+			) ||
+			patch.scenarios.some(
+				({ previous }) =>
+					previous?.launchIdentities.includes(identity) ||
+					previous?.closeIdentities.includes(identity),
+			),
+	)
+}
+
+export function undoUsesRemovedCategory(
+	patch: UndoPatch | undefined,
+	before: readonly CategoryDefinition[],
+	after: readonly CategoryDefinition[],
+): boolean {
+	if (!patch) return false
+	const current = new Set(after.map(category => category.id))
+	const removed = new Set(
+		before
+			.filter(category => !current.has(category.id))
+			.map(category => category.id),
+	)
+	return (
+		patch.categories.some(({ id }) => removed.has(id)) ||
+		[
+			...Object.values(patch.records.categoryOverrides ?? {}),
+			...Object.values(patch.records.categoryOverrideIdentities ?? {}),
+		].some(category => category !== null && removed.has(category))
+	)
 }
 
 export function restoredCategoryCollision(

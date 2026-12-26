@@ -334,7 +334,6 @@ describe('scenario actions', () => {
 		} as AppInfo
 		const currentCode = {
 			...oldCode,
-			id: 'code-current',
 			preferenceIdentity: 'preference:current-code',
 		}
 		const api = client()

@@ -1,6 +1,7 @@
 import { open } from '@tauri-apps/plugin-dialog'
 import type {
 	SystemClient,
+	TrayAppLaunch,
 	TrayView,
 	WindowBackdrop,
 } from '../model/system.types'
@@ -58,9 +59,13 @@ export const tauriSystemClient: SystemClient = observeScanSettings({
 		invokeIfTauri('set_tray_favorites', { entries, more }),
 	setTrayPins: entries => invokeIfTauri('set_tray_pins', { entries }),
 	onTrayLaunchApp: handler =>
-		listenIfTauri<{ id: string }>('tray://launch-app', payload =>
-			handler(payload.id),
-		),
+		listenIfTauri<TrayAppLaunch>('tray://launch-app', payload => {
+			if (
+				typeof payload?.id === 'string' &&
+				typeof payload.expectedIdentity === 'string'
+			)
+				handler(payload.id, payload.expectedIdentity)
+		}),
 	onTrayShowFavorites: handler =>
 		listenIfTauri<null>('tray://show-favorites', handler),
 	onShortcutActivated: handler =>

@@ -5,7 +5,7 @@ import { resolveSearchAliases } from './resolveSearchAliases'
 import type { AliasConfidence, SearchAlias } from './types'
 
 export const MIN_FUZZY_LENGTH = 4
-export const MIN_STRONG_ALIAS_FUZZY_LENGTH = 5
+const MIN_STRONG_ALIAS_FUZZY_LENGTH = 5
 
 export interface SearchFields {
 	purposes?: ReadonlySet<string>

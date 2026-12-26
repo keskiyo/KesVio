@@ -18,6 +18,7 @@ import type {
 	StaleCopyInfo,
 	StartupEntryState,
 	SystemSettings,
+	TrayAppLaunch,
 } from '../../../src/entities/system'
 
 const contract = recorded as unknown as {
@@ -30,7 +31,11 @@ const contract = recorded as unknown as {
 // Marks the interface owns outright: the catalog never sends them, the store writes them from
 // preferences. They belong to the type but must not appear on the wire.
 const FRONTEND_ONLY: Record<string, string[]> = {
-	AppInfo: ['userPromoted', 'userPlacedArtifact'],
+	AppInfo: [
+		'userPromoted',
+		'userPlacedArtifact',
+		'isolatedPreferenceIdentity',
+	],
 }
 
 // Rollback switches the backend reads from disk and refuses to take from the window
@@ -76,6 +81,8 @@ const appInfo: Required<AppInfo> = {
 	canUninstall: false,
 	canonicalIdentity: null,
 	preferenceIdentity: null,
+	legacyPreferenceIdentities: [],
+	isolatedPreferenceIdentity: '',
 	userPromoted: false,
 	userPlacedArtifact: false,
 	visibilityClass: 'primary',
@@ -363,10 +370,11 @@ describe('IPC wire contract', () => {
 
 		// A favorite is launched by catalog id; the label on the menu row never becomes the
 		// action, and the other tray intents carry nothing at all.
-		it('describes a tray launch as the id alone and the other tray intents as empty', () => {
+		it('describes a tray launch as the clicked id and identity, and the other tray intents as empty', () => {
+			const declared: TrayAppLaunch = { id: '', expectedIdentity: '' }
 			expectWireShape(
 				contract.events['tray://launch-app'],
-				{ id: '' },
+				{ ...declared },
 				'TrayAppLaunch',
 			)
 			expect(contract.events['shortcut://activated']).toBeNull()

@@ -3,15 +3,15 @@ import type {
 	AppState,
 	GetAppState,
 	PersistPreferences,
-	RunTransaction,
 	SetAppState,
 } from '../types'
+import type { PersistedChange } from '../transaction'
 
 interface CategoryActionOptions {
 	set: SetAppState
 	get: GetAppState
 	persist: PersistPreferences
-	transact: RunTransaction
+	persistChange: PersistedChange
 	idFactory: () => string
 }
 
@@ -36,11 +36,20 @@ function nameTaken(
 	)
 }
 
+function withoutCategory(
+	overrides: AppState['categoryOverrides'],
+	id: string,
+): AppState['categoryOverrides'] {
+	return Object.fromEntries(
+		Object.entries(overrides).filter(([, category]) => category !== id),
+	)
+}
+
 export function createCategoryActions({
 	set,
 	get,
 	persist,
-	transact,
+	persistChange,
 	idFactory,
 }: CategoryActionOptions): CategoryActions {
 	return {
@@ -57,15 +66,15 @@ export function createCategoryActions({
 						: [category.accent],
 				),
 			)
-			set(state => ({
+			const state = get()
+			const result = persistChange({
 				categories: [
 					...state.categories,
 					{ id, label: value, builtIn: false, accent },
 				],
 				categoryOrder: [id, ...state.categoryOrder],
-			}))
-			persist()
-			return { ok: true, id }
+			})
+			return result.ok ? { ok: true, id } : result
 		},
 		renameCategory(id, label) {
 			const value = label.trim()
@@ -74,16 +83,16 @@ export function createCategoryActions({
 				return { ok: false, error: 'Category name already exists' }
 			if (!get().categories.some(category => category.id === id))
 				return { ok: false, error: 'Category not found' }
-			transact(`Renamed category to ${value}`, () =>
-				set(state => ({
-					categories: state.categories.map(category =>
+			return persistChange(
+				{
+					categories: get().categories.map(category =>
 						category.id === id
 							? { ...category, label: value }
 							: category,
 					),
-				})),
+				},
+				`Renamed category to ${value}`,
 			)
-			return { ok: true }
 		},
 		deleteCategory(id) {
 			const category = get().categories.find(
@@ -94,7 +103,8 @@ export function createCategoryActions({
 					ok: false,
 					error: 'Built-in categories cannot be deleted',
 				}
-			set(state => ({
+			const state = get()
+			return persistChange({
 				categories: state.categories.filter(
 					category => category.id !== id,
 				),
@@ -104,19 +114,20 @@ export function createCategoryActions({
 				collapsedCategories: state.collapsedCategories.filter(
 					category => category !== id,
 				),
-				categoryOverrides: Object.fromEntries(
-					Object.entries(state.categoryOverrides).filter(
-						([, category]) => category !== id,
-					),
+				categoryOverrides: withoutCategory(state.categoryOverrides, id),
+				categoryOverrideIdentities: withoutCategory(
+					state.categoryOverrideIdentities,
+					id,
 				),
-				categoryOverrideIdentities: Object.fromEntries(
-					Object.entries(state.categoryOverrideIdentities).filter(
-						([, category]) => category !== id,
+				legacyCanonicalPreferences: {
+					...state.legacyCanonicalPreferences,
+					categoryOverrides: withoutCategory(
+						state.legacyCanonicalPreferences.categoryOverrides,
+						id,
 					),
-				),
-			}))
-			persist()
-			return { ok: true }
+				},
+				undoable: null,
+			})
 		},
 		reorderCategory(active, over) {
 			set(state => {

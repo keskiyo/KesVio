@@ -1,9 +1,33 @@
-import { type AppInfo, appIdentity } from '../../entities/app'
+import {
+	type AppInfo,
+	appIdentity,
+	nativeAppIdentity,
+} from '../../entities/app'
 import { type IdentityRekeys, rekeyRecord } from './identityRekey'
 
 export interface FirstSeen {
 	firstSeenAt: Record<string, number>
 	firstSeenVolumes: Record<string, string>
+}
+
+const ISOLATED_PREFIX = 'isolated-preference:'
+
+export function isolateForeignIdentities(
+	apps: AppInfo[],
+	state: FirstSeen,
+): AppInfo[] {
+	return apps.map(app => {
+		const raw = nativeAppIdentity(app)
+		const owner = state.firstSeenVolumes[raw]
+		const isolated =
+			ISOLATED_PREFIX + (app.volumeId ?? 'untracked') + ':' + raw
+		const keep =
+			isolated in state.firstSeenAt || (owner && owner !== app.volumeId)
+		const identity = keep ? isolated : undefined
+		return app.isolatedPreferenceIdentity === identity
+			? app
+			: { ...app, isolatedPreferenceIdentity: identity }
+	})
 }
 
 export function rekeyFirstSeen(
@@ -46,15 +70,32 @@ export function reconcileFirstSeen(
 		: { firstSeenAt, firstSeenVolumes }
 }
 
-export function pruneFirstSeen(apps: AppInfo[], current: FirstSeen): FirstSeen {
+export function pruneFirstSeen(
+	apps: AppInfo[],
+	current: FirstSeen,
+	retainedIdentities?: ReadonlySet<string>,
+): FirstSeen {
 	const present = new Set(apps.map(appIdentity))
 	const mounted = new Set(
 		apps.flatMap(app => (app.volumeId ? [app.volumeId.trim()] : [])),
 	)
+	const quarantined = new Set(
+		apps
+			.filter(app => app.isolatedPreferenceIdentity)
+			.map(nativeAppIdentity),
+	)
 	const keeps = (identity: string) => {
-		if (present.has(identity)) return true
+		if (
+			present.has(identity) ||
+			identity.startsWith(ISOLATED_PREFIX) ||
+			quarantined.has(identity)
+		)
+			return true
 		const volume = current.firstSeenVolumes[identity]
-		return volume !== undefined && !mounted.has(volume)
+		return (
+			volume !== undefined &&
+			(retainedIdentities?.has(identity) || !mounted.has(volume))
+		)
 	}
 	const identities = Object.keys(current.firstSeenAt)
 	if (identities.every(keeps)) return current

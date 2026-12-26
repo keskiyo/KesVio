@@ -48,8 +48,10 @@ export function useCatalogBootstrap({
 	}, [error])
 
 	useEffect(() => {
-		if (isLoading) return
-		const ids = splitHydrationIds(visibleHydrationIds)
-		if (ids.length) void hydrateVisibleIcons(ids)
+		const ids = isLoading ? [] : splitHydrationIds(visibleHydrationIds)
+		void hydrateVisibleIcons(ids)
+		return () => {
+			void hydrateVisibleIcons([])
+		}
 	}, [catalogGeneration, hydrateVisibleIcons, isLoading, visibleHydrationIds])
 }

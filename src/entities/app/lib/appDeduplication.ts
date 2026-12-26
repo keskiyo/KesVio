@@ -11,7 +11,7 @@ export function deduplicateVisibleApps(apps: AppInfo[]): AppInfo[] {
 	}
 
 	for (const app of apps) {
-		const path = normalizeVisiblePath(app.path)
+		const path = visiblePathKey(app)
 		const index = byId.get(app.id) ?? byPath.get(path)
 		if (index === undefined) {
 			const position = unique.length
@@ -20,22 +20,48 @@ export function deduplicateVisibleApps(apps: AppInfo[]): AppInfo[] {
 			continue
 		}
 
+		const previous = unique[index]
+		if ((previous.volumeId ?? null) !== (app.volumeId ?? null)) {
+			const previousOffline =
+				previous.targetAvailability ===
+				'target.unverifiable.unmounted_volume'
+			const incomingOffline =
+				app.targetAvailability ===
+				'target.unverifiable.unmounted_volume'
+			if (
+				(previousOffline && !incomingOffline) ||
+				(!previous.volumeId && app.volumeId && !incomingOffline)
+			) {
+				const previousPath = visiblePathKey(previous)
+				if (byPath.get(previousPath) === index)
+					byPath.delete(previousPath)
+				unique[index] = app
+				register(app, index, path)
+			}
+			continue
+		}
 		unique[index] =
-			visibleCandidateScore(app) > visibleCandidateScore(unique[index])
+			visibleCandidateScore(app) > visibleCandidateScore(previous)
 				? mergeVisibleApp(app, unique[index])
 				: mergeVisibleApp(unique[index], app)
-		register(unique[index], index, normalizeVisiblePath(unique[index].path))
+		register(unique[index], index, visiblePathKey(unique[index]))
 	}
 
 	return unique
 }
 
-function normalizeVisiblePath(value: string): string {
-	return value
-		.trim()
-		.replace(/\//g, '\\')
-		.replace(/\\+$/g, '')
-		.toLocaleLowerCase()
+function visiblePathKey(app: AppInfo): string {
+	return (
+		(app.volumeId ?? '') +
+		'\0' +
+		(app.preferenceIdentity ?? '') +
+		'\0' +
+		app.path
+			.trim()
+			.replace(/\//g, '\\')
+			.replace(/\\+$/g, '')
+			.toLocaleLowerCase()
+	)
 }
 
 function mergeVisibleApp(primary: AppInfo, secondary: AppInfo): AppInfo {

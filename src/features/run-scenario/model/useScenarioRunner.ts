@@ -1,22 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type {
-	AppInfo,
-	CloseAppsResult,
-	CloseProgress,
-} from '../../../entities/app'
 import {
-	MAX_SCENARIO_ENTRIES,
-	resolveScenarioApps,
-	type Scenario,
-} from '../../../entities/scenario'
+	appIdentity,
+	appTargetIdentity,
+	type AppInfo,
+	type CloseAppsResult,
+	type CloseProgress,
+} from '../../../entities/app'
+import { resolveScenarioLists, type Scenario } from '../../../entities/scenario'
 import { closeStageLabel } from '../lib/closeStageLabel'
 import type { ScenarioRunProgress, ScenarioRunSummary } from '../types'
 
 interface RunnerOptions {
 	apps: AppInfo[]
+	readApps?(): AppInfo[]
 	scenarios: Scenario[]
 	launch(app: AppInfo): Promise<void>
-	closeApps(ids: string[], allowForce?: boolean): Promise<CloseAppsResult>
+	closeApps(
+		ids: string[],
+		allowForce?: boolean,
+		expectedIdentities?: Record<string, string>,
+		protectedLaunches?: Record<string, string>,
+	): Promise<CloseAppsResult>
 	onCloseProgress?(
 		handler: (progress: CloseProgress) => void,
 	): Promise<() => void>
@@ -26,6 +30,7 @@ interface RunnerOptions {
 
 export function useScenarioRunner({
 	apps,
+	readApps,
 	scenarios,
 	launch,
 	closeApps,
@@ -66,16 +71,20 @@ export function useScenarioRunner({
 			activeRef.current = true
 			setRunningId(scenario.id)
 			onStarted?.(scenario.id)
-			const toLaunch = resolveScenarioApps(
-				scenario.launchIdentities.slice(0, MAX_SCENARIO_ENTRIES),
-				apps,
-				scenario.launchAppSnapshots,
+			const currentApps = () => readApps?.() ?? apps
+			const { launch: toLaunch, close: toClose } = resolveScenarioLists(
+				scenario,
+				currentApps(),
 			)
-			const toClose = resolveScenarioApps(
-				scenario.closeIdentities.slice(0, MAX_SCENARIO_ENTRIES),
-				apps,
-				scenario.closeAppSnapshots,
-			)
+			const liveTarget = (app: AppInfo): AppInfo | undefined => {
+				const matches = currentApps().filter(
+					candidate =>
+						appIdentity(candidate) === appIdentity(app) &&
+						(candidate.volumeId ?? null) === (app.volumeId ?? null),
+				)
+				return matches.length === 1 ? matches[0] : undefined
+			}
+			const launchedTargets = new Map<string, string>()
 			const summary: ScenarioRunSummary = {
 				scenarioName: scenario.name,
 				launched: 0,
@@ -99,8 +108,18 @@ export function useScenarioRunner({
 			try {
 				for (const [index, app] of toLaunch.apps.entries()) {
 					try {
-						await launch(app)
-						summary.launched += 1
+						const current = liveTarget(app)
+						if (!current) {
+							summary.missingLaunch =
+								(summary.missingLaunch ?? 0) + 1
+						} else {
+							launchedTargets.set(
+								current.id,
+								appTargetIdentity(current),
+							)
+							await launch(current)
+							summary.launched += 1
+						}
 					} catch {
 						summary.launchFailed += 1
 					}
@@ -110,16 +129,30 @@ export function useScenarioRunner({
 						total: toLaunch.apps.length,
 					})
 				}
-				if (toClose.apps.length) {
+				const closeTargets = toClose.apps.flatMap(app => {
+					const current = liveTarget(app)
+					if (current && !launchedTargets.has(current.id))
+						return [current]
+					summary.missingClose = (summary.missingClose ?? 0) + 1
+					return []
+				})
+				if (closeTargets.length) {
 					setProgress({
 						phase: 'closing',
 						completed: 0,
-						total: toClose.apps.length,
+						total: closeTargets.length,
 					})
 					try {
 						const result = await closeApps(
-							toClose.apps.map(app => app.id),
+							closeTargets.map(app => app.id),
 							scenario.forceClose ?? true,
+							Object.fromEntries(
+								closeTargets.map(app => [
+									app.id,
+									appTargetIdentity(app),
+								]),
+							),
+							Object.fromEntries(launchedTargets),
 						)
 						summary.closed = result.closed
 						summary.notRunning = result.notRunning
@@ -131,8 +164,8 @@ export function useScenarioRunner({
 					}
 					setProgress({
 						phase: 'closing',
-						completed: toClose.apps.length,
-						total: toClose.apps.length,
+						completed: closeTargets.length,
+						total: closeTargets.length,
 					})
 				}
 			} finally {
@@ -142,7 +175,7 @@ export function useScenarioRunner({
 				onFinished?.(summary)
 			}
 		},
-		[apps, closeApps, launch, onFinished, onStarted],
+		[apps, readApps, closeApps, launch, onFinished, onStarted],
 	)
 
 	const runById = useCallback(

@@ -120,6 +120,89 @@ describe('search matches outside the current view', () => {
 })
 
 describe('categorized app identity', () => {
+	it('preserves unchanged projected artifacts, placements and manual/promoted records through a patch', () => {
+		const source = [
+			app({
+				id: 'setup',
+				name: 'Synthetic Setup',
+				artifactKind: 'installer',
+			}),
+			app({ id: 'placed', name: 'Synthetic Tool' }),
+			app({
+				id: 'override',
+				name: 'Synthetic Editor',
+				visibilityClass: 'auxiliary',
+			}),
+			app({
+				id: 'patch',
+				name: 'Synthetic App',
+				artifactKind: 'documentation',
+			}),
+		]
+		const inputs = state(source, { override: 'games' }, ['override'], {}, [
+			'placed',
+		])
+		const before = selectCategorizedApps(inputs)
+		const patch = { ...source[3], iconBase64: 'data:png' }
+		const after = selectCategorizedApps({
+			...inputs,
+			apps: [...source.slice(0, 3), patch],
+		})
+		for (let index = 0; index < 3; index++)
+			expect(after[index]).toBe(before[index])
+		expect(after[3]).not.toBe(before[3])
+		expect(after[3]).toMatchObject({
+			iconBase64: 'data:png',
+			category: 'installers_docs',
+		})
+		expect(after.map(a => a.id)).toEqual(source.map(a => a.id))
+		const history = {
+			setup: { count: 15, lastLaunchedAt: 1 },
+			override: { count: 3, lastLaunchedAt: 1 },
+		}
+		expect(
+			rankAppsByQuery(after, 'synthetic', history).map(a => a.id),
+		).toEqual(rankAppsByQuery(before, 'synthetic', history).map(a => a.id))
+	})
+	it('does not reuse a projection when placement or manual override changes or is removed', () => {
+		const source = app({
+			id: 'tool',
+			name: 'Tool',
+			category: 'other',
+			visibilityClass: 'auxiliary',
+			categoryReasons: ['original'],
+		})
+		const installer = selectCategorizedApps(
+			state([source], {}, [], {}, ['tool']),
+		)[0]
+		const doc = selectCategorizedApps(
+			state([source], {}, [], {}, [], [], ['tool']),
+		)[0]
+		expect(installer.artifactKind).toBe('installer')
+		expect(doc).not.toBe(installer)
+		expect(doc.artifactKind).toBe('documentation')
+		const promoted = selectCategorizedApps(
+			state([source], { tool: 'games' }, ['tool']),
+		)[0]
+		expect(promoted).toMatchObject({
+			category: 'games',
+			userPromoted: true,
+			visibilityClass: 'primary',
+			categoryReasons: ['user=category'],
+		})
+		const manualOnly = selectCategorizedApps(
+			state([source], { tool: 'games' }),
+		)[0]
+		expect(manualOnly).not.toBe(promoted)
+		expect(manualOnly).toMatchObject({
+			category: 'games',
+			visibilityClass: 'auxiliary',
+			categoryReasons: ['user=category'],
+		})
+		expect(manualOnly.userPromoted).toBeUndefined()
+		expect(selectCategorizedApps(state([source]))[0]).toBe(source)
+		expect(source.categoryReasons).toEqual(['original'])
+	})
 	it('returns the original records when nothing applies to them', () => {
 		const result = selectCategorizedApps(state(catalog))
 		expect(result).toHaveLength(catalog.length)

@@ -57,6 +57,51 @@ describe('deduplicateVisibleApps', () => {
 		expect(result[0].canUninstall).toBe(true)
 	})
 
+	it('keeps distinct launch modes with the same executable path and separate durable identities', () => {
+		const ordinary = app({
+			id: 'target:office',
+			name: 'LibreOffice',
+			path: 'C:\\Apps\\LibreOffice\\soffice.exe',
+			preferenceIdentity: 'preference:ordinary',
+		})
+		const safeMode = app({
+			...ordinary,
+			id: 'target:office|mode:safe',
+			name: 'LibreOffice Safe Mode',
+			preferenceIdentity: 'preference:safe',
+		})
+		expect(deduplicateVisibleApps([ordinary, safeMode])).toEqual([
+			ordinary,
+			safeMode,
+		])
+		expect(deduplicateVisibleApps([safeMode, ordinary])).toEqual([
+			safeMode,
+			ordinary,
+		])
+	})
+
+	it('still merges same-path cards that share the same durable identity', () => {
+		const ordinary = app({
+			id: 'office-a',
+			name: 'Office',
+			path: 'C:\\Apps\\Office.exe',
+			preferenceIdentity: 'preference:office',
+		})
+		const shortcut = app({
+			...ordinary,
+			id: 'office-b',
+			launchKind: 'shortcut',
+			iconBase64: 'data:image/png;base64,AAAA',
+		})
+		expect(deduplicateVisibleApps([ordinary, shortcut])).toMatchObject([
+			{
+				id: shortcut.id,
+				iconBase64: shortcut.iconBase64,
+				preferenceIdentity: ordinary.preferenceIdentity,
+			},
+		])
+	})
+
 	it('does not merge apps from conflicting publishers', () => {
 		const apps = [
 			app({
@@ -90,5 +135,47 @@ describe('deduplicateVisibleApps', () => {
 		]
 
 		expect(deduplicateVisibleApps(apps)).toHaveLength(2)
+	})
+	it('never merges metadata from two known volumes that had the same letter and path', () => {
+		const old = app({
+			id: 'older',
+			name: 'Old Editor',
+			path: 'F:\\Tools\\editor.exe',
+			sourceKind: 'portable',
+			volumeId: '11111111',
+			publisher: 'Old publisher',
+			iconBase64: 'data:image/png;base64,AAAA',
+		})
+		const current = app({
+			id: 'current',
+			name: 'New Editor',
+			path: old.path,
+			sourceKind: 'portable',
+			volumeId: '22222222',
+		})
+		expect(deduplicateVisibleApps([old, current])).toEqual([old, current])
+	})
+
+	it('keeps the mounted record without importing an unmounted volume icon on a raw-id collision', () => {
+		const old = app({
+			id: 'same',
+			name: 'Old Editor',
+			path: 'F:\\Tools\\editor.exe',
+			sourceKind: 'portable',
+			launchKind: 'shortcut',
+			volumeId: '11111111',
+			targetAvailability: 'target.unverifiable.unmounted_volume',
+			publisher: 'Old publisher',
+			iconBase64: 'data:image/png;base64,AAAA',
+		})
+		const current = app({
+			id: 'same',
+			name: 'New Editor',
+			path: old.path,
+			sourceKind: 'portable',
+			volumeId: '22222222',
+		})
+		expect(deduplicateVisibleApps([old, current])).toEqual([current])
+		expect(deduplicateVisibleApps([current, old])).toEqual([current])
 	})
 })

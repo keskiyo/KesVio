@@ -7,6 +7,7 @@ import {
 	stableCustomCategoryAccent,
 } from '../../entities/category'
 import type { AppInfo } from '../../entities/app'
+import type { LegacyCanonicalPreferences } from './preferences'
 
 interface DriveCategories {
 	categories: CategoryDefinition[]
@@ -14,51 +15,98 @@ interface DriveCategories {
 	collapsedCategories: AppCategory[]
 	categoryOverrides: Record<string, AppCategory>
 	categoryOverrideIdentities: Record<string, AppCategory>
+	legacyCanonicalPreferences?: LegacyCanonicalPreferences
 }
 
-function removeCategoryReferences(
+function replaceCategoryReferences(
 	record: Record<string, AppCategory>,
+	rekeys: Map<AppCategory, AppCategory>,
 	removed: Set<AppCategory>,
 ): Record<string, AppCategory> {
 	return Object.fromEntries(
-		Object.entries(record).filter(([, category]) => !removed.has(category)),
+		Object.entries(record)
+			.filter(([, category]) => !removed.has(category))
+			.map(([key, category]) => [key, rekeys.get(category) ?? category]),
 	)
+}
+
+function uniqueDriveLabel(
+	label: string,
+	categories: CategoryDefinition[],
+	except?: AppCategory,
+): string {
+	const labels = new Set(
+		categories
+			.filter(category => category.id !== except)
+			.map(category => category.label.toLocaleLowerCase()),
+	)
+	let next = label
+	for (let suffix = 2; labels.has(next.toLocaleLowerCase()); suffix++)
+		next = label + ' (' + suffix + ')'
+	return next
 }
 
 export function reconcileDriveCategories(
 	current: DriveCategories,
 	apps: AppInfo[],
+	removeMissing = true,
 ): DriveCategories | null {
 	let categories = current.categories
 	let categoryOrder = current.categoryOrder
-	let collapsedCategories = current.collapsedCategories
-	let categoryOverrides = current.categoryOverrides
-	let categoryOverrideIdentities = current.categoryOverrideIdentities
+	const rekeys = new Map<AppCategory, AppCategory>()
 	const added: CategoryDefinition[] = []
-	const present = new Set<AppCategory>()
-	let changed = false
-	for (const app of apps) {
-		const drive = driveCategoryFor(app)
-		if (!drive) continue
-		present.add(drive.id)
-		if (added.some(category => category.id === drive.id)) continue
+	const drives = new Map(
+		apps.flatMap(app => {
+			const drive = driveCategoryFor(app)
+			return drive ? [[drive.id, drive] as const] : []
+		}),
+	)
+	const present = new Set(drives.keys())
+	const letterCounts = new Map<AppCategory, number>()
+	for (const drive of drives.values())
+		letterCounts.set(
+			drive.letterId,
+			(letterCounts.get(drive.letterId) ?? 0) + 1,
+		)
+	for (const [letterId, count] of letterCounts)
+		if (count > 1) present.add(letterId)
+	const removed = new Set(
+		categories
+			.filter(
+				category =>
+					removeMissing &&
+					isDriveCategory(category) &&
+					isDefaultDriveLabel(category.label) &&
+					!present.has(category.id) &&
+					!letterCounts.has(category.id),
+			)
+			.map(category => category.id),
+	)
+	categories = categories.filter(category => !removed.has(category.id))
+	categoryOrder = categoryOrder.filter(category => !removed.has(category))
+	let changed = removed.size > 0
+	for (const drive of drives.values()) {
 		const existing = categories.find(category => category.id === drive.id)
 		if (existing) {
+			const label = uniqueDriveLabel(
+				drive.label,
+				[...categories, ...added],
+				existing.id,
+			)
 			if (
 				isDefaultDriveLabel(existing.label) &&
-				existing.label !== drive.label
+				existing.label !== label
 			) {
 				categories = categories.map(category =>
-					category === existing
-						? { ...category, label: drive.label }
-						: category,
+					category === existing ? { ...category, label } : category,
 				)
 				changed = true
 			}
 			continue
 		}
 		const legacy =
-			drive.id === drive.letterId
+			drive.id === drive.letterId ||
+			letterCounts.get(drive.letterId) !== 1
 				? undefined
 				: categories.find(category => category.id === drive.letterId)
 		if (legacy) {
@@ -68,56 +116,58 @@ export function reconcileDriveCategories(
 							...category,
 							id: drive.id,
 							label: isDefaultDriveLabel(category.label)
-								? drive.label
+								? uniqueDriveLabel(
+										drive.label,
+										[...categories, ...added],
+										legacy.id,
+									)
 								: category.label,
 						}
 					: category,
 			)
-			categoryOrder = categoryOrder.map(id =>
-				id === legacy.id ? drive.id : id,
-			)
+			rekeys.set(legacy.id, drive.id)
 			changed = true
 			continue
 		}
 		added.push({
 			id: drive.id,
-			label: drive.label,
+			label: uniqueDriveLabel(drive.label, [...categories, ...added]),
 			builtIn: false,
 			accent: stableCustomCategoryAccent(drive.id),
 		})
-	}
-	const removed = new Set(
-		categories
-			.filter(
-				category =>
-					isDriveCategory(category) &&
-					isDefaultDriveLabel(category.label) &&
-					!present.has(category.id),
-			)
-			.map(category => category.id),
-	)
-	if (removed.size > 0) {
-		categories = categories.filter(category => !removed.has(category.id))
-		categoryOrder = categoryOrder.filter(category => !removed.has(category))
-		collapsedCategories = collapsedCategories.filter(
-			category => !removed.has(category),
-		)
-		categoryOverrides = removeCategoryReferences(categoryOverrides, removed)
-		categoryOverrideIdentities = removeCategoryReferences(
-			categoryOverrideIdentities,
-			removed,
-		)
-		changed = true
 	}
 	if (!changed && added.length === 0) return null
 	return {
 		categories: [...categories, ...added],
 		categoryOrder: [
 			...added.map(category => category.id),
-			...categoryOrder,
+			...categoryOrder.map(id => rekeys.get(id) ?? id),
 		],
-		collapsedCategories,
-		categoryOverrides,
-		categoryOverrideIdentities,
+		collapsedCategories: current.collapsedCategories
+			.filter(id => !removed.has(id))
+			.map(id => rekeys.get(id) ?? id),
+		categoryOverrides: replaceCategoryReferences(
+			current.categoryOverrides,
+			rekeys,
+			removed,
+		),
+		categoryOverrideIdentities: replaceCategoryReferences(
+			current.categoryOverrideIdentities,
+			rekeys,
+			removed,
+		),
+		...(current.legacyCanonicalPreferences
+			? {
+					legacyCanonicalPreferences: {
+						...current.legacyCanonicalPreferences,
+						categoryOverrides: replaceCategoryReferences(
+							current.legacyCanonicalPreferences
+								.categoryOverrides,
+							rekeys,
+							removed,
+						),
+					},
+				}
+			: {}),
 	}
 }

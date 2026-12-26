@@ -94,9 +94,18 @@ describe('incremental app store updates', () => {
 		}) => void
 		const store = createAppStore(
 			client({
-				getApps: () =>
-					new Promise(done => {
-						resolve = done
+				getApps: vi
+					.fn()
+					.mockImplementationOnce(
+						() =>
+							new Promise(done => {
+								resolve = done
+							}),
+					)
+					.mockResolvedValueOnce({
+						apps: [code],
+						generation: 4,
+						hasCache: true,
 					}),
 			}),
 		)
@@ -109,7 +118,9 @@ describe('incremental app store updates', () => {
 		})
 		resolve({ apps: [], generation: 2, hasCache: false })
 		await pending
-		expect(store.getState().catalogGeneration).toBe(4)
+		await vi.waitFor(() =>
+			expect(store.getState().catalogGeneration).toBe(4),
+		)
 		expect(store.getState().apps).toEqual([code])
 	})
 

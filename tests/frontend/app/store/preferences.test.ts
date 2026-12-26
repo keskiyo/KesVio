@@ -7,7 +7,7 @@ import {
 	parsePreferenceImport,
 	readPreferences,
 	serializePreferences,
-	writePreferences,
+	savePreferences,
 } from '../../../../src/app/store/preferences'
 import { stableCustomCategoryAccent } from '../../../../src/entities/category/lib/categoryAccents'
 import { CATEGORY_ORDER } from '../../../../src/entities/category'
@@ -416,10 +416,10 @@ describe('preferences', () => {
 		} as unknown as Storage
 
 		expect(
-			writePreferences(storage, {
+			savePreferences(storage, {
 				...DEFAULT_PREFERENCES,
 				catalogDensity: 'compact',
-			}),
+			}).ok,
 		).toBe(true)
 
 		expect(readPreferences(storage).catalogDensity).toBe('compact')
@@ -482,10 +482,10 @@ describe('preferences', () => {
 
 		const preferences = readPreferences(storage)
 		expect(
-			writePreferences(storage, {
+			savePreferences(storage, {
 				...preferences,
 				favoriteAppIds: ['code', 'editor'],
-			}),
+			}).ok,
 		).toBe(true)
 
 		expect(JSON.parse(values.get(PREFERENCES_KEY) ?? '{}')).toMatchObject({
@@ -960,11 +960,11 @@ describe('preferences', () => {
 				void values.set(key, value),
 		} as unknown as Storage
 
-		writePreferences(storage, {
+		savePreferences(storage, {
 			...DEFAULT_PREFERENCES,
 			favoriteAppIds: ['code'],
 		})
-		writePreferences(storage, {
+		savePreferences(storage, {
 			...DEFAULT_PREFERENCES,
 			favoriteAppIds: ['code', 'editor'],
 		})
@@ -999,11 +999,11 @@ describe('preferences', () => {
 				void values.set(key, value),
 		} as unknown as Storage
 
-		writePreferences(storage, {
+		savePreferences(storage, {
 			...DEFAULT_PREFERENCES,
 			hiddenAppIds: ['a'],
 		})
-		writePreferences(storage, {
+		savePreferences(storage, {
 			...DEFAULT_PREFERENCES,
 			hiddenAppIds: ['b'],
 		})
@@ -1033,7 +1033,7 @@ describe('preferences', () => {
 
 		// The write is refused, and it must say so: reporting success hid the "not saved" banner, so
 		// every change made after a downgrade vanished silently on the next start.
-		expect(writePreferences(storage, DEFAULT_PREFERENCES)).toBe(false)
+		expect(savePreferences(storage, DEFAULT_PREFERENCES).ok).toBe(false)
 		expect(values.get(PREFERENCES_KEY)).toBe(future)
 	})
 
@@ -1050,7 +1050,7 @@ describe('preferences', () => {
 				void values.set(key, value),
 		} as unknown as Storage
 
-		writePreferences(storage, {
+		savePreferences(storage, {
 			...DEFAULT_PREFERENCES,
 			favoriteAppIds: ['code'],
 		})
@@ -1078,7 +1078,7 @@ describe('preferences', () => {
 			getItem: vi.fn(() => null),
 			setItem: vi.fn(),
 		} as unknown as Storage
-		expect(writePreferences(storage, DEFAULT_PREFERENCES)).toBe(true)
+		expect(savePreferences(storage, DEFAULT_PREFERENCES).ok).toBe(true)
 		expect(storage.setItem).toHaveBeenCalledWith(
 			PREFERENCES_KEY,
 			JSON.stringify(DEFAULT_PREFERENCES),
@@ -1094,8 +1094,8 @@ describe('preferences', () => {
 			}),
 		} as unknown as Storage
 		expect(() =>
-			writePreferences(throwing, DEFAULT_PREFERENCES),
+			savePreferences(throwing, DEFAULT_PREFERENCES),
 		).not.toThrow()
-		expect(writePreferences(throwing, DEFAULT_PREFERENCES)).toBe(false)
+		expect(savePreferences(throwing, DEFAULT_PREFERENCES).ok).toBe(false)
 	})
 })

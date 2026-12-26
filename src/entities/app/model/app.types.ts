@@ -52,6 +52,8 @@ export interface AppInfo {
 	canUninstall: boolean
 	canonicalIdentity?: string | null
 	preferenceIdentity?: string | null
+	legacyPreferenceIdentities?: string[]
+	isolatedPreferenceIdentity?: string
 	userPromoted?: boolean
 	userPlacedArtifact?: boolean
 	visibilityClass?: AppVisibilityClass
@@ -212,13 +214,34 @@ export interface AppsClient {
 	hydrateVisibleIcons?(ids: string[]): Promise<void>
 	startBackgroundSync?(): Promise<void>
 	cancelScan(): Promise<void>
-	launchApp(app: { id: string; requestId: number }): Promise<void>
-	launchAppElevated?(app: { id: string; requestId: number }): Promise<void>
-	canLaunchElevated?(app: Pick<AppInfo, 'id'>): Promise<boolean>
-	closeApps(ids: string[], allowForce?: boolean): Promise<CloseAppsResult>
-	getAppDetails(id: string): Promise<AppDetails>
-	openAppFolder(id: string): Promise<void>
-	measureAppFolder?(id: string): Promise<FolderSize>
+	launchApp(app: {
+		id: string
+		requestId: number
+		expectedIdentity?: string
+	}): Promise<void>
+	launchAppElevated?(app: {
+		id: string
+		requestId: number
+		expectedIdentity?: string
+	}): Promise<void>
+	canLaunchElevated?(
+		app: Pick<
+			AppInfo,
+			'id' | 'volumeId' | 'preferenceIdentity' | 'canonicalIdentity'
+		>,
+	): Promise<boolean>
+	closeApps(
+		ids: string[],
+		allowForce?: boolean,
+		expectedIdentities?: Record<string, string>,
+		protectedLaunches?: Record<string, string>,
+	): Promise<CloseAppsResult>
+	getAppDetails(id: string, expectedIdentity?: string): Promise<AppDetails>
+	openAppFolder(id: string, expectedIdentity?: string): Promise<void>
+	measureAppFolder?(
+		id: string,
+		expectedIdentity?: string,
+	): Promise<FolderSize>
 	onCatalogDelta?(handler: (delta: CatalogDelta) => void): Promise<() => void>
 	onCatalogPatches?(
 		handler: (patches: AppHydrationPatch[]) => void,

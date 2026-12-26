@@ -89,3 +89,34 @@ describe('rekeyRecord', () => {
 		expect(rekeyRecord(untouched, new Map())).toBe(untouched)
 	})
 })
+
+describe('cold volume identity migrations', () => {
+	const current = {
+		...record('editor', 'preference:current'),
+		volumeId: 'serial-a',
+		legacyPreferenceIdentities: ['identity:old', 'preference:old'],
+	}
+	it('does not migrate either alias when the recorded volume conflicts', () => {
+		expect(
+			identityRekeys([], [current], {
+				'preference:old': 'serial-b',
+			}).size,
+		).toBe(0)
+	})
+	it('rejects shared aliases when multiple destinations claim them', () => {
+		const second = {
+			...current,
+			id: 'editor-2',
+			volumeId: 'serial-b',
+			preferenceIdentity: 'preference:second',
+		}
+		expect(identityRekeys([], [current, second]).size).toBe(0)
+	})
+	it('does not treat an occupied existing key as an alias', () => {
+		const second = {
+			...record('foreign', 'preference:old'),
+			canonicalIdentity: 'identity:old',
+		}
+		expect(identityRekeys([], [current, second]).size).toBe(0)
+	})
+})

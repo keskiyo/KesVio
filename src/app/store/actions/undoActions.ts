@@ -1,3 +1,4 @@
+import { reconcileMarks } from '../reconciliation'
 import { applyUndoPatch, restoredCategoryCollision } from '../undoApply'
 import type {
 	AppState,
@@ -37,11 +38,15 @@ export function createUndoActions({
 					ok: false,
 					error: `A category named ${collision} already exists`,
 				}
-			set(state => ({
-				...applyUndoPatch(state, entry.patch),
-				undoable: null,
-				preferencesRevision: state.preferencesRevision + 1,
-			}))
+			set(state => {
+				const patch = applyUndoPatch(state, entry.patch)
+				return {
+					...patch,
+					...reconcileMarks({ ...state, ...patch }, state.apps),
+					undoable: null,
+					preferencesRevision: state.preferencesRevision + 1,
+				}
+			})
 			persist()
 			return get().preferencesPersisted
 				? { ok: true }

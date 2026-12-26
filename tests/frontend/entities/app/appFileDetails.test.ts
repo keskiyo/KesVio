@@ -36,6 +36,16 @@ const details: AppDetails = {
 }
 
 describe('application file details presentation', () => {
+	it('uses the same plain-language architecture meaning in copied file reports', () => {
+		expect(
+			buildAppReport(app, { ...details, architecture: 'unknown' }),
+		).toContain('Architecture: Not available')
+		expect(
+			buildAppReport(app, { ...details, architecture: 'notApplicable' }),
+		).toContain('Architecture: Not applicable')
+		expect(buildAppReport(app, details)).toContain('Architecture: x64')
+	})
+
 	it('formats missing, zero and large file values safely', () => {
 		expect(formatFileSize(null)).toBe('Not available')
 		expect(formatFileSize(0)).toBe('0 B')

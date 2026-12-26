@@ -265,7 +265,7 @@ describe('app store', () => {
 		const validStorage = memoryStorage()
 		validStorage.setItem(
 			PREFERENCES_BACKUP_KEY,
-			JSON.stringify({ version: 14 }),
+			JSON.stringify({ version: 14, favoriteAppIds: [] }),
 		)
 		const valid = createAppStore(client(), validStorage)
 		expect(valid.getState().hasPreferencesBackup()).toBe(true)
@@ -1317,6 +1317,7 @@ describe('app store', () => {
 				expect(launchApp).toHaveBeenCalledWith({
 					id: 'chrome',
 					requestId: expect.any(Number),
+					expectedIdentity: '|chrome',
 				})
 				if (release === 'event') store.getState().clearLaunching('code')
 				else vi.advanceTimersByTime(12000)
@@ -1411,6 +1412,38 @@ describe('app store', () => {
 			await first
 		},
 	)
+
+	it('does not coalesce two different volume identities sharing an id', async () => {
+		let finish!: () => void
+		const pending = new Promise<void>(resolve => {
+			finish = resolve
+		})
+		const launchApp = vi.fn().mockReturnValue(pending)
+		const store = createAppStore(client({ launchApp }), memoryStorage())
+		const first = {
+			...apps[0],
+			volumeId: '11111111',
+			preferenceIdentity: 'volume:first',
+		}
+		const second = {
+			...apps[0],
+			volumeId: '22222222',
+			preferenceIdentity: 'volume:second',
+		}
+		const launched = store.getState().launch(first)
+		const collision = expect(
+			store.getState().launch(second),
+		).rejects.toThrow('Application is already launching.')
+		finish()
+		await launched
+		await collision
+		expect(launchApp).toHaveBeenCalledOnce()
+		expect(launchApp).toHaveBeenCalledWith({
+			id: first.id,
+			requestId: expect.any(Number),
+			expectedIdentity: '11111111|volume:first',
+		})
+	})
 
 	it('does not report a suppressed scenario launch as launched', async () => {
 		const store = createAppStore(client(), memoryStorage())
@@ -2104,6 +2137,27 @@ describe('app store', () => {
 		expect(store.getState().isRefreshing).toBe(false)
 	})
 
+	it('stops priority batches from an obsolete view while keeping the newest request', async () => {
+		let release!: () => void
+		const hydration = new Promise<void>(resolve => {
+			release = resolve
+		})
+		const hydrateVisibleIcons = vi
+			.fn()
+			.mockReturnValueOnce(hydration)
+			.mockResolvedValue(undefined)
+		const store = createAppStore(client({ hydrateVisibleIcons }))
+		const ids = Array.from({ length: 129 }, (_, index) => `old-${index}`)
+		const old = store.getState().hydrateVisibleIcons(ids)
+		await store.getState().hydrateVisibleIcons(['new'])
+		release()
+		await old
+		expect(hydrateVisibleIcons.mock.calls).toEqual([
+			[ids.slice(0, 128)],
+			[['new']],
+		])
+	})
+
 	it('requests priority hydration for visible icon ids', async () => {
 		const api = client()
 		const store = createAppStore(api)
@@ -2499,4 +2553,339 @@ describe('app store', () => {
 			)?.category,
 		).toBe('development')
 	})
+})
+
+it('preserves v25 preferences during a cold offline same-serial upgrade', async () => {
+	const old =
+		'preference:4b7a7293039f11d3b2bef7e80ebd97f28988d712808ad399bf571adb6c5baf4d'
+	const current =
+		'preference:4f4d332ee5ba77908bd3e33decc530e0a1c1e7f4e1095966ab62e1e7f4956f66'
+	const previousCanonical =
+		'identity:a2869c01c4716dab2ae71a264cd1ed505e9e0f5179f4c864f2480eac5c3f8e8f'
+	const editor = app({
+		id: 'target:h:\\apps\\editor.exe',
+		name: 'Editor',
+		path: 'H:\\Apps\\Editor.exe',
+		category: 'utilities',
+		sourceKind: 'portable',
+		volumeId: 'a1b2c3d4',
+		scanFolder: 'F:\\Apps',
+		preferenceIdentity: current,
+		canonicalIdentity:
+			'identity:325d18d1f003941971fa2513dca92738ef6082007bffd9f5a8bf47b59cc8f21b',
+		targetAvailability: 'target.unverifiable.unmounted_volume',
+	})
+	Object.assign(editor, {
+		legacyPreferenceIdentities: [previousCanonical, old],
+	})
+	const storage = memoryStorage()
+	const { DEFAULT_PREFERENCES } =
+		await import('../../../../src/app/store/preferences')
+	storage.setItem(
+		PREFERENCES_KEY,
+		JSON.stringify({
+			...DEFAULT_PREFERENCES,
+			favoriteAppIds: [editor.id],
+			favoriteAppIdentities: [old],
+			hiddenAppIds: [editor.id],
+			hiddenAppIdentities: [old],
+			categoryOverrides: { [editor.id]: 'editors' },
+			categoryOverrideIdentities: { [old]: 'editors' },
+			scenarios: [
+				{
+					id: 's',
+					name: 'Editor',
+					createdAt: 1,
+					launchIdentities: [old],
+					closeIdentities: [],
+					launchAppSnapshots: {
+						[old]: { name: 'Editor', iconBase64: null },
+					},
+				},
+			],
+			trayPins: [{ kind: 'app', identity: old, label: 'Editor' }],
+			firstSeenAt: { [old]: 100 },
+			firstSeenVolumes: { [old]: 'a1b2c3d4' },
+			appLaunchStats: { [old]: { count: 7, lastLaunchedAt: 200 } },
+			legacyCanonicalPreferences: {
+				...DEFAULT_PREFERENCES.legacyCanonicalPreferences,
+				promoted: [previousCanonical],
+			},
+		}),
+	)
+	const store = createAppStore(
+		client({
+			getApps: vi.fn().mockResolvedValue({
+				apps: [editor],
+				hasCache: true,
+				generation: 1,
+			}),
+		}),
+		storage,
+	)
+	expect(store.getState().apps).toEqual([])
+	const dispose = await store.getState().initialize()
+	const state = store.getState()
+	expect(state.favoriteAppIdentities).toEqual([current])
+	expect(state.hiddenAppIdentities).toEqual([current])
+	expect(state.categoryOverrideIdentities).toEqual({ [current]: 'editors' })
+	expect(state.promotedAppIdentities).toEqual([current])
+	expect(state.legacyCanonicalPreferences.promoted).toEqual([])
+	expect(state.scenarios[0].launchIdentities).toEqual([current])
+	expect(state.scenarios[0].launchAppSnapshots).toHaveProperty(current)
+	expect(state.trayPins[0].identity).toBe(current)
+	expect(state.firstSeenAt).toEqual({ [current]: 100 })
+	expect(state.appLaunchStats).toEqual({
+		[current]: { count: 7, lastLaunchedAt: 200 },
+	})
+	const saved = JSON.parse(storage.getItem(PREFERENCES_KEY) ?? '{}')
+	expect(saved.favoriteAppIdentities).toEqual([current])
+	expect(saved.trayPins[0].identity).toBe(current)
+	dispose()
+
+	const remapped = {
+		...editor,
+		id: 'target:z:\\apps\\editor.exe',
+		path: 'Z:\\Apps\\Editor.exe',
+		targetAvailability: 'target.present' as const,
+	}
+	const rebooted = createAppStore(
+		client({
+			getApps: vi.fn().mockResolvedValue({
+				apps: [remapped],
+				hasCache: true,
+				generation: 2,
+			}),
+		}),
+		storage,
+	)
+	const stop = await rebooted.getState().initialize()
+	expect(rebooted.getState().favoriteAppIds).toEqual([remapped.id])
+	expect(rebooted.getState().hiddenAppIds).toEqual([remapped.id])
+	expect(rebooted.getState().scenarios[0].launchIdentities).toEqual([current])
+	expect(rebooted.getState().trayPins[0].identity).toBe(current)
+	stop()
+
+	const foreign = {
+		...editor,
+		volumeId: 'b2c3d4e5',
+		preferenceIdentity: 'preference:foreign',
+		canonicalIdentity: 'identity:foreign',
+		legacyPreferenceIdentities: [],
+	}
+	const otherVolume = createAppStore(
+		client({
+			getApps: vi.fn().mockResolvedValue({
+				apps: [foreign],
+				hasCache: true,
+				generation: 3,
+			}),
+		}),
+		storage,
+	)
+	const stopOther = await otherVolume.getState().initialize()
+	expect(otherVolume.getState().favoriteAppIds).toEqual([])
+	expect(otherVolume.getState().hiddenAppIds).toEqual([])
+	expect(otherVolume.getState().categoryOverrides).toEqual({})
+	expect(otherVolume.getState().favoriteAppIdentities).toEqual([current])
+	expect(otherVolume.getState().trayPins[0].identity).toBe(current)
+	stopOther()
+})
+
+it('consumes conflicting persistent migration keys instead of replaying deleted preferences', async () => {
+	const old = 'preference:legacy-editor'
+	const current = 'preference:current-editor'
+	const editor = app({
+		id: 'editor',
+		name: 'Editor',
+		path: 'H:\\Apps\\Editor.exe',
+		category: 'utilities',
+		sourceKind: 'portable',
+		volumeId: 'serial-a',
+		preferenceIdentity: current,
+		legacyPreferenceIdentities: [old],
+	})
+	const storage = memoryStorage()
+	const { DEFAULT_PREFERENCES } =
+		await import('../../../../src/app/store/preferences')
+	storage.setItem(
+		PREFERENCES_KEY,
+		JSON.stringify({
+			...DEFAULT_PREFERENCES,
+			categories: [
+				...DEFAULT_PREFERENCES.categories,
+				{ id: 'custom:work', label: 'Work', builtIn: false },
+			],
+			categoryOrder: [
+				'custom:work',
+				...DEFAULT_PREFERENCES.categoryOrder,
+			],
+			categoryOverrides: { [editor.id]: 'custom:work' },
+			categoryOverrideIdentities: {
+				[old]: 'editors',
+				[current]: 'custom:work',
+			},
+			firstSeenAt: { [old]: 100, [current]: 200 },
+			firstSeenVolumes: { [old]: 'serial-a', [current]: 'serial-a' },
+			appLaunchStats: {
+				[old]: { count: 7, lastLaunchedAt: 100 },
+				[current]: { count: 12, lastLaunchedAt: 200 },
+			},
+			favoriteAppIds: [editor.id],
+			favoriteAppIdentities: [old, current],
+			trayPins: [
+				{ kind: 'app', identity: old, label: 'Old' },
+				{ kind: 'app', identity: current, label: 'New' },
+			],
+			scenarios: [
+				{
+					id: 's',
+					name: 'Work',
+					createdAt: 1,
+					launchIdentities: [old, current],
+					closeIdentities: [],
+				},
+			],
+		}),
+	)
+	const start = () =>
+		createAppStore(
+			client({
+				getApps: vi.fn().mockResolvedValue({
+					apps: [editor],
+					hasCache: true,
+					generation: 1,
+				}),
+			}),
+			storage,
+		)
+	const store = start()
+	const dispose = await store.getState().initialize()
+	expect(store.getState().categoryOverrideIdentities[current]).toBe(
+		'custom:work',
+	)
+	expect(store.getState().deleteCategory('custom:work')).toEqual({ ok: true })
+	expect(store.getState().favoriteAppIdentities).toEqual([current])
+	expect(store.getState().scenarios[0].launchIdentities).toEqual([current])
+	expect(store.getState().trayPins.map(pin => pin.identity)).toEqual([
+		current,
+	])
+	expect(store.getState().trayPins[0].label).toBe('New')
+	dispose()
+	const restarted = start()
+	const stop = await restarted.getState().initialize()
+	expect(restarted.getState().categoryOverrideIdentities).toEqual({})
+	expect(restarted.getState().appLaunchStats).toEqual({
+		[current]: { count: 12, lastLaunchedAt: 200 },
+	})
+	expect(restarted.getState().firstSeenAt).toEqual({ [current]: 200 })
+	expect(restarted.getState().firstSeenVolumes).toEqual({
+		[current]: 'serial-a',
+	})
+	stop()
+})
+it('isolates a foreign untracked card that reuses the recorded old volume hash', async () => {
+	const old =
+		'preference:4b7a7293039f11d3b2bef7e80ebd97f28988d712808ad399bf571adb6c5baf4d'
+	const canonical =
+		'identity:a2869c01c4716dab2ae71a264cd1ed505e9e0f5179f4c864f2480eac5c3f8e8f'
+	const current =
+		'preference:4f4d332ee5ba77908bd3e33decc530e0a1c1e7f4e1095966ab62e1e7f4956f66'
+	const foreign = app({
+		id: 'target:h:\\apps\\editor.exe',
+		name: 'Editor',
+		path: 'H:\\Apps\\Editor.exe',
+		category: 'utilities',
+		sourceKind: 'portable',
+		preferenceIdentity: old,
+		canonicalIdentity: canonical,
+		volumeId: null,
+	})
+	const storage = memoryStorage()
+	const { DEFAULT_PREFERENCES } =
+		await import('../../../../src/app/store/preferences')
+	const { appIdentity, appTargetIdentity } =
+		await import('../../../../src/entities/app')
+	const { buildScenarioLookup, findScenarioApp } =
+		await import('../../../../src/entities/scenario/lib/scenarioCatalogLookup')
+	const { resolveTrayPins } =
+		await import('../../../../src/app/model/useTrayPins')
+	storage.setItem(
+		PREFERENCES_KEY,
+		JSON.stringify({
+			...DEFAULT_PREFERENCES,
+			favoriteAppIds: [foreign.id],
+			favoriteAppIdentities: [old],
+			hiddenAppIds: [foreign.id],
+			hiddenAppIdentities: [old],
+			categoryOverrides: { [foreign.id]: 'editors' },
+			categoryOverrideIdentities: { [old]: 'editors' },
+			firstSeenAt: { [old]: 100 },
+			firstSeenVolumes: { [old]: 'a1b2c3d4' },
+			trayPins: [{ kind: 'app', identity: old, label: 'Editor' }],
+			scenarios: [
+				{
+					id: 's',
+					name: 'Work',
+					createdAt: 1,
+					launchIdentities: [old],
+					closeIdentities: [],
+				},
+			],
+			legacyCanonicalPreferences: {
+				...DEFAULT_PREFERENCES.legacyCanonicalPreferences,
+				promoted: [canonical],
+			},
+		}),
+	)
+	const start = (apps: AppInfo[]) =>
+		createAppStore(
+			client({
+				getApps: vi
+					.fn()
+					.mockResolvedValue({ apps, hasCache: true, generation: 1 }),
+			}),
+			storage,
+		)
+	const store = start([foreign])
+	const dispose = await store.getState().initialize()
+	const state = store.getState()
+	expect(state.favoriteAppIds).toEqual([])
+	expect(state.hiddenAppIds).toEqual([])
+	expect(state.categoryOverrides).toEqual({})
+	expect(state.promotedAppIds).toEqual([])
+	expect(state.firstSeenVolumes[old]).toBe('a1b2c3d4')
+	expect(findScenarioApp(buildScenarioLookup(state.apps), old)).toBeNull()
+	expect(
+		findScenarioApp(buildScenarioLookup(state.apps), canonical),
+	).toBeNull()
+	expect(
+		resolveTrayPins(state.trayPins, state.apps, state.scenarios)[0].id,
+	).toBeNull()
+	expect(appTargetIdentity(state.apps[0])).toBe('|' + old)
+	const isolated = appIdentity(state.apps[0])
+	expect(isolated).not.toBe(old)
+	dispose()
+	const trusted = {
+		...foreign,
+		id: 'target:z:\\apps\\editor.exe',
+		path: 'Z:\\Apps\\Editor.exe',
+		volumeId: 'a1b2c3d4',
+		preferenceIdentity: current,
+		canonicalIdentity:
+			'identity:325d18d1f003941971fa2513dca92738ef6082007bffd9f5a8bf47b59cc8f21b',
+		legacyPreferenceIdentities: [canonical, old],
+	}
+	const restored = start([trusted, foreign])
+	const stop = await restored.getState().initialize()
+	expect(restored.getState().favoriteAppIds).toEqual([trusted.id])
+	expect(restored.getState().hiddenAppIds).toEqual([trusted.id])
+	expect(restored.getState().trayPins[0].identity).toBe(current)
+	expect(appIdentity(restored.getState().apps[1])).toBe(isolated)
+	stop()
+	const rebooted = start([foreign])
+	const stopAgain = await rebooted.getState().initialize()
+	expect(appIdentity(rebooted.getState().apps[0])).toBe(isolated)
+	expect(rebooted.getState().favoriteAppIds).toEqual([])
+	stopAgain()
 })

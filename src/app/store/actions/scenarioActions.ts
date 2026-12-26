@@ -6,6 +6,7 @@ import type {
 	RunTransaction,
 	SetAppState,
 } from '../types'
+import type { PersistedChange } from '../transaction'
 import { scenarioNameOf, updateScenario } from './scenarioUpdates'
 
 interface ScenarioActionOptions {
@@ -13,6 +14,7 @@ interface ScenarioActionOptions {
 	get: GetAppState
 	persist: PersistPreferences
 	transact: RunTransaction
+	persistChange: PersistedChange
 	idFactory: () => string
 }
 
@@ -42,6 +44,7 @@ export function createScenarioActions({
 	get,
 	persist,
 	transact,
+	persistChange,
 	idFactory,
 }: ScenarioActionOptions): ScenarioActions {
 	return {
@@ -53,10 +56,10 @@ export function createScenarioActions({
 			if (get().scenarios.length >= MAX_SCENARIOS)
 				return { ok: false, error: 'Too many scenarios' }
 			const id = idFactory()
-			transact(`Created scenario ${value}`, () =>
-				set(state => ({
+			const result = persistChange(
+				{
 					scenarios: [
-						...state.scenarios,
+						...get().scenarios,
 						{
 							id,
 							name: value,
@@ -69,9 +72,10 @@ export function createScenarioActions({
 							lastRunAt: null,
 						},
 					],
-				})),
+				},
+				`Created scenario ${value}`,
 			)
-			return { ok: true, id }
+			return result.ok ? { ok: true, id } : result
 		},
 		renameScenario(id, name) {
 			const value = name.trim()
@@ -80,13 +84,16 @@ export function createScenarioActions({
 				return { ok: false, error: 'Scenario name already exists' }
 			if (!get().scenarios.some(scenario => scenario.id === id))
 				return { ok: false, error: 'Scenario not found' }
-			transact(`Renamed scenario to ${value}`, () =>
-				updateScenario(set, id, scenario => ({
-					...scenario,
-					name: value,
-				})),
+			return persistChange(
+				{
+					scenarios: get().scenarios.map(scenario =>
+						scenario.id === id
+							? { ...scenario, name: value }
+							: scenario,
+					),
+				},
+				`Renamed scenario to ${value}`,
 			)
-			return { ok: true }
 		},
 		deleteScenario(id) {
 			transact(

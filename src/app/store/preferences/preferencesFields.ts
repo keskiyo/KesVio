@@ -49,6 +49,19 @@ export function normalizeOverrideMap(
 	) as Record<string, AppCategory>
 }
 
+export function hasDuplicateCategoryIds(raw: unknown): boolean {
+	if (!Array.isArray(raw)) return false
+	const ids = new Set<string>()
+	for (const item of raw) {
+		if (!item || typeof item !== 'object') continue
+		const id = (item as { id?: unknown }).id
+		if (typeof id !== 'string' || !id.trim()) continue
+		if (ids.has(id.trim())) return true
+		ids.add(id.trim())
+	}
+	return false
+}
+
 export function normalizeDefinitions(
 	value: unknown,
 	keepsStoredAccents = true,
@@ -69,6 +82,7 @@ export function normalizeDefinitions(
 		labels.add(label.toLocaleLowerCase())
 		return { ...category, label }
 	})
+	const ids = new Set(categories.map(category => category.id))
 	for (const item of saved) {
 		if (!item || typeof item !== 'object') continue
 		const raw = item as Record<string, unknown>
@@ -77,6 +91,7 @@ export function normalizeDefinitions(
 		if (
 			(!id.startsWith('custom:') && !isDriveCategoryId(id)) ||
 			!label ||
+			ids.has(id) ||
 			labels.has(label.toLocaleLowerCase())
 		)
 			continue
@@ -90,6 +105,7 @@ export function normalizeDefinitions(
 					: stableCustomCategoryAccent(id),
 		})
 		labels.add(label.toLocaleLowerCase())
+		ids.add(id)
 	}
 	return categories
 }

@@ -1,6 +1,4 @@
-import type { AppInfo, AppVisibilityReason } from '../model/app.types'
-import { type CategoryDefinition, categoryLabel } from '../../category'
-import { categoryReasonsLabel } from './categoryReason'
+import type { AppVisibilityReason } from '../model/app.types'
 
 export const SOURCE_LABELS = {
 	registry: 'Registry',
@@ -9,12 +7,6 @@ export const SOURCE_LABELS = {
 	msix: 'Microsoft Store / MSIX',
 	steam: 'Steam',
 	portable: 'Portable executable',
-} as const
-
-const VISIBILITY_LABELS = {
-	primary: 'Primary application',
-	auxiliary: 'Auxiliary tool',
-	rejected: 'Rejected entry',
 } as const
 
 const TARGET_AVAILABILITY_LABELS: Record<string, string> = {
@@ -77,64 +69,4 @@ export function displayVersion(version: string): string {
 	return (
 		version.replace(/^\s*v(?:ersion)?[\s.:]*(?=\d)/i, '').trim() || version
 	)
-}
-
-export function descriptionLabel(description: string | null): string {
-	return description?.trim() || 'No description available'
-}
-
-export function metadataRows(
-	app: Pick<
-		AppInfo,
-		| 'version'
-		| 'publisher'
-		| 'productName'
-		| 'originalFilename'
-		| 'category'
-		| 'sourceKind'
-		| 'path'
-		| 'installLocation'
-		| 'visibilityClass'
-		| 'visibilityScore'
-		| 'visibilityReasons'
-		| 'targetAvailability'
-		| 'categoryReasons'
-	>,
-	categories: CategoryDefinition[],
-	includeDiagnostics = false,
-): [string, string][] {
-	const rows: [string, string][] = [
-		['Version', app.version ? displayVersion(app.version) : 'Unknown'],
-		['Publisher', app.publisher ?? 'Unknown'],
-		['Product', app.productName ?? 'Unknown'],
-		['Original executable', app.originalFilename ?? 'Unknown'],
-		['Category', categoryLabel(categories, app.category)],
-		['Source', SOURCE_LABELS[app.sourceKind]],
-		['Launch target', app.path],
-		['Install location', app.installLocation ?? 'Unknown'],
-	]
-	if (app.visibilityClass) {
-		rows.push([
-			'Catalog visibility',
-			VISIBILITY_LABELS[app.visibilityClass],
-		])
-	}
-	if (app.visibilityReasons?.length) {
-		rows.push([
-			'Classification reasons',
-			app.visibilityReasons
-				.map(reason => VISIBILITY_REASON_LABELS[reason])
-				.join(', '),
-		])
-	}
-	const targetLabel = targetAvailabilityLabel(app.targetAvailability)
-	if (targetLabel) rows.push(['Launch target check', targetLabel])
-	const categoryLabelReasons = categoryReasonsLabel(app.categoryReasons)
-	if (categoryLabelReasons) {
-		rows.push(['Why this category', categoryLabelReasons])
-	}
-	if (includeDiagnostics && app.visibilityScore != null) {
-		rows.push(['Classification score', String(app.visibilityScore)])
-	}
-	return rows
 }

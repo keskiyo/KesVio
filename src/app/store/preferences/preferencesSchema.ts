@@ -59,10 +59,11 @@ export interface AppPreferencesV25 {
 }
 
 export type PreferenceTransferResult =
-	{ ok: true } | { ok: false; error: string }
+	{ ok: true; warning?: string } | { ok: false; error: string }
 
 export type PreferenceImportResult =
-	{ ok: true; preferences: AppPreferencesV25 } | { ok: false; error: string }
+	| { ok: true; preferences: AppPreferencesV25; warning?: string }
+	| { ok: false; error: string }
 
 export const DEFAULT_PREFERENCES: AppPreferencesV25 = {
 	version: CURRENT_PREFERENCES_VERSION,

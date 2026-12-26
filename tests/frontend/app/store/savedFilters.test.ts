@@ -70,21 +70,22 @@ describe('saved filter storage', () => {
 		expect(store.getState().savedFilters).toHaveLength(20)
 	})
 
-	it('deletes and undoes a filter without replacing the live catalog', () => {
+	it('deletes and undoes a filter without replacing the live catalog', async () => {
 		const { store } = ready()
+		await store.getState().load()
 		store.getState().createSavedFilter('Work', EMPTY_CRITERIA)
 		const filter = store.getState().savedFilters[0]
 		store.getState().deleteSavedFilter(filter.id)
 		expect(store.getState().activeSavedFilterId).toBeNull()
 		store.getState().applyDelta({
-			generation: 3,
+			generation: 2,
 			upserted: [],
 			removedIds: [],
 			summary: { added: 0, removed: 0, updated: 0 },
 		})
 		expect(store.getState().undo().ok).toBe(true)
 		expect(store.getState().savedFilters).toEqual([filter])
-		expect(store.getState().catalogGeneration).toBe(3)
+		expect(store.getState().catalogGeneration).toBe(2)
 	})
 
 	it('preserves view and query when selecting within a catalog scope', () => {

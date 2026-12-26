@@ -1,23 +1,17 @@
 import { toAppClientError } from '../../../shared/api/tauri/errors'
-import { reconcileScenarios } from '../../../entities/scenario'
-import { reconcileDriveCategories } from '../driveCategories'
-import { identityRekeys, rekeyRecord } from '../identityRekey'
+import { adoptCatalog } from '../catalogAdoption'
 import {
 	catalogGenerationOrder,
 	keepHeldRecords,
 	newerDiagnostics,
 } from '../catalogGeneration'
-import {
-	pruneFirstSeen,
-	reconcileFirstSeen,
-	rekeyFirstSeen,
-} from '../firstSeen'
-import { reconcileMarks } from '../reconciliation'
+import { pruneFirstSeen } from '../firstSeen'
 import type { AppsClient, CatalogScanResult } from '../../../entities/app'
 import type {
 	AppState,
 	GetAppState,
 	PersistPreferences,
+	RekeyPendingLaunches,
 	SetAppState,
 } from '../types'
 
@@ -26,6 +20,7 @@ interface CatalogActionOptions {
 	get: GetAppState
 	client: AppsClient
 	persist: PersistPreferences
+	rekeyPendingLaunches: RekeyPendingLaunches
 }
 
 function errorMessage(error: unknown): string | null {
@@ -49,8 +44,10 @@ export function createCatalogActions({
 	get,
 	client,
 	persist,
+	rekeyPendingLaunches,
 }: CatalogActionOptions): CatalogActions {
 	let scansInFlight = 0
+	let loadInFlight: Promise<void> | null = null
 
 	function beginScan() {
 		scansInFlight += 1
@@ -74,44 +71,6 @@ export function createCatalogActions({
 		}
 	}
 
-	function adoptCatalog(apps: AppState['apps']) {
-		const state = get()
-		const rekeys = identityRekeys(state.apps, apps)
-		const firstSeen = reconcileFirstSeen(
-			apps,
-			rekeyFirstSeen(
-				{
-					firstSeenAt: state.firstSeenAt,
-					firstSeenVolumes: state.firstSeenVolumes,
-				},
-				rekeys,
-			),
-			Date.now(),
-		)
-		const appLaunchStats = rekeyRecord(state.appLaunchStats, rekeys)
-		const marks = reconcileMarks(state, apps)
-		const scenarios = reconcileScenarios(state.scenarios, apps)
-		const drives = reconcileDriveCategories(
-			marks ? { ...state, ...marks } : state,
-			apps,
-		)
-		return {
-			patch: {
-				apps,
-				...firstSeen,
-				appLaunchStats,
-				...marks,
-				...(scenarios ? { scenarios } : {}),
-				...(drives ?? {}),
-			},
-			changed:
-				firstSeen.firstSeenAt !== state.firstSeenAt ||
-				firstSeen.firstSeenVolumes !== state.firstSeenVolumes ||
-				appLaunchStats !== state.appLaunchStats ||
-				Boolean(marks || scenarios || drives),
-		}
-	}
-
 	function commitScan(scan: CatalogScanResult) {
 		const order = catalogGenerationOrder(
 			scan.generation,
@@ -119,11 +78,22 @@ export function createCatalogActions({
 		)
 		if (order === 'stale') return
 		const apps = keepHeldRecords(get().apps, scan.apps, order)
-		const adopted = adoptCatalog(apps)
-		const firstSeen = pruneFirstSeen(apps, {
-			firstSeenAt: adopted.patch.firstSeenAt,
-			firstSeenVolumes: adopted.patch.firstSeenVolumes,
-		})
+		const adopted = adoptCatalog(get(), apps)
+		const pendingIdentities = rekeyPendingLaunches(
+			adopted.rekeys,
+			adopted.patch.apps,
+		)
+		const firstSeen = pruneFirstSeen(
+			adopted.patch.apps,
+			{
+				firstSeenAt: adopted.patch.firstSeenAt,
+				firstSeenVolumes: adopted.patch.firstSeenVolumes,
+			},
+			new Set([
+				...Object.keys(adopted.patch.appLaunchStats),
+				...pendingIdentities,
+			]),
+		)
 		set({
 			...adopted.patch,
 			...firstSeen,
@@ -152,38 +122,48 @@ export function createCatalogActions({
 			firstSeen.firstSeenAt !== adopted.patch.firstSeenAt
 		)
 			persist()
+		get().flushCatalogEvents(true)
+	}
+
+	async function loadSnapshot() {
+		set({ isLoading: true, error: null })
+		try {
+			const snapshot = await client.getApps()
+			const order = catalogGenerationOrder(
+				snapshot.generation,
+				get().catalogGeneration,
+			)
+			if (order === 'stale') return
+			const apps = keepHeldRecords(get().apps, snapshot.apps, order, true)
+			const adopted = adoptCatalog(get(), apps, false)
+			rekeyPendingLaunches(adopted.rekeys, adopted.patch.apps)
+			set({
+				...adopted.patch,
+				hasCache: snapshot.hasCache,
+				catalogGeneration: snapshot.generation ?? 0,
+				catalogDiagnostics: newerDiagnostics(
+					get().catalogDiagnostics,
+					snapshot.diagnostics,
+				),
+			})
+			persist()
+			get().flushCatalogEvents(true)
+		} catch (error) {
+			set({ error: errorMessage(error) })
+		} finally {
+			set({ isLoading: false })
+		}
 	}
 
 	return {
-		async load() {
-			set({ isLoading: true, error: null })
-			try {
-				const snapshot = await client.getApps()
-				const order = catalogGenerationOrder(
-					snapshot.generation,
-					get().catalogGeneration,
-				)
-				if (order === 'stale') return
-				const apps =
-					order === 'same'
-						? keepHeldRecords(get().apps, snapshot.apps, order)
-						: snapshot.apps
-				const adopted = adoptCatalog(apps)
-				set({
-					...adopted.patch,
-					hasCache: snapshot.hasCache,
-					catalogGeneration: snapshot.generation ?? 0,
-					catalogDiagnostics: newerDiagnostics(
-						get().catalogDiagnostics,
-						snapshot.diagnostics,
-					),
+		load() {
+			if (!loadInFlight) {
+				loadInFlight = loadSnapshot().finally(() => {
+					loadInFlight = null
+					get().flushCatalogEvents()
 				})
-				persist()
-			} catch (error) {
-				set({ error: errorMessage(error) })
-			} finally {
-				set({ isLoading: false })
 			}
+			return loadInFlight
 		},
 		refresh: () => runScan(() => client.refreshApps()),
 		forceFullScan: () =>

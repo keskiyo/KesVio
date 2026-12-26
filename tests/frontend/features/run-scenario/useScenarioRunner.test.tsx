@@ -53,6 +53,7 @@ function closed(count: number): CloseAppsResult {
 
 function setup(options: {
 	apps: AppInfo[]
+	readApps?(): AppInfo[]
 	scenarios?: Scenario[]
 	launch?: (app: AppInfo) => Promise<void>
 	closeApps?: (ids: string[]) => Promise<CloseAppsResult>
@@ -69,6 +70,7 @@ function setup(options: {
 	const view = renderHook(() =>
 		useScenarioRunner({
 			apps: options.apps,
+			readApps: options.readApps,
 			scenarios: options.scenarios ?? [],
 			launch,
 			closeApps,
@@ -122,7 +124,7 @@ describe('useScenarioRunner', () => {
 	)
 	it('launches the launch list, then closes the close list', async () => {
 		const order: string[] = []
-		const { view } = setup({
+		const { view, closeApps } = setup({
 			apps: [app('game'), app('chat')],
 			launch: vi.fn(async (entry: AppInfo) => {
 				order.push(`launch:${entry.id}`)
@@ -143,6 +145,12 @@ describe('useScenarioRunner', () => {
 		})
 
 		expect(order).toEqual(['launch:game', 'close:chat'])
+		expect(closeApps).toHaveBeenCalledWith(
+			['chat'],
+			true,
+			{ chat: '|chat' },
+			{ game: '|game' },
+		)
 	})
 
 	// The backend enumerates once and waits out a single grace period, so the whole close list has
@@ -159,7 +167,12 @@ describe('useScenarioRunner', () => {
 		})
 
 		expect(closeApps).toHaveBeenCalledOnce()
-		expect(closeApps).toHaveBeenCalledWith(['chat', 'mail', 'music'], true)
+		expect(closeApps).toHaveBeenCalledWith(
+			['chat', 'mail', 'music'],
+			true,
+			{ chat: '|chat', mail: '|mail', music: '|music' },
+			{},
+		)
 	})
 
 	it('forwards graceful policy without authorizing force', async () => {
@@ -169,7 +182,12 @@ describe('useScenarioRunner', () => {
 				scenario({ closeIdentities: ['chat'], forceClose: false }),
 			)
 		})
-		expect(closeApps).toHaveBeenCalledWith(['chat'], false)
+		expect(closeApps).toHaveBeenCalledWith(
+			['chat'],
+			false,
+			{ chat: '|chat' },
+			{},
+		)
 	})
 
 	// Every error used to be swallowed: the progress bar reached the end and the user never learned
@@ -237,13 +255,16 @@ describe('useScenarioRunner', () => {
 	// The five second grace period looks like a freeze unless the interface says what it is doing.
 	it('shows the close stage while a close is running and drops it afterwards', async () => {
 		let publish: ((progress: CloseProgress) => void) | undefined
+		let finishClose: ((result: CloseAppsResult) => void) | undefined
 		const unsubscribe = vi.fn()
 		const { view } = setup({
 			apps: [app('chat')],
-			closeApps: vi.fn(async () => {
-				publish?.({ stage: 'waiting', running: 0, secondsLeft: 3 })
-				return closed(1)
-			}),
+			closeApps: vi.fn(
+				() =>
+					new Promise<CloseAppsResult>(resolve => {
+						finishClose = resolve
+					}),
+			),
 			onCloseProgress: async handler => {
 				publish = handler
 				return unsubscribe
@@ -251,17 +272,30 @@ describe('useScenarioRunner', () => {
 		})
 		await waitFor(() => expect(publish).toBeDefined())
 
-		const seen: (string | undefined)[] = []
-		await act(async () => {
-			const running = view.result.current.run(
+		let running: Promise<void> | undefined
+		act(() => {
+			running = view.result.current.run(
 				scenario({ closeIdentities: ['chat'] }),
 			)
-			await running
-			seen.push(view.result.current.progress?.detail)
 		})
-
+		await waitFor(() => expect(finishClose).toBeDefined())
+		expect(view.result.current.progress?.phase).toBe('closing')
+		expect(view.result.current.progress?.detail).toBeUndefined()
+		act(() => publish?.({ stage: 'waiting', running: 0, secondsLeft: 3 }))
+		expect(view.result.current.progress?.detail).toBe(
+			'waiting 3 s for apps to close',
+		)
+		act(() =>
+			publish?.({ stage: 'terminating', running: 1, secondsLeft: 0 }),
+		)
+		expect(view.result.current.progress?.detail).toBe(
+			'force-closing what stayed open',
+		)
+		await act(async () => {
+			finishClose?.(closed(1))
+			await running
+		})
 		expect(view.result.current.progress).toBeNull()
-
 		view.unmount()
 		expect(unsubscribe).toHaveBeenCalled()
 	})
@@ -314,7 +348,7 @@ describe('useScenarioRunner', () => {
 		expect(closeApps).not.toHaveBeenCalled()
 	})
 
-	it('runs the current app when an update changed its stored identity', async () => {
+	it('never runs a replacement when only the remembered display name matches', async () => {
 		const current = {
 			...app('code-current'),
 			name: 'Visual Studio Code',
@@ -336,8 +370,78 @@ describe('useScenarioRunner', () => {
 			)
 		})
 
+		expect(launch).not.toHaveBeenCalled()
+	})
+
+	it('launches a target only once and skips a conflicting close alias', async () => {
+		const current = {
+			...app('code'),
+			canonicalIdentity: 'canonical:code',
+			preferenceIdentity: 'preference:code',
+		}
+		const onFinished = vi.fn()
+		const { view, launch, closeApps } = setup({
+			apps: [current],
+			onFinished,
+		})
+		await act(() =>
+			view.result.current.run(
+				scenario({
+					launchIdentities: ['code', 'preference:code'],
+					closeIdentities: ['canonical:code'],
+				}),
+			),
+		)
 		expect(launch).toHaveBeenCalledOnce()
-		expect(launch).toHaveBeenCalledWith(current)
+		expect(closeApps).not.toHaveBeenCalled()
+		expect(onFinished).toHaveBeenCalledWith(
+			expect.objectContaining({ launched: 1, missingClose: 1 }),
+		)
+	})
+
+	it('revalidates every target after an asynchronous launch replaces the removable volume', async () => {
+		const driveA = {
+			...app('editor'),
+			sourceKind: 'portable' as const,
+			preferenceIdentity: 'preference:a',
+			volumeId: '11111111',
+		}
+		const driveB = {
+			...driveA,
+			preferenceIdentity: 'preference:b',
+			volumeId: '22222222',
+		}
+		const launchApp = app('launcher')
+		let current = [launchApp, driveA]
+		let finish!: () => void
+		const onFinished = vi.fn()
+		const { view, closeApps } = setup({
+			apps: current,
+			readApps: () => current,
+			launch: () =>
+				new Promise(resolve => {
+					finish = resolve
+				}),
+			onFinished,
+		})
+		let pending!: Promise<void>
+		await act(async () => {
+			pending = view.result.current.run(
+				scenario({
+					launchIdentities: ['launcher'],
+					closeIdentities: ['preference:a'],
+				}),
+			)
+		})
+		current = [launchApp, driveB]
+		await act(async () => {
+			finish()
+			await pending
+		})
+		expect(closeApps).not.toHaveBeenCalled()
+		expect(onFinished).toHaveBeenCalledWith(
+			expect.objectContaining({ launched: 1, missingClose: 1 }),
+		)
 	})
 
 	// A scenario is a batch: one app that refuses to start must not abort the rest of it.

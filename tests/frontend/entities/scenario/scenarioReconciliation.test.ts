@@ -43,7 +43,7 @@ const currentCode = app({
 })
 
 describe('reconcileScenarios', () => {
-	it('rekeys an entry whose identity an update replaced', () => {
+	it('rekeys an entry whose identity a verified catalog migration replaced', () => {
 		const reconciled = reconcileScenarios(
 			[
 				scenario({
@@ -57,6 +57,7 @@ describe('reconcileScenarios', () => {
 				}),
 			],
 			[currentCode],
+			new Map([['preference:old-code', 'preference:current-code']]),
 		)
 
 		expect(reconciled?.[0]).toMatchObject({
@@ -125,7 +126,11 @@ describe('reconcileScenarios', () => {
 			},
 		})
 
-		const reconciled = reconcileScenarios([duplicated], [currentCode])
+		const reconciled = reconcileScenarios(
+			[duplicated],
+			[currentCode],
+			new Map([['preference:old-code', 'preference:current-code']]),
+		)
 
 		expect(reconciled?.[0].launchIdentities).toEqual([
 			'preference:current-code',
@@ -145,12 +150,8 @@ describe('reconcileScenarios', () => {
 			},
 		})
 
-		const reconciled = reconcileScenarios([crossed], [currentCode])
-
-		expect(reconciled?.[0].launchIdentities).toEqual([
-			'preference:current-code',
-		])
-		expect(reconciled?.[0].closeIdentities).toEqual([])
+		expect(reconcileScenarios([crossed], [currentCode])).toBeNull()
+		expect(crossed.closeIdentities).toEqual(['preference:old-code'])
 	})
 
 	it('rewrites nothing when a scan returned no applications', () => {

@@ -2,7 +2,7 @@ import type { AppCategory, CategoryDefinition } from '../model/category.types'
 
 const DRIVE_ROOT = /^([A-Za-z]):[\\/]?$/
 const DRIVE_CATEGORY = /^drive:(?:[a-z]|[0-9a-f]{8})$/
-const DEFAULT_LABEL = /^Disk [A-Z]$/
+const DEFAULT_LABEL = /^Disk [A-Z](?: \((?:[2-9]|[1-9]\d+)\))?$/
 const VOLUME_KEY = /^[0-9a-f]{8}$/
 
 export const DRIVE_CATEGORY_PREFIX = 'drive:'

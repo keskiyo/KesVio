@@ -40,6 +40,12 @@ export interface ScanSettings {
 export interface TrayFavoriteEntry {
 	id: string
 	label: string
+	expectedIdentity: string
+}
+
+export interface TrayAppLaunch {
+	id: string
+	expectedIdentity: string
 }
 
 export interface DriveOffer {
@@ -82,7 +88,9 @@ export interface SystemClient {
 		more: boolean,
 	): Promise<void>
 	setTrayPins?(entries: TrayPinEntry[]): Promise<void>
-	onTrayLaunchApp?(handler: (id: string) => void): Promise<() => void>
+	onTrayLaunchApp?(
+		handler: (id: string, expectedIdentity: string) => void,
+	): Promise<() => void>
 	onTrayShowFavorites?(handler: () => void): Promise<() => void>
 	onShortcutActivated?(handler: () => void): Promise<() => void>
 	onTraySearch?(handler: () => void): Promise<() => void>

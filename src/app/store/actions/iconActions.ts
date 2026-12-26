@@ -17,9 +17,17 @@ export function createIconActions({
 	get,
 	client,
 }: IconActionOptions): IconActions {
-	async function hydrateIds(ids: string[]): Promise<void> {
+	let visibleRequest = 0
+	async function hydrateIds(
+		ids: string[],
+		current: () => boolean = () => true,
+	): Promise<void> {
 		if (!client.hydrateVisibleIcons) return
-		for (let start = 0; start < ids.length; start += HYDRATION_BATCH_SIZE) {
+		for (
+			let start = 0;
+			start < ids.length && current();
+			start += HYDRATION_BATCH_SIZE
+		) {
 			try {
 				await client.hydrateVisibleIcons(
 					ids.slice(start, start + HYDRATION_BATCH_SIZE),
@@ -32,16 +40,18 @@ export function createIconActions({
 
 	return {
 		async hydrateVisibleIcons(ids) {
+			const request = ++visibleRequest
 			if (!ids.length || !client.hydrateVisibleIcons) return
-			await hydrateIds(ids)
+			await hydrateIds(ids, () => request === visibleRequest)
 		},
 		async clearIconCache() {
 			if (!client.clearIconCache) return
 			await client.clearIconCache()
-			await get().hydrateVisibleIcons(get().apps.map(app => app.id))
+			visibleRequest++
+			await hydrateIds(get().apps.map(app => app.id))
 		},
 		async repairMissingIcons() {
-			await get().hydrateVisibleIcons(
+			await hydrateIds(
 				get()
 					.apps.filter(app => !app.iconBase64)
 					.map(app => app.id),

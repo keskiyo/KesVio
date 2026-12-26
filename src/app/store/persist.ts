@@ -1,4 +1,5 @@
-import { CURRENT_PREFERENCES_VERSION, writePreferences } from './preferences'
+import { savePreferences } from './preferences'
+import { preferencesFromState } from './preferenceState'
 import type { GetAppState, PersistPreferences, SetAppState } from './types'
 
 interface PersistOptions {
@@ -14,37 +15,19 @@ export function createPersist({
 }: PersistOptions): PersistPreferences {
 	return () => {
 		const state = get()
-		const persisted = writePreferences(storage, {
-			version: CURRENT_PREFERENCES_VERSION,
-			catalogDensity: state.catalogDensity,
-			categories: state.categories,
-			categoryOrder: state.categoryOrder,
-			favoriteAppIds: state.favoriteAppIds,
-			favoriteAppIdentities: state.favoriteAppIdentities,
-			collapsedCategories: state.collapsedCategories,
-			categoryOverrides: state.categoryOverrides,
-			categoryOverrideIdentities: state.categoryOverrideIdentities,
-			hiddenAppIds: state.hiddenAppIds,
-			hiddenAppIdentities: state.hiddenAppIdentities,
-			promotedAppIds: state.promotedAppIds,
-			promotedAppIdentities: state.promotedAppIdentities,
-			installerAppIds: state.installerAppIds,
-			installerAppIdentities: state.installerAppIdentities,
-			documentAppIds: state.documentAppIds,
-			documentAppIdentities: state.documentAppIdentities,
-			scenarios: state.scenarios,
-			favoriteScenarioIds: state.favoriteScenarioIds,
-			trayPins: state.trayPins,
-			firstSeenAt: state.firstSeenAt,
-			firstSeenVolumes: state.firstSeenVolumes,
-			savedFilters: state.savedFilters,
-			appLaunchStats: state.appLaunchStats,
-			launchHistorySince: state.launchHistorySince,
-			legacyCanonicalPreferences: state.legacyCanonicalPreferences,
-			unknownFields: state.unknownPreferenceFields,
-		})
-		if (persisted !== state.preferencesPersisted) {
-			set({ preferencesPersisted: persisted })
+		const result = savePreferences(storage, preferencesFromState(state))
+		const warning = result.ok
+			? (result.warning ??
+				(result.backupUpdated ? null : state.preferencesBackupWarning))
+			: state.preferencesBackupWarning
+		if (
+			result.ok !== state.preferencesPersisted ||
+			warning !== state.preferencesBackupWarning
+		) {
+			set({
+				preferencesPersisted: result.ok,
+				preferencesBackupWarning: warning,
+			})
 		}
 	}
 }

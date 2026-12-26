@@ -44,6 +44,21 @@ describe('catalog generation ordering', () => {
 		expect(newer[1]?.iconBase64).toBeNull()
 	})
 
+	it('reuses unchanged observed snapshot DTOs but accepts changed scalar and array fields', () => {
+		const item = { ...app('a', 'icon-a'), categoryReasons: ['original'] }
+		const identical = structuredClone(item)
+		expect(keepHeldRecords([item], [identical], 'newer', true)[0]).toBe(
+			item,
+		)
+		const changedScalar = { ...identical, name: 'Renamed' }
+		const changedArray = { ...identical, categoryReasons: ['reclassified'] }
+		for (const changed of [changedScalar, changedArray]) {
+			const result = keepHeldRecords([item], [changed], 'newer', true)[0]
+			expect(result).toBe(changed)
+			expect(result).not.toBe(item)
+		}
+	})
+
 	it('never drops an icon a patch already delivered', () => {
 		expect(mergeIcon(app('a', 'kept'), app('a', null)).iconBase64).toBe(
 			'kept',

@@ -1,7 +1,12 @@
 import { appIdentity } from '../../entities/app'
 import type { AppCategory } from '../../entities/category'
 import type { AppInfo } from '../../entities/app'
-import { reconcileOverrides, reconcileSelection } from './markResolution'
+import {
+	indexMarks,
+	reconcileOverrides,
+	reconcileSelection,
+} from './markResolution'
+import type { IdentityRekeys } from './identityRekey'
 import type { LegacyCanonicalPreferences } from './preferences'
 
 export const identityOf = appIdentity
@@ -87,41 +92,43 @@ function marksEqual(left: CatalogMarks, right: CatalogMarks): boolean {
 export function reconcileMarks(
 	current: CatalogMarks,
 	apps: AppInfo[],
+	rekeys: IdentityRekeys = new Map(),
 ): CatalogMarks | null {
 	if (apps.length === 0) return null
+	const index = indexMarks(apps, rekeys)
 	const legacy = current.legacyCanonicalPreferences
 	const favorites = reconcileSelection(
-		apps,
+		index,
 		current.favoriteAppIds,
 		current.favoriteAppIdentities,
 		legacy.favorite,
 	)
 	const hidden = reconcileSelection(
-		apps,
+		index,
 		current.hiddenAppIds,
 		current.hiddenAppIdentities,
 		legacy.hidden,
 	)
 	const promoted = reconcileSelection(
-		apps,
+		index,
 		current.promotedAppIds,
 		current.promotedAppIdentities,
 		legacy.promoted,
 	)
 	const installers = reconcileSelection(
-		apps,
+		index,
 		current.installerAppIds,
 		current.installerAppIdentities,
 		legacy.installer,
 	)
 	const documents = reconcileSelection(
-		apps,
+		index,
 		current.documentAppIds,
 		current.documentAppIdentities,
 		legacy.document,
 	)
 	const overrides = reconcileOverrides(
-		apps,
+		index,
 		current.categoryOverrides,
 		current.categoryOverrideIdentities,
 		legacy.categoryOverrides,

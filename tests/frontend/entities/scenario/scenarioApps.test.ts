@@ -102,7 +102,7 @@ describe('resolveScenarioApps', () => {
 		expect(resolved.apps.map(entry => entry.id)).toEqual(['second'])
 	})
 
-	it('recovers a uniquely named app after its preference identity changes', () => {
+	it('keeps a unique name-only snapshot unavailable after its preference identity changes', () => {
 		const catalog = [
 			app({
 				id: 'code-current',
@@ -118,8 +118,14 @@ describe('resolveScenarioApps', () => {
 			},
 		})
 
-		expect(resolved.apps.map(entry => entry.id)).toEqual(['code-current'])
-		expect(resolved.unavailable).toEqual([])
+		expect(resolved.apps).toEqual([])
+		expect(resolved.unavailable).toEqual([
+			{
+				identity: 'preference:old-code',
+				name: 'Visual Studio Code',
+				iconBase64: null,
+			},
+		])
 	})
 
 	it('keeps a stale identity unavailable when its snapshot name is ambiguous', () => {

@@ -17,6 +17,13 @@ export function createMarkLookup(
 	return app => byId.has(app.id) || byIdentity.has(appIdentity(app))
 }
 
+export function filterCatalogApps(
+	categorized: AppInfo[],
+	isHidden: AppPredicate,
+): AppInfo[] {
+	return categorized.filter(app => !isHidden(app) && !isCatalogArtifact(app))
+}
+
 export function filterVisibleApps(
 	categorized: AppInfo[],
 	activeView: AppView,

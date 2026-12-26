@@ -11,6 +11,7 @@ export {
 	type ResolvedScenarioList,
 	type UnavailableScenarioApp,
 	resolveScenarioApps,
+	resolveScenarioLists,
 } from './lib/scenarioApps'
 export { reconcileScenarios } from './lib/scenarioReconciliation'
 export {

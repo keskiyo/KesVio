@@ -31,7 +31,7 @@ export function grantedConfidence(
 	return CONFIDENCE_RANK[declared] > CONFIDENCE_RANK[cap] ? cap : declared
 }
 
-export function externalConfidence(
+function externalConfidence(
 	declared: AliasConfidence,
 	strength: Exclude<MatchStrength, 'none'>,
 ): Exclude<AliasConfidence, 'strong'> {

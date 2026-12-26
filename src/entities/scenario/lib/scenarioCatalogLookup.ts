@@ -1,9 +1,7 @@
-import { type AppInfo, appIdentity } from '../../app'
-import type { ScenarioAppSnapshot } from '../model/scenario.types'
+import { type AppInfo, appIdentity, appTargetIdentity } from '../../app'
 
 export interface ScenarioCatalogLookup {
 	byIdentity: Map<string, AppInfo>
-	byUniqueName: Map<string, AppInfo | null>
 }
 
 const lookups = new WeakMap<AppInfo[], ScenarioCatalogLookup>()
@@ -18,28 +16,37 @@ export function buildScenarioLookup(apps: AppInfo[]): ScenarioCatalogLookup {
 
 function indexCatalog(apps: AppInfo[]): ScenarioCatalogLookup {
 	const byIdentity = new Map<string, AppInfo>()
-	for (const app of apps) byIdentity.set(appIdentity(app), app)
-	for (const app of apps) {
-		for (const alias of [app.canonicalIdentity, app.id]) {
-			if (alias && !byIdentity.has(alias)) byIdentity.set(alias, app)
+	const primary = new Set<string>()
+	const ambiguous = new Set<string>()
+	function add(identity: string, app: AppInfo) {
+		const existing = byIdentity.get(identity)
+		if (
+			existing &&
+			(existing.id !== app.id ||
+				appTargetIdentity(existing) !== appTargetIdentity(app))
+		) {
+			ambiguous.add(identity)
+			byIdentity.delete(identity)
 		}
+		if (!ambiguous.has(identity)) byIdentity.set(identity, app)
 	}
-	const byUniqueName = new Map<string, AppInfo | null>()
 	for (const app of apps) {
-		const name = app.name.trim().toLowerCase()
-		if (!name) continue
-		byUniqueName.set(name, byUniqueName.has(name) ? null : app)
+		if (app.volumeId && !app.preferenceIdentity) continue
+		const identity = appIdentity(app)
+		primary.add(identity)
+		add(identity, app)
 	}
-	return { byIdentity, byUniqueName }
+	for (const app of apps) {
+		if (app.volumeId || app.isolatedPreferenceIdentity) continue
+		for (const alias of [app.canonicalIdentity, app.id])
+			if (alias && !primary.has(alias)) add(alias, app)
+	}
+	return { byIdentity }
 }
 
 export function findScenarioApp(
 	lookup: ScenarioCatalogLookup,
 	identity: string,
-	snapshot: ScenarioAppSnapshot | undefined,
 ): AppInfo | null {
-	const durable = lookup.byIdentity.get(identity)
-	if (durable) return durable
-	const name = snapshot?.name.trim().toLowerCase()
-	return (name ? lookup.byUniqueName.get(name) : null) ?? null
+	return lookup.byIdentity.get(identity) ?? null
 }

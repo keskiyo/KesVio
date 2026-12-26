@@ -1,12 +1,17 @@
 import {
 	type AppsClient,
 	appIdentity,
-	recordLaunchStat,
+	appTargetIdentity,
 } from '../../../entities/app'
+import {
+	ownedLaunchPatch,
+	type LaunchHistoryOwner,
+} from '../launchHistoryOwner'
 import type {
 	AppState,
 	GetAppState,
 	PersistPreferences,
+	RekeyPendingLaunches,
 	SetAppState,
 } from '../types'
 
@@ -34,23 +39,27 @@ export function createLaunchActions({
 	get,
 	client,
 	persist,
-}: LaunchActionOptions): LaunchActions {
+}: LaunchActionOptions): LaunchActions & {
+	rekeyPendingLaunches: RekeyPendingLaunches
+} {
 	const launchTimers = new Map<
 		string,
 		{ requestId: number; timer: ReturnType<typeof setTimeout> }
 	>()
 	const pendingLaunches = new Map<
 		string,
-		{ elevated: boolean; result: Promise<void> }
+		{
+			elevated: boolean
+			identity: string
+			historyOwner: LaunchHistoryOwner
+			result: Promise<void>
+		}
 	>()
-	function recordSuccessfulLaunch(app: Parameters<AppState['launch']>[0]) {
-		set(state => ({
-			appLaunchStats: recordLaunchStat(
-				state.appLaunchStats,
-				appIdentity(app),
-				Date.now(),
-			),
-		}))
+
+	function recordSuccessfulLaunch(owner: LaunchHistoryOwner) {
+		const patch = ownedLaunchPatch(get(), owner, Date.now())
+		if (!patch) return
+		set(patch)
 		persist()
 	}
 	async function launch(
@@ -59,7 +68,9 @@ export function createLaunchActions({
 		run: (requestId: number) => Promise<void>,
 	) {
 		const pending = pendingLaunches.get(app.id)
-		if (pending?.elevated === elevated) return pending.result
+		const identity = appTargetIdentity(app)
+		if (pending?.elevated === elevated && pending.identity === identity)
+			return pending.result
 		if (pending || get().launchingIds.includes(app.id))
 			throw new Error('Application is already launching.')
 		set({ error: null })
@@ -72,19 +83,48 @@ export function createLaunchActions({
 				LAUNCH_CEILING_MS,
 			),
 		})
+		const statKey = appIdentity(app)
+		const historyOwner: LaunchHistoryOwner = {
+			identity: statKey,
+			volume: app.volumeId ?? null,
+			firstSeenAt: get().firstSeenAt[statKey] ?? Date.now(),
+		}
 		const result = Promise.resolve()
 			.then(() => run(requestId))
-			.then(() => recordSuccessfulLaunch(app))
+			.then(() => recordSuccessfulLaunch(historyOwner))
 			.catch((error: unknown) => {
 				get().clearLaunching(app.id)
 				throw error
 			})
 			.finally(() => pendingLaunches.delete(app.id))
-		pendingLaunches.set(app.id, { elevated, result })
+		pendingLaunches.set(app.id, {
+			elevated,
+			identity,
+			historyOwner,
+			result,
+		})
 		return result
 	}
 
 	return {
+		rekeyPendingLaunches(rekeys, apps) {
+			const pendingIdentities = new Set<string>()
+			for (const { historyOwner } of pendingLaunches.values()) {
+				const next = rekeys.get(historyOwner.identity)
+				if (next) {
+					const matches = apps.filter(
+						app => appIdentity(app) === next,
+					)
+					if (
+						matches.length === 1 &&
+						(matches[0].volumeId ?? null) === historyOwner.volume
+					)
+						historyOwner.identity = next
+				}
+				pendingIdentities.add(historyOwner.identity)
+			}
+			return pendingIdentities
+		},
 		markLaunching(id) {
 			set(state =>
 				state.launchingIds.includes(id)
@@ -113,7 +153,11 @@ export function createLaunchActions({
 		},
 		launch(app) {
 			return launch(app, false, requestId =>
-				client.launchApp({ id: app.id, requestId }),
+				client.launchApp({
+					id: app.id,
+					requestId,
+					expectedIdentity: appTargetIdentity(app),
+				}),
 			)
 		},
 		async launchElevated(app) {
@@ -121,12 +165,26 @@ export function createLaunchActions({
 				throw new Error('Elevated launch is unavailable.')
 			const run = client.launchAppElevated
 			await launch(app, true, requestId =>
-				run.call(client, { id: app.id, requestId }),
+				run.call(client, {
+					id: app.id,
+					requestId,
+					expectedIdentity: appTargetIdentity(app),
+				}),
 			)
 		},
-		async closeApps(ids, allowForce = false) {
+		async closeApps(
+			ids,
+			allowForce = false,
+			expectedIdentities,
+			protectedLaunches,
+		) {
 			set({ error: null })
-			return client.closeApps(ids, allowForce)
+			return client.closeApps(
+				ids,
+				allowForce,
+				expectedIdentities,
+				protectedLaunches,
+			)
 		},
 	}
 }

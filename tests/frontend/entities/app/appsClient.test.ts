@@ -15,6 +15,86 @@ vi.mock('@tauri-apps/api/event', () => ({
 }))
 
 describe('tauri app client browser fallback', () => {
+	it('carries the displayed identity into details and folder operations', async () => {
+		;(globalThis as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ =
+			{}
+		const { tauriAppsClient } =
+			await import('../../../../src/entities/app/api/appsClient')
+		const expectedIdentity = '11111111|volume:editor'
+		await tauriAppsClient.getAppDetails('editor', expectedIdentity)
+		expect(invokeMock).toHaveBeenLastCalledWith('get_app_details', {
+			id: 'editor',
+			expectedIdentity,
+		})
+		await tauriAppsClient.openAppFolder('editor', expectedIdentity)
+		expect(invokeMock).toHaveBeenLastCalledWith('open_app_folder', {
+			id: 'editor',
+			expectedIdentity,
+		})
+		await tauriAppsClient.measureAppFolder?.('editor', expectedIdentity)
+		expect(invokeMock).toHaveBeenLastCalledWith('measure_app_folder', {
+			id: 'editor',
+			expectedIdentity,
+		})
+	})
+
+	it('carries the displayed identity into launch, elevated checks and close requests', async () => {
+		;(globalThis as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ =
+			{}
+		const { tauriAppsClient } =
+			await import('../../../../src/entities/app/api/appsClient')
+		const expectedIdentity = '12345678|volume:12345678:editor'
+		await tauriAppsClient.launchApp({
+			id: 'editor',
+			requestId: 7,
+			expectedIdentity,
+		})
+		expect(invokeMock).toHaveBeenLastCalledWith('launch_app', {
+			id: 'editor',
+			requestId: 7,
+			expectedIdentity,
+		})
+		await tauriAppsClient.launchAppElevated?.({
+			id: 'editor',
+			requestId: 7,
+			expectedIdentity,
+		})
+		expect(invokeMock).toHaveBeenLastCalledWith('launch_app_elevated', {
+			id: 'editor',
+			requestId: 7,
+			expectedIdentity,
+		})
+		await tauriAppsClient.canLaunchElevated?.({
+			id: 'editor',
+			volumeId: '12345678',
+			preferenceIdentity: 'volume:12345678:editor',
+		})
+		expect(invokeMock).toHaveBeenLastCalledWith('can_launch_elevated', {
+			id: 'editor',
+			expectedIdentity,
+		})
+		await tauriAppsClient.closeApps(['editor'], false, {
+			editor: expectedIdentity,
+		})
+		expect(invokeMock).toHaveBeenLastCalledWith('close_apps', {
+			ids: ['editor'],
+			allowForce: false,
+			expectedIdentities: { editor: expectedIdentity },
+		})
+		await tauriAppsClient.closeApps(
+			['editor'],
+			false,
+			{ editor: expectedIdentity },
+			{ launched: '|test' },
+		)
+		expect(invokeMock).toHaveBeenLastCalledWith('close_apps', {
+			ids: ['editor'],
+			allowForce: false,
+			expectedIdentities: { editor: expectedIdentity },
+			protectedLaunches: { launched: '|test' },
+		})
+	})
+
 	it('sends force authorization only as an explicit boolean alongside catalog ids', async () => {
 		;(globalThis as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ =
 			{}
