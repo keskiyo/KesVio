@@ -56,15 +56,21 @@ pub(super) fn scan_all(
     let installers = selection
         .installer
         .then(|| installer_sources::scan(&control, progress));
+    let previous_steam = previous
+        .sources
+        .iter()
+        .find(|source| source.key.0 == "steam")
+        .map_or(&[][..], |source| source.apps.as_slice());
     let steam = selection
         .steam
-        .then(|| steam_sources::scan(progress, is_cancelled, steps));
+        .then(|| steam_sources::scan(previous_steam, progress, is_cancelled, steps));
     let steam_libraries = steam.as_ref().map_or_else(
         || {
-            selection
-                .portable
-                .then(catalog::steam::installed_libraries)
-                .unwrap_or_default()
+            if selection.portable {
+                catalog::steam::installed_libraries(previous_steam).0
+            } else {
+                Vec::new()
+            }
         },
         |scan| scan.libraries.clone(),
     );

@@ -123,7 +123,7 @@ fn detached_tracked_volume_retains_only_its_records_as_unavailable() {
         mounted_at: None,
     }];
     let mut apps = Vec::new();
-    retain_offline_apps(&mut apps, &[app], &tracked, &tracked, &[]);
+    retain_offline_apps(&mut apps, &[app], &tracked, &tracked, &[], &[]);
     assert_eq!(apps.len(), 1);
     assert_eq!(
         apps[0].target_availability.as_deref(),
@@ -149,9 +149,188 @@ fn offline_folders_on_same_volume_remain_distinct_after_one_is_removed() {
         mounted_at: None,
     });
     let mut first = Vec::new();
-    retain_offline_apps(&mut first, &[a, b], &tracked, &tracked, &[]);
+    retain_offline_apps(&mut first, &[a, b], &tracked, &tracked, &[], &[]);
     let mut second = Vec::new();
-    retain_offline_apps(&mut second, &first, &tracked[1..], &tracked, &[]);
+    retain_offline_apps(&mut second, &first, &tracked[1..], &tracked, &[], &[]);
     assert_eq!(second.len(), 1);
     assert_eq!(second[0].id, "b");
+}
+
+#[test]
+fn departed_volume_discards_scanned_records_and_index_without_touching_other_roots() {
+    use crate::catalog::incremental::DirectoryRecord;
+    let mut scan = portable::PortableScanResult {
+        apps: vec![],
+        filesystem_index: FilesystemIndex::default(),
+        stop: None,
+        incomplete_roots: 0,
+        completed_roots: Vec::new(),
+    };
+    let mut tracked = vec![];
+    for (root, serial) in [(r"F:\Tools", "12345678"), (r"G:\Tools", "87654321")] {
+        let mut app = super::super::super::app(serial, "Tool");
+        app.path = format!(r"{root}\Tool.exe");
+        scan.apps.push(app.clone());
+        scan.filesystem_index.directories.insert(
+            root.into(),
+            DirectoryRecord {
+                modified_nanos: 0,
+                child_directories: vec![],
+                apps: vec![app],
+                executables: Default::default(),
+            },
+        );
+        tracked.push(TrackedVolume {
+            folder: root.into(),
+            serial: serial.into(),
+            label: String::new(),
+            filesystem: String::new(),
+            mounted_at: Some(root.into()),
+        });
+    }
+    assert_eq!(
+        discard_departed_results(&mut scan, &mut tracked, |_, serial| serial == "87654321"),
+        1
+    );
+    assert_eq!(scan.apps.len(), 1);
+    assert_eq!(scan.filesystem_index.directories.len(), 1);
+    assert_eq!(scan.apps[0].id, "87654321");
+    assert_eq!(tracked[0].mounted_at, None);
+    assert_eq!(tracked[1].mounted_at.as_deref(), Some(r"G:\Tools"));
+}
+
+#[test]
+fn offline_volume_does_not_replace_active_record_with_same_path_id() {
+    let mut live = super::super::super::app("same", "Live");
+    live.path = r"G:\Tools\Editor.exe".into();
+    live.scan_folder = Some(r"G:\Tools".into());
+    live.volume_id = Some("12345678".into());
+    let mut old = live.clone();
+    old.name = "Offline".into();
+    old.volume_id = Some("87654321".into());
+    let tracked = [TrackedVolume {
+        folder: r"G:\Tools".into(),
+        serial: "87654321".into(),
+        label: String::new(),
+        filesystem: String::new(),
+        mounted_at: None,
+    }];
+    let mut apps = vec![live];
+    retain_offline_apps(&mut apps, &[old], &tracked, &tracked, &[], &[]);
+    assert_eq!(apps.len(), 2);
+    assert!(apps
+        .iter()
+        .any(|app| app.volume_id.as_deref() == Some("12345678")));
+    assert!(apps
+        .iter()
+        .any(|app| app.volume_id.as_deref() == Some("87654321")));
+}
+
+#[test]
+fn preference_and_scenario_identity_survives_remapped_volume_detach_and_return() {
+    fn identities(app: AppInfo) -> (String, String) {
+        let resolved = crate::catalog::dedup::deduplicate(
+            vec![app],
+            |_| crate::catalog::AppCategory::Other,
+            crate::platform::windows::NameScript::Latin,
+        );
+        (
+            resolved[0].canonical_identity.clone().unwrap(),
+            resolved[0].preference_identity.clone().unwrap(),
+        )
+    }
+    let mut online = super::super::super::app("tool", "Tool");
+    online.source_kind = crate::catalog::SourceKind::Portable;
+    online.path = r"G:\Tools\Tool.exe".into();
+    online.scan_folder = Some(r"G:\Tools".into());
+    online.volume_id = Some("12345678".into());
+    online.product_name = Some("Tool".into());
+    online.install_location = Some(r"G:\Tools".into());
+    let previous_volumes = [TrackedVolume {
+        folder: r"F:\Tools".into(),
+        serial: "12345678".into(),
+        label: String::new(),
+        filesystem: String::new(),
+        mounted_at: Some(r"G:\Tools".into()),
+    }];
+    let mut tracked = previous_volumes.clone();
+    tracked[0].mounted_at = None;
+    let mut offline = Vec::new();
+    retain_offline_apps(
+        &mut offline,
+        &[online.clone()],
+        &tracked,
+        &previous_volumes,
+        &[],
+        &[],
+    );
+    assert_eq!(offline[0].scan_folder.as_deref(), Some(r"F:\Tools"));
+    let mut returned = online.clone();
+    returned.path = r"H:\Tools\Tool.exe".into();
+    returned.scan_folder = Some(r"H:\Tools".into());
+    returned.install_location = Some(r"H:\Tools".into());
+    assert_eq!(identities(online.clone()), identities(offline[0].clone()));
+    assert_eq!(identities(online.clone()), identities(returned));
+    offline[0].target_availability = None;
+    assert_eq!(
+        identities(online.clone()),
+        identities(offline[0].clone()),
+        "availability may be refreshed before the portable scan"
+    );
+    let mut foreign_target = online;
+    foreign_target.resolved_path = Some(r"C:OtherTool.exe".into());
+    foreign_target.install_location = Some(r"C:Other".into());
+    let mut untracked = foreign_target.clone();
+    untracked.volume_id = None;
+    untracked.scan_folder = None;
+    assert_eq!(
+        identities(foreign_target),
+        identities(untracked),
+        "an unrelated installation's letter must not be anchored to the removable volume"
+    );
+}
+
+#[test]
+fn partial_remap_keeps_unseen_same_volume_records() {
+    let base = |id: &str, path: &str, serial: &str| {
+        let mut app = super::super::super::app(id, id);
+        app.path = path.into();
+        app.scan_folder = Some(r"F:\Tools".into());
+        app.volume_id = Some(serial.into());
+        app
+    };
+    let old_a = base("old-a", r"F:\Tools\A.exe", "12345678");
+    let old_b = base("old-b", r"F:\Tools\B.exe", "12345678");
+    let foreign = base("foreign", r"F:\Tools\Foreign.exe", "87654321");
+    let mut new_a = base("new-a", r"G:\Tools\A.exe", "12345678");
+    new_a.scan_folder = Some(r"G:\Tools".into());
+    let previous_volumes = [TrackedVolume {
+        folder: r"F:\Tools".into(),
+        serial: "12345678".into(),
+        label: String::new(),
+        filesystem: String::new(),
+        mounted_at: Some(r"F:\Tools".into()),
+    }];
+    let mut tracked = previous_volumes.clone();
+    tracked[0].mounted_at = Some(r"G:\Tools".into());
+    let mut apps = vec![new_a.clone()];
+    let previous = [old_a, old_b, foreign];
+    retain_offline_apps(&mut apps, &previous, &tracked, &previous_volumes, &[], &[]);
+    assert_eq!(apps.len(), 2);
+    assert_eq!(apps[0], new_a);
+    assert_eq!(apps[1].path, r"F:\Tools\B.exe");
+    assert_eq!(
+        apps[1].target_availability.as_deref(),
+        Some("target.unverifiable.unmounted_volume")
+    );
+    let mut complete = vec![new_a.clone()];
+    retain_offline_apps(
+        &mut complete,
+        &previous,
+        &tracked,
+        &previous_volumes,
+        &[],
+        &[PathBuf::from(r"G:\")],
+    );
+    assert_eq!(complete, vec![new_a]);
 }

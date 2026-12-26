@@ -34,7 +34,7 @@ pub(super) fn source_health(
         .iter()
         .find(|snapshot| snapshot.key == key)
         .map_or(0, |snapshot| snapshot.apps.len());
-    let replaced = outcome.replaced && outcome.stop.is_none();
+    let replaced = outcome.replaced && !cancelled;
 
     let state = if completed {
         SourceHealthState::Fresh
@@ -205,5 +205,15 @@ mod tests {
         assert_eq!(health.state, SourceHealthState::FailedWithoutSnapshot);
         assert_eq!(health.last_success_at, None);
         assert_eq!(health.consecutive_failures, 1);
+    }
+
+    #[test]
+    fn an_adopted_partial_snapshot_reports_the_actual_served_count() {
+        let previous = served(3, Some(healthy(NOW - 500, 0)));
+        let mut partial = outcome(Some(StageStop::TimedOut), true, 4);
+        partial.replaced = true;
+        let health = source_health(&previous, partial, NOW);
+        assert_eq!(health.state, SourceHealthState::Incomplete);
+        assert_eq!(health.record_count, 4);
     }
 }

@@ -28,26 +28,43 @@ fn read_fingerprint(path: &Path) -> Result<Option<FileFingerprint>, ()> {
     }
 }
 
-pub(super) fn fingerprints_of(apps: &[AppInfo]) -> BTreeMap<String, FileFingerprint> {
-    apps.iter()
-        .filter_map(|app| {
-            let fingerprint = read_fingerprint(Path::new(&app.path)).ok().flatten()?;
-            Some((fingerprint_key(&app.path), fingerprint))
-        })
-        .collect()
+pub(super) fn fingerprints_of(
+    apps: &[AppInfo],
+    statistics: &mut ScanStatistics,
+    allow: impl Fn() -> bool,
+) -> Option<BTreeMap<String, FileFingerprint>> {
+    let mut fingerprints = BTreeMap::new();
+    for app in apps {
+        if !allow() {
+            return None;
+        }
+        match read_fingerprint(Path::new(&app.path)) {
+            Ok(Some(fingerprint)) => {
+                fingerprints.insert(fingerprint_key(&app.path), fingerprint);
+            }
+            Ok(None) => {}
+            Err(_) => statistics.io_errors += 1,
+        }
+    }
+    Some(fingerprints)
 }
 
 pub(super) fn verify_cached_executables(
     record: &DirectoryRecord,
     facts: &MachineFacts,
     statistics: &mut ScanStatistics,
-) -> (Vec<AppInfo>, BTreeMap<String, FileFingerprint>) {
+    allow: impl Fn() -> bool,
+) -> Option<(Vec<AppInfo>, BTreeMap<String, FileFingerprint>)> {
     let mut apps = Vec::with_capacity(record.apps.len());
     let mut fingerprints = BTreeMap::new();
     for app in &record.apps {
+        if !allow() {
+            return None;
+        }
         let key = fingerprint_key(&app.path);
         let path = PathBuf::from(&app.path);
         let Ok(current) = read_fingerprint(&path) else {
+            statistics.io_errors += 1;
             apps.push(app.clone());
             if let Some(stored) = record.executables.get(&key) {
                 fingerprints.insert(key, *stored);
@@ -75,5 +92,5 @@ pub(super) fn verify_cached_executables(
             }
         }
     }
-    (apps, fingerprints)
+    Some((apps, fingerprints))
 }

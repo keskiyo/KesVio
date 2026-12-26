@@ -1,5 +1,5 @@
 use super::candidate::AppCandidate;
-use super::target::{normalize_path, system_tool_alias};
+use super::target::normalize_path;
 use crate::catalog::SourceKind;
 use std::collections::HashMap;
 
@@ -31,7 +31,7 @@ pub(super) fn equality_keys(candidate: &AppCandidate) -> Vec<String> {
     if let Some(value) = candidate.squirrel_package.as_deref() {
         keys.push(format!("squirrel:{value}"));
     }
-    if let Some(value) = system_tool_alias(&candidate.app) {
+    if let Some(value) = candidate.system_tool_alias {
         keys.push(format!("alias:{value}"));
     }
     if let Some(parent) = candidate.parent.as_deref() {

@@ -1,3 +1,4 @@
+mod context;
 mod directory;
 mod fingerprint;
 mod model;
@@ -13,9 +14,10 @@ pub(crate) use model::DirectoryRecord;
 
 use crate::catalog::machine::MachineFacts;
 use crate::catalog::sync::scan_steps::StepTracker;
+use context::VisitContext;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use walk::{visit_directory, VisitContext};
+use walk::visit_directory;
 
 #[cfg(test)]
 use crate::catalog::{portable, portable_app};
@@ -88,6 +90,8 @@ fn scan_root_with_limits(input: &RootScanInput<'_>, limits: ScanLimits) -> Incre
         verify_fingerprints: input.verify_fingerprints,
         steps: input.steps,
         on_directory: input.on_directory,
+        cached_checks: std::cell::Cell::new(0),
+        cached_limit: std::cell::Cell::new(None),
     };
     visit_directory(input.root, 0, &context, &mut result);
     result
@@ -121,7 +125,7 @@ mod fingerprint_tests {
 
     fn pin_directory_timestamps(index: &mut FilesystemIndex) {
         for (path, record) in &mut index.directories {
-            record.modified_nanos = directory_stamp(Path::new(path)).unwrap();
+            record.modified_nanos = directory_stamp(Path::new(path)).unwrap().unwrap();
         }
     }
 
@@ -586,5 +590,29 @@ mod tests {
         );
 
         assert_eq!(result.limit_reached, Some(ScanLimit::Time));
+    }
+
+    #[test]
+    fn removing_exclusion_restores_child_without_parent_timestamp_change() {
+        let root = tempfile::tempdir().unwrap();
+        let private = root.path().join("Private");
+        std::fs::create_dir_all(private.join("Editor")).unwrap();
+        std::fs::write(private.join("Editor").join("Editor.exe"), b"fixture").unwrap();
+        let first = scan_root(
+            root.path(),
+            &FilesystemIndex::default(),
+            ScanMode::Force,
+            &[private],
+            || false,
+        );
+        assert!(first.apps.is_empty());
+        let next = scan_root(
+            root.path(),
+            &first.index,
+            ScanMode::Incremental,
+            &[],
+            || false,
+        );
+        assert!(next.apps.iter().any(|app| app.path.ends_with("Editor.exe")));
     }
 }

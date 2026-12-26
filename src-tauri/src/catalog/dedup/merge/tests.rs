@@ -23,6 +23,7 @@ fn app(reasons: Vec<VisibilityReason>) -> AppInfo {
         launch_arguments: None,
         canonical_identity: None,
         preference_identity: None,
+        legacy_preference_identities: Vec::new(),
         visibility_class: VisibilityClass::Primary,
         visibility_score: 50,
         visibility_reasons: reasons,

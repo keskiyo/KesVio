@@ -25,6 +25,8 @@ pub(crate) struct CatalogAppDto {
     pub can_uninstall: bool,
     pub canonical_identity: Option<String>,
     pub preference_identity: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub legacy_preference_identities: Vec<String>,
     pub visibility_class: VisibilityClass,
     pub visibility_score: i16,
     pub visibility_reasons: Vec<VisibilityReason>,
@@ -56,6 +58,7 @@ impl From<&AppInfo> for CatalogAppDto {
             can_uninstall: app.can_uninstall,
             canonical_identity: app.canonical_identity.clone(),
             preference_identity: app.preference_identity.clone(),
+            legacy_preference_identities: app.legacy_preference_identities.clone(),
             visibility_class: app.visibility_class,
             visibility_score: app.visibility_score,
             visibility_reasons: app.visibility_reasons.clone(),

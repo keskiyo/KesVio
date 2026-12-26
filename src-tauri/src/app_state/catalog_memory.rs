@@ -2,8 +2,25 @@ use crate::app_state::{AppState, CloseTarget, LaunchTarget};
 use crate::catalog::cache::CachedAppDetails;
 use crate::catalog::volumes::TrackedVolume;
 use crate::catalog::{self, AppDetailsTarget, AppInfo};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
+
+pub(crate) fn remember_observed_catalog(
+    state: &AppState,
+    document: &crate::catalog::cache::CatalogCache,
+) -> bool {
+    use std::sync::atomic::Ordering;
+    if document.generation < state.published_generation.load(Ordering::Acquire) {
+        return false;
+    }
+    state.catalog_generation.observe(document.generation);
+    remember_catalog(state, &document.apps);
+    remember_volumes(state, &document.volumes);
+    state
+        .published_generation
+        .store(document.generation, Ordering::Release);
+    true
+}
 
 pub(crate) fn remember_catalog(state: &AppState, apps: &[AppInfo]) {
     if let Ok(mut stored) = state.published_availability.lock() {
@@ -75,6 +92,7 @@ fn remember_launch_targets(state: &AppState, apps: &[AppInfo]) {
             (
                 app.id.clone(),
                 LaunchTarget {
+                    identity_witness: app.operation_identity_witness(),
                     kind: app.launch_kind,
                     path: app.path.clone(),
                     arguments: app.launch_arguments.clone(),
@@ -89,7 +107,7 @@ fn remember_launch_targets(state: &AppState, apps: &[AppInfo]) {
 }
 
 fn remember_close_targets(state: &AppState, apps: &[AppInfo]) {
-    let targets = apps
+    let mut targets: HashMap<_, _> = apps
         .iter()
         .filter_map(|app| {
             let path = catalog::close_target_of(app)?;
@@ -98,6 +116,7 @@ fn remember_close_targets(state: &AppState, apps: &[AppInfo]) {
             Some((
                 app.id.clone(),
                 CloseTarget {
+                    identity_witness: app.operation_identity_witness(),
                     volume_id: app.volume_id.clone(),
                     install_root: catalog::close_scope_of(app),
                     path,
@@ -106,6 +125,20 @@ fn remember_close_targets(state: &AppState, apps: &[AppInfo]) {
             ))
         })
         .collect();
+    let exclusive = crate::platform::windows::closer::exclusively_owned_roots(
+        targets
+            .values()
+            .map(|target| (target.path.as_str(), target.install_root.as_deref())),
+    );
+    for target in targets.values_mut() {
+        if target
+            .install_root
+            .as_ref()
+            .is_some_and(|path| !exclusive.contains(path))
+        {
+            target.install_root = None;
+        }
+    }
     if let Ok(mut stored) = state.close_targets.lock() {
         *stored = targets;
     }
@@ -208,6 +241,7 @@ mod tests {
         assert_eq!(
             stored.get("code").cloned(),
             Some(LaunchTarget {
+                identity_witness: "|code".into(),
                 kind: LaunchKind::Executable,
                 path: r"C:\Code.exe".to_string(),
                 arguments: None,
@@ -266,6 +300,114 @@ mod tests {
         );
         assert!(stored.get("camera").is_none());
         assert!(stored.get("steam-game").is_none());
+    }
+
+    fn installed(id: &str, path: &str, location: &str) -> AppInfo {
+        let mut entry = cached_app(id, path);
+        entry.id = id.into();
+        entry.can_uninstall = true;
+        entry.install_location = Some(location.into());
+        entry
+    }
+
+    #[test]
+    fn unrelated_registered_apps_in_a_shared_root_close_by_exact_executable() {
+        let state = AppState::default();
+        remember_close_targets(
+            &state,
+            &[
+                installed(
+                    "editor",
+                    r"C:\Company\Tools\editor.exe",
+                    r"C:\Company\Tools",
+                ),
+                installed(
+                    "viewer",
+                    r"C:\Company\Tools\viewer.exe",
+                    r"C:\Company\Tools",
+                ),
+            ],
+        );
+        let stored = state.close_targets.lock().unwrap();
+        assert_eq!(stored["editor"].install_root, None);
+        assert_eq!(stored["viewer"].install_root, None);
+    }
+
+    #[test]
+    fn a_nested_independent_app_disables_the_outer_scope_but_not_its_own_scope() {
+        let state = AppState::default();
+        remember_close_targets(
+            &state,
+            &[
+                installed(
+                    "editor",
+                    r"C:\Company\Tools\editor.exe",
+                    r"C:\Company\Tools",
+                ),
+                installed(
+                    "viewer",
+                    r"c:\company\tools\Viewer\viewer.exe",
+                    r"c:\company\tools\Viewer",
+                ),
+            ],
+        );
+        let stored = state.close_targets.lock().unwrap();
+        assert_eq!(stored["editor"].install_root, None);
+        assert_eq!(
+            stored["viewer"].install_root.as_deref(),
+            Some(r"c:\company\tools\Viewer")
+        );
+    }
+
+    #[test]
+    fn aliases_of_one_image_and_similarly_prefixed_roots_remain_dedicated() {
+        let state = AppState::default();
+        remember_close_targets(
+            &state,
+            &[
+                installed(
+                    "editor",
+                    r"C:\Company\Tools\editor.exe",
+                    r"C:\Company\Tools",
+                ),
+                installed("alias", r"c:\company\tools\EDITOR.EXE", r"c:\company\tools"),
+                installed(
+                    "viewer",
+                    r"C:\Company\ToolsNext\viewer.exe",
+                    r"C:\Company\ToolsNext",
+                ),
+            ],
+        );
+        let stored = state.close_targets.lock().unwrap();
+        assert!(stored.values().all(|target| target.install_root.is_some()));
+    }
+
+    #[test]
+    fn separately_listed_package_versions_do_not_share_a_force_close_scope() {
+        let state = AppState::default();
+        let package = |id: &str, path: &str, location: &str| {
+            let mut entry = installed(id, path, location);
+            entry.source_kind = crate::catalog::SourceKind::Msix;
+            entry
+        };
+        remember_close_targets(
+            &state,
+            &[
+                package(
+                    "old",
+                    r"C:\Program Files\WindowsApps\Contoso.App_1.0.0.0_x64__vendor\app.exe",
+                    r"C:\Program Files\WindowsApps\Contoso.App_1.0.0.0_x64__vendor",
+                ),
+                package(
+                    "new",
+                    r"C:\Program Files\WindowsApps\Contoso.App_2.0.0.0_x64__vendor\app.exe",
+                    r"C:\Program Files\WindowsApps\Contoso.App_2.0.0.0_x64__vendor",
+                ),
+            ],
+        );
+        let stored = state.close_targets.lock().unwrap();
+        assert_eq!(stored["old"].install_root, None);
+        assert_eq!(stored["new"].install_root, None);
     }
 
     #[test]
@@ -366,5 +508,31 @@ mod tests {
         assert_eq!(merged.len(), 1);
         assert_eq!(merged["editor"].fingerprint, "current");
         assert_eq!(merged["editor"].details.file_size_bytes, Some(42));
+    }
+
+    #[test]
+    fn stale_disk_snapshot_cannot_replace_published_native_targets() {
+        let state = AppState::default();
+        let a = cached_app("A", r"C:\A.exe");
+        let b = cached_app("B", r"C:\B.exe");
+        let current = crate::catalog::cache::CatalogCache {
+            generation: 5,
+            apps: vec![a.clone(), b.clone()],
+            ..Default::default()
+        };
+        let stale = crate::catalog::cache::CatalogCache {
+            generation: 4,
+            apps: vec![a],
+            ..Default::default()
+        };
+        assert!(remember_observed_catalog(&state, &current));
+        assert!(!remember_observed_catalog(&state, &stale));
+        assert_eq!(known_catalog_ids(&state, vec![b.id.clone()]), vec![b.id]);
+        assert_eq!(
+            state
+                .published_generation
+                .load(std::sync::atomic::Ordering::Acquire),
+            5
+        );
     }
 }

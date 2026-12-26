@@ -10,6 +10,9 @@ pub(crate) fn read_offline_icon(app_data_dir: &Path, app_id: &str) -> Option<Vec
             return None;
         }
         let entry = entry.ok()?;
+        if !entry.file_type().ok()?.is_file() {
+            continue;
+        }
         let name = entry.file_name();
         let name = name.to_str()?;
         let Some(fingerprint) = name

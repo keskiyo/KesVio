@@ -313,6 +313,24 @@ mod tests {
     }
 
     #[test]
+    fn legacy_assignment_like_path_fragments_are_not_exported() {
+        let directory = tempfile::tempdir().unwrap();
+        std::fs::write(
+            directory.path().join("kesvio.log"),
+            concat!(
+                "[d][t][INFO][app_lib] Portable root C:\\Projects\\Private Client=Alpha\\Tools finished in 5ms\n",
+                "[d][t][INFO][app_lib] Scan step: C:\\Projects\\Private Client=Alpha\\Tools source=portable generation=42\n"
+            ),
+        ).unwrap();
+        let xml = log_directory_as_xml(directory.path(), 0);
+        assert!(xml.contains(">Portable root [path-1] finished in 5ms</entry>"));
+        assert!(xml.contains(">Scan step: [path-1] source=portable generation=42</entry>"));
+        for fragment in ["Projects", "Private", "Client=", "Alpha", "Tools"] {
+            assert!(!xml.contains(fragment), "leaked {fragment}: {xml}");
+        }
+    }
+
+    #[test]
     fn segments_are_exported_in_time_order_regardless_of_how_they_were_written() {
         let directory = tempfile::tempdir().unwrap();
         std::fs::write(

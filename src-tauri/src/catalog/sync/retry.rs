@@ -1,8 +1,10 @@
-use super::scan::run_coordinated_scan;
+use super::scan::{process_scan_chain, ScanCommit};
 use super::{SyncRequest, WatchScope};
 use crate::app_state::AppState;
 use crate::catalog::cache::CatalogDiagnostics;
+use crate::catalog::scan_coordinator::{ScanJob, Submission};
 use crate::catalog::source::{SourceErrorKind, SourceHealth};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -19,22 +21,53 @@ pub(crate) const RETRY_DELAYS: [Duration; 3] = [
 pub(crate) struct RetryBudget {
     attempts: usize,
     generation: u64,
+    pending: Option<(WatchScope, Arc<AtomicBool>)>,
 }
 
 impl RetryBudget {
-    pub(crate) fn next_delay(&mut self) -> Option<(Duration, u64)> {
+    fn plan(&mut self, scope: WatchScope, cancelled: &Arc<AtomicBool>) -> Option<(Duration, u64)> {
+        if self.pending.is_some() {
+            self.update_pending(scope, cancelled);
+            return None;
+        }
         let delay = *RETRY_DELAYS.get(self.attempts)?;
-        self.attempts += 1;
         self.generation += 1;
+        self.pending = Some((scope, Arc::clone(cancelled)));
         Some((delay, self.generation))
+    }
+
+    fn update_pending(&mut self, scope: WatchScope, cancelled: &Arc<AtomicBool>) {
+        if let Some(pending) = &mut self.pending {
+            *pending = (scope, Arc::clone(cancelled));
+        }
+    }
+
+    fn take_scope(&mut self, generation: u64) -> Option<WatchScope> {
+        if !self.is_current(generation) {
+            return None;
+        }
+        let (scope, cancelled) = self.pending.take()?;
+        if cancelled.load(Ordering::Relaxed) {
+            return None;
+        }
+        self.attempts += 1;
+        Some(scope)
+    }
+
+    #[cfg(test)]
+    fn next_delay(&mut self) -> Option<(Duration, u64)> {
+        let planned = self.plan(WatchScope::ALL, &Arc::new(AtomicBool::new(false)))?;
+        self.take_scope(planned.1)?;
+        Some(planned)
     }
 
     pub(crate) fn reset(&mut self) {
         self.attempts = 0;
-        self.generation += 1;
+        self.cancel();
     }
 
     pub(crate) fn cancel(&mut self) {
+        self.pending = None;
         self.generation += 1;
     }
 
@@ -95,6 +128,36 @@ fn transient_source_scope(source: &SourceHealth) -> Option<WatchScope> {
     })
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum RetryDecision {
+    Reset,
+    Preserve(WatchScope),
+    Schedule(WatchScope),
+}
+
+fn retry_decision(request: SyncRequest, diagnostics: &CatalogDiagnostics) -> RetryDecision {
+    let Some(scope) = transient_scope(diagnostics) else {
+        return RetryDecision::Reset;
+    };
+    let SyncRequest::Watch(attempted) = request else {
+        return RetryDecision::Schedule(scope);
+    };
+    let attempted_failure = diagnostics.sources.iter().any(|source| {
+        let Some(failed) = transient_source_scope(source) else {
+            return false;
+        };
+        // Registry itself is always scanned; Start apps and installer cache
+        // are only visited on registry scope.
+        source.key.0 == crate::catalog::source::REGISTRY_SOURCE || attempted.contains(failed)
+    }) || (diagnostics.unreachable_folders > 0
+        && attempted.contains(WatchScope::PORTABLE));
+    if attempted_failure {
+        RetryDecision::Schedule(scope)
+    } else {
+        RetryDecision::Preserve(scope)
+    }
+}
+
 pub(super) fn schedule(
     budget: &Arc<Mutex<RetryBudget>>,
     delay: Duration,
@@ -122,12 +185,21 @@ pub(super) fn schedule(
 }
 
 pub(crate) fn cancel_pending(state: &AppState) {
-    if let Ok(mut budget) = state.retry_budget.lock() {
+    let mut budget = state.retry_budget.lock().ok();
+    if let Some(budget) = budget.as_mut() {
         budget.cancel();
     }
-    replace_guard(state, None);
+    state.scan_coordinator.cancel_all();
+    let previous = state
+        .scan_retry
+        .lock()
+        .ok()
+        .and_then(|mut slot| slot.take());
+    drop(budget);
+    drop(previous);
 }
 
+#[cfg(test)]
 fn replace_guard(state: &AppState, next: Option<RetryGuard>) {
     let previous = state
         .scan_retry
@@ -137,48 +209,135 @@ fn replace_guard(state: &AppState, next: Option<RetryGuard>) {
     drop(previous);
 }
 
+fn dispatch_retry(
+    state: &AppState,
+    generation: u64,
+    run: impl FnOnce(ScanJob<ScanCommit>) + Send + 'static,
+) {
+    let submission = {
+        let Ok(mut budget) = state.retry_budget.lock() else {
+            return;
+        };
+        let Some(scope) = budget.take_scope(generation) else {
+            return;
+        };
+        state
+            .scan_coordinator
+            .submit(SyncRequest::Watch(scope), false)
+    };
+    if let Submission::Start { job, .. } = submission {
+        tauri::async_runtime::spawn_blocking(move || run(job));
+    }
+}
+
+fn plan_retry(
+    state: &AppState,
+    cancelled: &Arc<AtomicBool>,
+    scope: WatchScope,
+) -> Option<(Duration, u64)> {
+    let mut budget = state.retry_budget.lock().ok()?;
+    if cancelled.load(Ordering::Relaxed) {
+        return None;
+    }
+    budget.plan(scope, cancelled)
+}
+
+fn install_retry(
+    state: &AppState,
+    cancelled: &AtomicBool,
+    delay: Duration,
+    generation: u64,
+    fire: impl FnOnce() + Send + 'static,
+) -> bool {
+    let previous = {
+        let Ok(mut budget) = state.retry_budget.lock() else {
+            return false;
+        };
+        if !budget.is_current(generation) {
+            return false;
+        }
+        if cancelled.load(Ordering::Relaxed) {
+            budget.cancel();
+            return false;
+        }
+        let Ok(mut slot) = state.scan_retry.lock() else {
+            return false;
+        };
+        slot.replace(schedule(&state.retry_budget, delay, generation, fire))
+    };
+    drop(previous);
+    true
+}
+
 pub(super) fn after_scan(
     app: &tauri::AppHandle,
-    request: SyncRequest,
+    job: &ScanJob<ScanCommit>,
     diagnostics: &CatalogDiagnostics,
 ) {
     let state = app.state::<AppState>();
-    let Some(scope) = transient_scope(diagnostics) else {
-        if let Ok(mut budget) = state.retry_budget.lock() {
-            budget.reset();
+    let request = job.request;
+    let scope = match retry_decision(request, diagnostics) {
+        RetryDecision::Preserve(scope) => {
+            if let Ok(mut budget) = state.retry_budget.lock() {
+                if !job.cancelled.load(Ordering::Relaxed) {
+                    budget.update_pending(scope, &job.cancelled);
+                }
+            }
+            return;
+        }
+        RetryDecision::Reset => {
+            if let Ok(mut budget) = state.retry_budget.lock() {
+                if !job.cancelled.load(Ordering::Relaxed) {
+                    budget.reset();
+                }
+            }
+            return;
+        }
+        RetryDecision::Schedule(scope) => scope,
+    };
+    let planned = plan_retry(state.inner(), &job.cancelled, scope);
+    let Some((delay, generation)) = planned else {
+        if !job.cancelled.load(Ordering::Relaxed)
+            && state.retry_budget.lock().is_ok_and(|budget| {
+                budget.attempts >= RETRY_DELAYS.len() && budget.pending.is_none()
+            })
+        {
+            log::warn!(
+                "Scan retry budget exhausted after {} attempts (request={request:?}): waiting for a manual refresh or a returning resource",
+                RETRY_DELAYS.len()
+            );
         }
         return;
     };
-    let planned = state
-        .retry_budget
-        .lock()
-        .ok()
-        .and_then(|mut budget| budget.next_delay());
-    let Some((delay, generation)) = planned else {
-        log::warn!(
-            "Scan retry budget exhausted after {} attempts (request={request:?}): waiting for a manual refresh or a returning resource",
-            RETRY_DELAYS.len()
-        );
-        return;
-    };
-    log::info!(
-        "Scan retry scheduled in {}s for scope {scope:?} after request={request:?} (unreachable folders={})",
-        delay.as_secs(),
-        diagnostics.unreachable_folders
-    );
     let handle = app.clone();
-    let guard = schedule(&state.retry_budget, delay, generation, move || {
-        log::info!("Scan retry firing for scope {scope:?}");
-        let _ = run_coordinated_scan(&handle, SyncRequest::Watch(scope), false);
-    });
-    replace_guard(state.inner(), Some(guard));
+
+    if install_retry(
+        state.inner(),
+        &job.cancelled,
+        delay,
+        generation,
+        move || {
+            let state = handle.state::<AppState>();
+            let worker = handle.clone();
+            dispatch_retry(state.inner(), generation, move |job| {
+                log::info!("Scan retry firing for {:?}", job.request);
+                process_scan_chain(&worker, job);
+            });
+        },
+    ) {
+        log::info!(
+            "Scan retry scheduled in {}s for scope {scope:?} after request={request:?} (unreachable folders={})",
+            delay.as_secs(),
+            diagnostics.unreachable_folders
+        );
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::catalog::source::{SourceHealthState, SourceKey};
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::atomic::AtomicUsize;
 
     fn health(key: &str, error: Option<SourceErrorKind>) -> SourceHealth {
         SourceHealth {
@@ -203,6 +362,44 @@ mod tests {
             unreachable_folders,
             ..CatalogDiagnostics::default()
         }
+    }
+
+    #[test]
+    fn unrelated_success_preserves_pending_and_exhausted_retry_budget() {
+        let failure = diagnostics(
+            vec![
+                health("portable", Some(SourceErrorKind::TimedOut)),
+                health("registry", None),
+            ],
+            1,
+        );
+        let mut budget = RetryBudget::default();
+        for delay in RETRY_DELAYS {
+            assert_eq!(
+                retry_decision(SyncRequest::Watch(WatchScope::PORTABLE), &failure),
+                RetryDecision::Schedule(WatchScope::PORTABLE)
+            );
+            let (actual, generation) = budget.next_delay().unwrap();
+            assert_eq!(actual, delay);
+            assert_eq!(
+                retry_decision(SyncRequest::Watch(WatchScope::REGISTRY), &failure),
+                RetryDecision::Preserve(WatchScope::PORTABLE)
+            );
+            assert!(budget.is_current(generation));
+        }
+        assert!(budget.next_delay().is_none());
+        assert_eq!(
+            retry_decision(SyncRequest::Watch(WatchScope::REGISTRY), &failure),
+            RetryDecision::Preserve(WatchScope::PORTABLE)
+        );
+        assert!(budget.next_delay().is_none());
+        assert_eq!(
+            retry_decision(
+                SyncRequest::Watch(WatchScope::PORTABLE),
+                &diagnostics(vec![health("portable", None), health("registry", None),], 0)
+            ),
+            RetryDecision::Reset
+        );
     }
 
     #[test]
@@ -358,6 +555,206 @@ mod tests {
         assert!(
             started.elapsed() < Duration::from_secs(5),
             "the drop must not wait out the delay"
+        );
+    }
+
+    #[test]
+    fn retry_dispatch_coalesces_with_a_running_scan() {
+        let state = AppState::default();
+        let Submission::Start { job, .. } = state
+            .scan_coordinator
+            .submit(SyncRequest::Watch(WatchScope::PORTABLE), false)
+        else {
+            panic!("first request must start");
+        };
+        let (_, generation) = plan_retry(
+            &state,
+            &Arc::new(AtomicBool::new(false)),
+            WatchScope::REGISTRY,
+        )
+        .unwrap();
+        dispatch_retry(&state, generation, |_| {
+            panic!("a coalesced request must not spawn a separate worker");
+        });
+        let next = state
+            .scan_coordinator
+            .complete(job, Err(crate::error::AppError::ScanCancelled))
+            .expect("retry must remain queued");
+        assert_eq!(next.request, SyncRequest::Watch(WatchScope::REGISTRY));
+        assert!(state
+            .scan_coordinator
+            .complete(next, Err(crate::error::AppError::ScanCancelled))
+            .is_none());
+    }
+
+    #[test]
+    fn retry_worker_can_replace_its_timer_without_joining_itself() {
+        let state = Arc::new(AppState::default());
+        let (_, generation) = plan_retry(
+            &state,
+            &Arc::new(AtomicBool::new(false)),
+            WatchScope::PORTABLE,
+        )
+        .unwrap();
+        let (installed, wait_installed) = mpsc::channel();
+        let (finished, wait_finished) = mpsc::channel();
+        let callback_state = Arc::clone(&state);
+        let guard = schedule(&state.retry_budget, Duration::ZERO, generation, move || {
+            wait_installed.recv().unwrap();
+            let timer_id = std::thread::current().id();
+            let worker_state = Arc::clone(&callback_state);
+            dispatch_retry(&callback_state, generation, move |job| {
+                let independent = std::thread::current().id() != timer_id;
+                if independent {
+                    replace_guard(&worker_state, None);
+                }
+                worker_state
+                    .scan_coordinator
+                    .complete(job, Err(crate::error::AppError::ScanCancelled));
+                finished.send(independent).unwrap();
+            });
+        });
+        replace_guard(&state, Some(guard));
+        installed.send(()).unwrap();
+
+        assert!(
+            wait_finished.recv_timeout(Duration::from_secs(5)).unwrap(),
+            "a retry scan ran on its own timer thread and would self-join"
+        );
+    }
+
+    #[test]
+    fn cancelling_retry_joins_only_the_timer_and_cancels_the_admitted_job() {
+        let state = Arc::new(AppState::default());
+        let (_, generation) = plan_retry(
+            &state,
+            &Arc::new(AtomicBool::new(false)),
+            WatchScope::PORTABLE,
+        )
+        .unwrap();
+        let (admitted, wait_admitted) = mpsc::channel();
+        let (release, wait_release) = mpsc::channel();
+        let (finished, wait_finished) = mpsc::channel();
+        let callback_state = Arc::clone(&state);
+        let guard = schedule(&state.retry_budget, Duration::ZERO, generation, move || {
+            let worker_state = Arc::clone(&callback_state);
+            dispatch_retry(&callback_state, generation, move |job| {
+                admitted.send(()).unwrap();
+                let _ = wait_release.recv_timeout(Duration::from_secs(10));
+                let cancelled = job.cancelled.load(Ordering::Relaxed);
+                worker_state
+                    .scan_coordinator
+                    .complete(job, Err(crate::error::AppError::ScanCancelled));
+                finished.send(cancelled).unwrap();
+            });
+        });
+        replace_guard(&state, Some(guard));
+        wait_admitted.recv_timeout(Duration::from_secs(5)).unwrap();
+
+        let (cancelled, wait_cancelled) = mpsc::channel();
+        let cancel_state = Arc::clone(&state);
+        let cancel = std::thread::spawn(move || {
+            cancel_pending(&cancel_state);
+            cancelled.send(()).unwrap();
+        });
+        let returned_without_waiting_for_scan = wait_cancelled.recv_timeout(Duration::from_secs(3));
+        release.send(()).unwrap();
+        cancel.join().unwrap();
+        let job_was_cancelled = wait_finished.recv_timeout(Duration::from_secs(5)).unwrap();
+
+        assert!(
+            returned_without_waiting_for_scan.is_ok(),
+            "cancelling the retry must not block until the scan returns"
+        );
+        assert!(
+            job_was_cancelled,
+            "the admitted retry job must be cancelled"
+        );
+    }
+
+    #[test]
+    fn cancelled_job_cannot_plan_a_retry_from_committed_diagnostics() {
+        let state = AppState::default();
+        let Submission::Start { job, .. } =
+            state.scan_coordinator.submit(SyncRequest::Refresh, false)
+        else {
+            panic!("first request must start");
+        };
+        cancel_pending(&state);
+        assert!(job.cancelled.load(Ordering::Relaxed));
+
+        assert!(plan_retry(&state, &job.cancelled, WatchScope::PORTABLE).is_none());
+        assert_eq!(state.retry_budget.lock().unwrap().attempts(), 0);
+    }
+
+    #[test]
+    fn cancelling_between_plan_and_installation_cannot_restore_the_timer() {
+        let state = AppState::default();
+        let (delay, generation) = plan_retry(
+            &state,
+            &Arc::new(AtomicBool::new(false)),
+            WatchScope::PORTABLE,
+        )
+        .unwrap();
+        cancel_pending(&state);
+
+        let installed = install_retry(&state, &AtomicBool::new(false), delay, generation, || {});
+        let had_guard = state.scan_retry.lock().unwrap().is_some();
+        replace_guard(&state, None);
+        assert!(!installed && !had_guard);
+    }
+
+    #[test]
+    fn preempted_job_cannot_install_a_retry_it_already_planned() {
+        let state = AppState::default();
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let (delay, generation) = plan_retry(&state, &cancelled, WatchScope::PORTABLE).unwrap();
+        cancelled.store(true, Ordering::Relaxed);
+
+        assert!(!install_retry(&state, &cancelled, delay, generation, || {}));
+        assert!(state.scan_retry.lock().unwrap().is_none());
+    }
+
+    #[test]
+    fn retry_timer_that_passed_its_check_before_cancel_cannot_admit_a_job_after_cancel() {
+        let state = AppState::default();
+        let (_, generation) = plan_retry(
+            &state,
+            &Arc::new(AtomicBool::new(false)),
+            WatchScope::PORTABLE,
+        )
+        .unwrap();
+        assert!(state.retry_budget.lock().unwrap().is_current(generation));
+        cancel_pending(&state);
+
+        dispatch_retry(&state, generation, |_| {});
+        let next = state.scan_coordinator.submit(SyncRequest::Refresh, false);
+        assert!(matches!(next, Submission::Start { .. }));
+    }
+
+    #[test]
+    fn a_failure_before_retry_dispatch_does_not_replace_the_pending_timer() {
+        let state = AppState::default();
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let union = WatchScope::PORTABLE.union(WatchScope::REGISTRY);
+        for (index, expected_delay) in RETRY_DELAYS.into_iter().enumerate() {
+            let (delay, generation) = plan_retry(&state, &cancelled, WatchScope::PORTABLE).unwrap();
+            assert_eq!(delay, expected_delay);
+            assert!(plan_retry(&state, &cancelled, union).is_none());
+            assert!(plan_retry(&state, &cancelled, union).is_none());
+            {
+                let mut budget = state.retry_budget.lock().unwrap();
+                assert!(budget.is_current(generation));
+                assert_eq!(budget.attempts(), index);
+                budget.update_pending(WatchScope::REGISTRY, &cancelled);
+                assert_eq!(budget.take_scope(generation), Some(WatchScope::REGISTRY));
+                assert_eq!(budget.take_scope(generation), None);
+            }
+        }
+        assert!(plan_retry(&state, &cancelled, union).is_none());
+        assert_eq!(
+            state.retry_budget.lock().unwrap().attempts(),
+            RETRY_DELAYS.len()
         );
     }
 }

@@ -1289,6 +1289,7 @@ pub(super) static RULES: &[Rule] = &[
             "bootsect",
             "bootpart",
             "isocmd",
+            "isorun",
             "isotousb",
             "simboot",
             "utmake",

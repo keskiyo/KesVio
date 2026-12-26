@@ -1,8 +1,9 @@
 use super::super::model::{TrayModel, TrayPinEntry, TrayPinKind, TrayScenario};
 use super::labels::{favorite_labels, menu_label, pin_label};
 use super::{
-    ALL_SCENARIOS_ID, FAVORITES_LABEL, FAVORITE_PREFIX, PIN_APP_PREFIX, PIN_SCENARIO_PREFIX,
-    SCENARIOS_LABEL, SCENARIO_PREFIX, SHOW_ALL_FAVORITES_LABEL, SHOW_FAVORITES_ID,
+    app_menu_id, ALL_SCENARIOS_ID, FAVORITES_LABEL, FAVORITE_PREFIX, PIN_APP_PREFIX,
+    PIN_SCENARIO_PREFIX, SCENARIOS_LABEL, SCENARIO_PREFIX, SHOW_ALL_FAVORITES_LABEL,
+    SHOW_FAVORITES_ID,
 };
 use tauri::menu::{IsMenuItem, MenuItem, Submenu};
 use tauri::AppHandle;
@@ -16,12 +17,15 @@ pub(super) fn favorites_submenu(
         .favorites
         .iter()
         .zip(labels)
-        .map(|(favorite, label)| {
+        .enumerate()
+        .map(|(index, (favorite, label))| {
+            let id = app_menu_id(FAVORITE_PREFIX, &favorite.id, &favorite.expected_identity);
+            let available = id.is_some();
             MenuItem::with_id(
                 app,
-                format!("{FAVORITE_PREFIX}{}", favorite.id),
+                id.unwrap_or_else(|| format!("unavailable-favorite-{index}")),
                 label,
-                true,
+                available,
                 None::<&str>,
             )
         })
@@ -49,19 +53,17 @@ pub(super) fn pinned_rows(
     pins.iter()
         .enumerate()
         .map(|(index, pin)| {
-            let prefix = match pin.kind {
-                TrayPinKind::App => PIN_APP_PREFIX,
-                TrayPinKind::Scenario => PIN_SCENARIO_PREFIX,
-            };
-            let id = if let Some(id) = &pin.id {
-                format!("{prefix}{id}")
-            } else {
-                format!("unavailable-pin-{index}")
-            };
-            let available = pin.id.is_some();
+            let id = pin.id.as_deref().and_then(|id| match pin.kind {
+                TrayPinKind::App => pin
+                    .expected_identity
+                    .as_deref()
+                    .and_then(|identity| app_menu_id(PIN_APP_PREFIX, id, identity)),
+                TrayPinKind::Scenario => Some(format!("{PIN_SCENARIO_PREFIX}{id}")),
+            });
+            let available = id.is_some();
             MenuItem::with_id(
                 app,
-                id,
+                id.unwrap_or_else(|| format!("unavailable-pin-{index}")),
                 pin_label(&pin.label, available),
                 available,
                 None::<&str>,

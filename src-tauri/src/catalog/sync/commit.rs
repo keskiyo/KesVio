@@ -30,7 +30,29 @@ pub(super) fn write_catalog_under_lock(
     let app_data_dir = crate::paths::data_dir(app)
         .map_err(|error| format!("Could not open the application data folder: {error}"))?;
     steps.mark("commit", "loading previous document");
+    if cache::has_newer_schema(&app_data_dir) {
+        return Err(AppError::Other(
+            "Catalog cache contains a newer schema; update is blocked to preserve it".into(),
+        ));
+    }
+    let stored = catalog::scan_settings::read_stored(&app_data_dir)
+        .map_err(|error| AppError::SaveScanSettings(error.to_string()))?;
     let mut previous = load_sanitized_document(&app_data_dir).unwrap_or_default();
+    let recovery_ids = if previous.generation
+        < state
+            .published_generation
+            .load(std::sync::atomic::Ordering::Acquire)
+    {
+        Some(
+            state
+                .catalog_ids
+                .lock()
+                .map_err(|_| AppError::Other("Catalog publication state unavailable".into()))?
+                .clone(),
+        )
+    } else {
+        None
+    };
     state.catalog_generation.observe(previous.generation);
     log::info!(
         "Catalog persistence: previous generation={} records={}",
@@ -38,10 +60,14 @@ pub(super) fn write_catalog_under_lock(
         previous.apps.len()
     );
     steps.mark("commit", "loading scan settings");
-    let settings = catalog::scan_settings::read(&app_data_dir);
+
+    let previous_published = previously_published_apps(&previous);
+
+    super::folder_scope::project_cache(&mut previous, &stored);
+    let settings = &stored.settings;
     let mut document = catalog::sync::synchronize(
         &previous,
-        &settings,
+        settings,
         job.request,
         |progress| {
             let _ = app.emit("scan://progress", progress);
@@ -66,20 +92,34 @@ pub(super) fn write_catalog_under_lock(
         document.apps.len()
     );
     steps.mark("commit", "writing document");
-    cache::write_document(&app_data_dir, &document)
-        .map_err(|error| format!("Could not save the application cache: {error}"))?;
+    catalog::scan_settings::learn_bindings(&app_data_dir, &stored, &document.volumes)
+        .map_err(|error| AppError::SaveScanSettings(error.to_string()))?;
+    if !cache::write_document_checked(&app_data_dir, &document)
+        .map_err(|error| format!("Could not save the application cache: {error}"))?
+    {
+        return Err(AppError::Other(
+            "Catalog cache contains a newer schema; update is blocked to preserve it".into(),
+        ));
+    }
     steps.mark("commit", "computing delta");
-    previous.apply_learned_metadata();
     document.apply_learned_metadata();
-    let delta = published_delta(
-        state.inner(),
-        document.generation,
-        &previous.apps,
-        &document.apps,
+    let delta = recovery_ids.map_or_else(
+        || {
+            published_delta(
+                state.inner(),
+                document.generation,
+                &previous_published,
+                &document.apps,
+            )
+        },
+        |ids| super::delta::recovery_delta(document.generation, &ids, &document.apps),
     );
     steps.mark("commit", "document saved, updating in-memory catalog");
     remember_catalog(state.inner(), &document.apps);
     remember_volumes(state.inner(), &document.volumes);
+    state
+        .published_generation
+        .store(document.generation, std::sync::atomic::Ordering::Release);
     if matches!(job.request, super::SyncRequest::Force)
         && !job.cancelled.load(std::sync::atomic::Ordering::Relaxed)
         && document.diagnostics.as_ref().is_some_and(|report| {
@@ -97,7 +137,7 @@ pub(super) fn write_catalog_under_lock(
             .apps
             .iter()
             .chain(&previous.apps)
-            .map(|app| app.id.clone())
+            .map(catalog::icon_cache::app_cache_id)
             .collect::<Vec<_>>();
         catalog::icon_cache::retain_only(&app_data_dir, &live_ids);
     }
@@ -113,6 +153,16 @@ pub(super) fn write_catalog_under_lock(
         diagnostics: document.diagnostics,
         delta,
     })
+}
+
+fn previously_published_apps(previous: &cache::CatalogCache) -> Vec<AppInfo> {
+    let mut published = previous.apps.clone();
+    for app in &mut published {
+        if let Some(metadata) = previous.learned_metadata.get(&app.id) {
+            metadata.apply_at_fingerprint(app, None);
+        }
+    }
+    published
 }
 
 fn prune_expired_logs(app: &tauri::AppHandle) {
@@ -134,24 +184,30 @@ fn published_delta(
 ) -> crate::catalog::sync::CatalogDelta {
     let mut delta = compute_delta(generation, previous, current);
     if let Ok(availability) = state.published_availability.lock() {
+        if availability.is_empty() {
+            return delta;
+        }
         let existing = delta
             .upserted
             .iter()
-            .map(|app| app.id.clone())
+            .map(|app| app.id.as_str())
             .collect::<std::collections::HashSet<_>>();
         let mut observed_changes = current
             .iter()
             .filter(|app| {
-                !existing.contains(&app.id)
+                !existing.contains(app.id.as_str())
                     && availability
                         .get(&app.id)
                         .is_some_and(|published| *published != app.target_availability)
             })
             .cloned()
             .collect::<Vec<_>>();
-        delta.summary.updated += observed_changes.len();
-        delta.upserted.append(&mut observed_changes);
-        delta.upserted.sort_by_cached_key(|app| app.id.clone());
+        drop(availability);
+        if !observed_changes.is_empty() {
+            delta.summary.updated += observed_changes.len();
+            delta.upserted.append(&mut observed_changes);
+            delta.upserted.sort_by(|left, right| left.id.cmp(&right.id));
+        }
     }
     delta
 }
@@ -160,6 +216,28 @@ fn published_delta(
 mod availability_tests {
     use super::*;
     use crate::app_state::cached_app;
+
+    #[test]
+    fn published_changes_merge_in_id_order_without_counting_a_changed_app_twice() {
+        let state = AppState::default();
+        let mut first = cached_app("First", "a");
+        first.volume_id = Some("12345678".into());
+        let mut last = cached_app("Last", "z");
+        last.volume_id = first.volume_id.clone();
+        remember_catalog(&state, &[first.clone(), last.clone()]);
+        first.target_availability = Some("target.present".into());
+        last.target_availability = first.target_availability.clone();
+        let previous = [first.clone(), last.clone(), cached_app("Removed", "b")];
+        last.version = Some("2".into());
+        let middle = cached_app("Added", "m");
+        let current = [last.clone(), middle.clone(), first.clone()];
+        let delta = published_delta(&state, 3, &previous, &current);
+        assert_eq!(delta.upserted, vec![first, middle, last]);
+        assert_eq!(delta.removed_ids, vec!["b"]);
+        assert_eq!(delta.summary.added, 1);
+        assert_eq!(delta.summary.updated, 2);
+        assert_eq!(delta.summary.removed, 1);
+    }
 
     #[test]
     fn delta_tracks_detach_and_return_against_the_published_snapshot() {
@@ -192,5 +270,35 @@ mod availability_tests {
         let reconnect = published_delta(&state, 2, &[online.clone()], &[online.clone()]);
         assert_eq!(reconnect.upserted, vec![online]);
         assert_eq!(reconnect.summary.updated, 1);
+    }
+    #[test]
+    fn regression_changed_file_clears_previously_published_learned_fields_in_delta() {
+        let directory = tempfile::tempdir().unwrap();
+        let executable = directory.path().join("Editor.exe");
+        std::fs::write(&executable, b"old").unwrap();
+        let app = cached_app("Editor", &executable.to_string_lossy());
+        let fingerprint =
+            catalog::hydration::verified_target_fingerprint(&app).expect("fixture fingerprint");
+        let learned = cache::LearnedAppMetadata::from_patch(
+            &app,
+            catalog::hydration::AppHydrationPatch {
+                id: app.id.clone(),
+                version: Some("1.0".into()),
+                ..Default::default()
+            },
+            Some(fingerprint),
+        )
+        .unwrap();
+        let previous = cache::CatalogCache {
+            apps: vec![app.clone()],
+            learned_metadata: [(app.id.clone(), learned)].into_iter().collect(),
+            ..Default::default()
+        };
+        std::fs::write(executable, b"new executable").unwrap();
+        let baseline = previously_published_apps(&previous);
+        let delta = compute_delta(2, &baseline, &[app]);
+        assert_eq!(baseline[0].version.as_deref(), Some("1.0"));
+        assert_eq!(delta.upserted.len(), 1);
+        assert!(delta.upserted[0].version.is_none());
     }
 }

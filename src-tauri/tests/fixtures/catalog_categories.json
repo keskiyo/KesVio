@@ -1551,6 +1551,25 @@
 		"expected": "system"
 	},
 	{
+		"name": "Записать ISO на флешку",
+		"path": "D:\\Tools\\IsoWriter\\Записать ISO на флешку.exe",
+		"source": "portable",
+		"productName": "Записать ISO на флешку",
+		"description": "Записать ISO на флешку",
+		"originalFilename": "ISORUN",
+		"installLocation": "D:\\Tools\\IsoWriter",
+		"expected": "system"
+	},
+	{
+		"name": "Просмотр ISO с флешки",
+		"path": "D:\\Tools\\isorun-helper.exe",
+		"source": "portable",
+		"productName": "Просмотр ISO с флешки",
+		"description": "Просмотр ISO с флешки",
+		"originalFilename": "ISORUN-HELPER",
+		"expected": "other"
+	},
+	{
 		"_comment": "No publisher, product or description at all: the executable name is the only signal left.",
 		"name": "isotousb",
 		"path": "D:\\WinPE\\ISO to USB\\isotousb.exe",

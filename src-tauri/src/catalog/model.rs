@@ -102,6 +102,8 @@ pub(crate) struct AppInfo {
     pub canonical_identity: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preference_identity: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub legacy_preference_identities: Vec<String>,
     #[serde(default)]
     pub visibility_class: VisibilityClass,
     #[serde(default)]
@@ -118,6 +120,20 @@ pub(crate) struct AppInfo {
     pub scan_folder: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub volume_id: Option<String>,
+}
+
+impl AppInfo {
+    pub(crate) fn operation_identity_witness(&self) -> String {
+        let identity = self
+            .preference_identity
+            .as_deref()
+            .or(self.canonical_identity.as_deref())
+            .unwrap_or(&self.id);
+        format!(
+            "{}|{identity}",
+            self.volume_id.as_deref().unwrap_or_default()
+        )
+    }
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]

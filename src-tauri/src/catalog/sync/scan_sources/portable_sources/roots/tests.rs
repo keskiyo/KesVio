@@ -326,3 +326,32 @@ fn a_record_under_a_followed_folder_is_stamped_with_the_place_it_is_and_its_volu
     assert_eq!(apps[0].scan_folder.as_deref(), Some(r"G:\"));
     assert_eq!(apps[0].volume_id.as_deref(), Some("1a2b3c4d"));
 }
+
+#[test]
+fn removed_explicit_offline_source_is_not_an_automatic_drive() {
+    let mut apps = previous(r"F:\Tools\Editor.exe");
+    apps[0].scan_folder = Some(r"F:\Tools".into());
+    apps[0].volume_id = Some("12345678".into());
+    let roots = roots_for(
+        &[],
+        true,
+        SyncRequest::Force,
+        Vec::new(),
+        Some(&apps),
+        |_| false,
+    );
+    assert!(roots.retained.is_empty());
+}
+
+#[test]
+fn forward_slash_scan_folder_stamps_volume_on_windows_backslash_records() {
+    let folders = [followed(r"F:/Tools", r"F:/Tools", "12345678")];
+    let mut apps = previous(r"F:\Tools\Tool.exe");
+    apps.extend(previous(r"F:\Tools2\Other.exe"));
+    apps.extend(previous(r"G:\Tools\Other.exe"));
+    stamp_scan_folders(&mut apps, &folders);
+    assert_eq!(apps[0].volume_id.as_deref(), Some("12345678"));
+    assert_eq!(apps[0].scan_folder.as_deref(), Some(r"F:/Tools"));
+    assert_eq!(apps[1].volume_id, None);
+    assert_eq!(apps[2].volume_id, None);
+}

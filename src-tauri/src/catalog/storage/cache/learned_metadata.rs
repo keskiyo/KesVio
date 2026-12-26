@@ -1,4 +1,4 @@
-use crate::catalog::hydration::AppHydrationPatch;
+use crate::catalog::hydration::{verified_target_fingerprint, AppHydrationPatch};
 use crate::catalog::AppInfo;
 use serde::{Deserialize, Serialize};
 
@@ -6,6 +6,9 @@ use serde::{Deserialize, Serialize};
 #[serde(default, rename_all = "camelCase")]
 pub(crate) struct LearnedAppMetadata {
     target: String,
+    volume_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fingerprint: Option<String>,
     description: Option<String>,
     version: Option<String>,
     publisher: Option<String>,
@@ -19,9 +22,15 @@ fn target(app: &AppInfo) -> &str {
 }
 
 impl LearnedAppMetadata {
-    pub(crate) fn from_patch(app: &AppInfo, patch: AppHydrationPatch) -> Option<Self> {
+    pub(crate) fn from_patch(
+        app: &AppInfo,
+        patch: AppHydrationPatch,
+        fingerprint: Option<String>,
+    ) -> Option<Self> {
         Self {
             target: target(app).into(),
+            volume_id: app.volume_id.clone(),
+            fingerprint,
             description: patch.description,
             version: patch.version,
             publisher: patch.publisher,
@@ -33,12 +42,17 @@ impl LearnedAppMetadata {
     }
 
     pub(crate) fn carry(app: &AppInfo, earlier: &AppInfo, learned: Option<&Self>) -> Option<Self> {
-        if earlier.path != app.path || target(earlier) != target(app) {
+        if earlier.path != app.path
+            || target(earlier) != target(app)
+            || earlier.volume_id != app.volume_id
+        {
             return None;
         }
         let learned = learned.filter(|value| value.matches(earlier));
         let mut previous = Self {
             target: target(app).into(),
+            volume_id: app.volume_id.clone(),
+            fingerprint: learned.and_then(|value| value.fingerprint.clone()),
             description: earlier.description.clone(),
             version: earlier.version.clone(),
             publisher: earlier.publisher.clone(),
@@ -49,11 +63,21 @@ impl LearnedAppMetadata {
         if let Some(learned) = learned {
             fill_fields(&mut previous, learned);
         }
-        previous.for_source(app)
+        let previous = previous.for_source(app)?;
+        previous.valid_fingerprint(app).then_some(previous)
+    }
+
+    fn valid_fingerprint(&self, app: &AppInfo) -> bool {
+        verified_target_fingerprint(app)
+            .is_none_or(|current| self.fingerprint.as_ref() == Some(&current))
+    }
+
+    pub(crate) fn has_verified_fingerprint(&self) -> bool {
+        self.fingerprint.is_some()
     }
 
     pub(super) fn matches(&self, app: &AppInfo) -> bool {
-        self.target == target(app)
+        self.target == target(app) && self.volume_id == app.volume_id
     }
 
     fn for_source(mut self, app: &AppInfo) -> Option<Self> {
@@ -79,7 +103,14 @@ impl LearnedAppMetadata {
     }
 
     pub(super) fn apply(&self, app: &mut AppInfo) {
-        if !self.matches(app) {
+        let fingerprint = verified_target_fingerprint(app);
+        self.apply_at_fingerprint(app, fingerprint.as_deref());
+    }
+
+    pub(crate) fn apply_at_fingerprint(&self, app: &mut AppInfo, fingerprint: Option<&str>) {
+        if !self.matches(app)
+            || fingerprint.is_some_and(|current| self.fingerprint.as_deref() != Some(current))
+        {
             return;
         }
         for (field, learned) in [

@@ -42,8 +42,13 @@ fn tray_menu_ids_map_to_explicit_actions() {
 #[test]
 fn pinned_actions_use_the_same_resolved_launch_paths() {
     assert_eq!(
-        tray_action("pin-app:path:c:\\editor.exe"),
-        Some(TrayAction::LaunchApp("path:c:\\editor.exe".into()))
+        tray_action(
+            &app_menu_id(PIN_APP_PREFIX, "path:c:\\editor.exe", "|portable:editor").unwrap()
+        ),
+        Some(TrayAction::LaunchApp(
+            "path:c:\\editor.exe".into(),
+            "|portable:editor".into()
+        ))
     );
     assert_eq!(
         tray_action("pin-scenario:custom:work"),
@@ -55,8 +60,18 @@ fn pinned_actions_use_the_same_resolved_launch_paths() {
 #[test]
 fn a_favorite_menu_id_carries_the_catalog_id_it_launches() {
     assert_eq!(
-        tray_action("favorite:path:c:\\tools\\editor.exe"),
-        Some(TrayAction::LaunchApp("path:c:\\tools\\editor.exe".into()))
+        tray_action(
+            &app_menu_id(
+                FAVORITE_PREFIX,
+                "path:c:\\tools\\editor.exe",
+                "11111111|portable:editor"
+            )
+            .unwrap()
+        ),
+        Some(TrayAction::LaunchApp(
+            "path:c:\\tools\\editor.exe".into(),
+            "11111111|portable:editor".into()
+        ))
     );
     assert_eq!(tray_action("favorite:"), None);
     assert_eq!(
@@ -69,6 +84,48 @@ fn a_favorite_menu_id_carries_the_catalog_id_it_launches() {
 }
 
 #[test]
+fn a_legacy_unwitnessed_menu_id_is_ignored() {
+    assert_eq!(tray_action("favorite:path:c:\\tools\\editor.exe"), None);
+    assert_eq!(tray_action("pin-app:path:c:\\tools\\editor.exe"), None);
+}
+
+#[test]
+fn the_actual_menu_id_keeps_old_and_new_witnesses_separate() {
+    let id = "path:F:\\Tools\\工具|\"editor.exe";
+    let old = "11111111|portable:old|工具";
+    let new = "22222222|portable:new|工具";
+    for prefix in [FAVORITE_PREFIX, PIN_APP_PREFIX] {
+        let old_item = app_menu_id(prefix, id, old).unwrap();
+        let new_item = app_menu_id(prefix, id, new).unwrap();
+        assert_ne!(old_item, new_item);
+        assert_eq!(
+            tray_action(&old_item),
+            Some(TrayAction::LaunchApp(id.into(), old.into()))
+        );
+        assert_eq!(
+            tray_action(&new_item),
+            Some(TrayAction::LaunchApp(id.into(), new.into()))
+        );
+    }
+}
+
+#[test]
+fn a_malformed_or_oversized_menu_identity_is_ignored() {
+    assert_eq!(tray_action("favorite:[\"editor\",false]"), None);
+    assert_eq!(tray_action("favorite:[\"editor\",\"\"]"), None);
+    assert_eq!(tray_action("favorite:[\"editor\",\"no delimiter\"]"), None);
+    assert_eq!(
+        tray_action("favorite:[\"editor\",\"|app\",\"extra\"]"),
+        None
+    );
+    let oversize = format!("|{}", "a".repeat(MAX_TRAY_WITNESS_CHARS));
+    assert!(app_menu_id(FAVORITE_PREFIX, "editor", &oversize).is_none());
+    let json = serde_json::to_string(&("editor", oversize)).unwrap();
+    assert_eq!(tray_action(&format!("favorite:{json}")), None);
+    assert!(app_menu_id(PIN_APP_PREFIX, " ", "|app").is_none());
+}
+
+#[test]
 fn a_retired_recent_menu_id_is_ignored() {
     assert_eq!(tray_action("recent:path:c:\\tools\\editor.exe"), None);
 }
@@ -77,6 +134,7 @@ fn favorite(label: &str) -> TrayFavorite {
     TrayFavorite {
         id: label.to_lowercase(),
         label: label.into(),
+        expected_identity: format!("|{}", label.to_lowercase()),
     }
 }
 

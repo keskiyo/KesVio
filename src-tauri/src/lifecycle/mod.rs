@@ -21,8 +21,8 @@ pub(crate) use tray::{
     apply_running as set_tray_running, apply_scan_state as set_tray_scan_state,
     apply_scenarios as set_tray_scenarios, apply_shortcut as set_tray_shortcut, setup_tray,
     take_search_intent as take_tray_search_intent, take_view_intent as take_tray_view_intent,
-    TrayFavorite, TrayPinEntry, TrayPinKind, TrayScenario, TrayView, MAX_SCENARIO_ID_CHARS,
-    MAX_TRAY_FAVORITES, MAX_TRAY_PINS, MAX_TRAY_SCENARIOS,
+    usable_app_identity, TrayFavorite, TrayPinEntry, TrayPinKind, TrayScenario, TrayView,
+    MAX_SCENARIO_ID_CHARS, MAX_TRAY_FAVORITES, MAX_TRAY_PINS, MAX_TRAY_SCENARIOS,
 };
 #[cfg(test)]
 pub(crate) use tray::{

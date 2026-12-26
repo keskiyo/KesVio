@@ -116,6 +116,7 @@ mod tests {
             launch_arguments: None,
             canonical_identity: None,
             preference_identity: None,
+            legacy_preference_identities: Vec::new(),
             visibility_class: Default::default(),
             visibility_score: 0,
             visibility_reasons: Vec::new(),
@@ -146,6 +147,39 @@ mod tests {
                 fixture.name
             );
         }
+    }
+
+    #[test]
+    fn isorun_remains_a_primary_system_application_after_assembly() {
+        let fixtures: Vec<Fixture> = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/catalog_categories.json"
+        ))
+        .expect("category fixtures parse");
+        let fixture = fixtures
+            .iter()
+            .find(|fixture| fixture.original_filename.as_deref() == Some("ISORUN"))
+            .expect("ISORUN regression fixture");
+        let mut app = build(fixture);
+        app.artifact_kind = crate::catalog::artifact::classify(
+            &app,
+            None,
+            &crate::catalog::machine::MachineFacts::empty(),
+        );
+        let apps = crate::catalog::sanitize_pinned(
+            vec![app],
+            &crate::catalog::machine::Registrations::empty(),
+            crate::platform::windows::NameScript::Latin,
+        );
+        assert_eq!(apps.len(), 1);
+        assert_eq!(apps[0].category, AppCategory::System);
+        assert_eq!(
+            apps[0].artifact_kind,
+            crate::catalog::ArtifactKind::Application
+        );
+        assert_eq!(
+            apps[0].visibility_class,
+            crate::catalog::VisibilityClass::Primary
+        );
     }
 
     fn scores_for(json: &str) -> Vec<(AppCategory, i32)> {

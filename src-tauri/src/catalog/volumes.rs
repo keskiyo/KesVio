@@ -31,11 +31,51 @@ pub(crate) fn volume_key(identity: &VolumeIdentity) -> String {
 }
 
 pub(crate) fn folder_letter(folder: &str) -> Option<char> {
-    let mut characters = folder.trim().chars();
+    let folder = folder.trim();
+    let mut characters = folder.strip_prefix(r"\\?\").unwrap_or(folder).chars();
     let letter = characters.next()?;
     (letter.is_ascii_alphabetic() && characters.next() == Some(':')).then_some(letter)
 }
 
+pub(crate) fn path_matches_volume(path: &str, serial: &str) -> bool {
+    if !crate::platform::windows::volumes::is_local_file_path(std::path::Path::new(path)) {
+        return false;
+    }
+    path_matches_volume_with(
+        path,
+        serial,
+        &crate::platform::windows::volumes::mounted_volumes(),
+    )
+}
+
+fn path_matches_volume_with(path: &str, serial: &str, mounted: &[MountedVolume]) -> bool {
+    folder_letter(path).is_some_and(|letter| unique_serial_at_letter(mounted, letter, serial))
+}
+
+pub(crate) fn path_matches_volume_at_letter(path: &str, serial: &str) -> bool {
+    if !crate::platform::windows::volumes::is_local_file_path(std::path::Path::new(path)) {
+        return false;
+    }
+    folder_letter(path).is_some_and(|letter| {
+        let root = format!(r"{letter}:\");
+        crate::platform::windows::volumes::volume_identity(std::path::Path::new(&root))
+            .is_some_and(|identity| volume_key(&identity).eq_ignore_ascii_case(serial))
+    })
+}
+
+pub(crate) fn unique_serial_at_letter(
+    mounted: &[MountedVolume],
+    letter: char,
+    serial: &str,
+) -> bool {
+    let mut matching = mounted
+        .iter()
+        .filter(|volume| volume_key(&volume.identity).eq_ignore_ascii_case(serial));
+    matching
+        .next()
+        .is_some_and(|volume| volume.letter.eq_ignore_ascii_case(&letter))
+        && matching.next().is_none()
+}
 pub(crate) fn resolve_folders(
     included_paths: &[String],
     tracked: &[TrackedVolume],
@@ -54,6 +94,25 @@ pub(crate) fn resolve_folders(
         let here = mounted
             .iter()
             .find(|volume| volume.letter.eq_ignore_ascii_case(&letter));
+        let expected = entry
+            .map(|entry| entry.serial.clone())
+            .or_else(|| here.map(|volume| volume_key(&volume.identity)));
+        if let Some(serial) = expected {
+            let matches: Vec<_> = mounted
+                .iter()
+                .filter(|volume| volume_key(&volume.identity).eq_ignore_ascii_case(&serial))
+                .collect();
+            if let Some(first) = matches.first().filter(|_| matches.len() > 1) {
+                log::warn!("Scan folder {configured} is not remapped: volume {serial} is mounted at {} letters ({})", matches.len(), matches.iter().map(|volume| volume.letter.to_string()).collect::<Vec<_>>().join(", "));
+                folders.push(unresolved(configured));
+                let mut retained = entry
+                    .cloned()
+                    .unwrap_or_else(|| tracked_at(configured, &first.identity, configured));
+                retained.mounted_at = None;
+                next_tracked.push(retained);
+                continue;
+            }
+        }
         match (here, entry) {
             (Some(here), Some(entry)) if same_serial(entry, &here.identity) => {
                 folders.push(resolved(configured, configured, &here.identity));
@@ -168,12 +227,18 @@ fn same_serial(entry: &TrackedVolume, identity: &VolumeIdentity) -> bool {
 }
 
 fn same_folder(left: &str, right: &str) -> bool {
-    left.trim().eq_ignore_ascii_case(right.trim())
+    crate::catalog::scan_settings::folder_key(left)
+        == crate::catalog::scan_settings::folder_key(right)
 }
 
 fn relocated(configured: &str, letter: char) -> String {
-    let mut path = letter.to_ascii_uppercase().to_string();
-    path.extend(configured.trim().chars().skip(1));
+    let configured = configured.trim();
+    let (prefix, rest) = configured
+        .strip_prefix(r"\\?\")
+        .map_or(("", configured), |rest| (r"\\?\", rest));
+    let mut path = prefix.to_owned();
+    path.push(letter.to_ascii_uppercase());
+    path.extend(rest.chars().skip(1));
     path
 }
 
@@ -255,6 +320,54 @@ mod tests {
             Some(r"G:\Apps")
         );
         assert_eq!(resolution.tracked[0].folder, r"F:\Apps");
+    }
+
+    #[test]
+    fn final_bound_path_check_refuses_clone_arriving_after_prior_unique_observation() {
+        let path = r"F:\Tools\editor.exe";
+        let first = mounted('F', 0x1a2b3c4d, "STICK");
+        let clone = mounted('G', 0x1a2b3c4d, "CLONE");
+        assert!(path_matches_volume_with(
+            path,
+            "1a2b3c4d",
+            std::slice::from_ref(&first)
+        ));
+        assert!(!path_matches_volume_with(path, "1a2b3c4d", &[first, clone]));
+        assert!(!path_matches_volume_with(path, "1a2b3c4d", &[]));
+        assert!(!path_matches_volume_with(
+            path,
+            "1a2b3c4d",
+            &[mounted('F', 0x99999999, "FOREIGN")]
+        ));
+    }
+
+    #[test]
+    fn original_letter_with_duplicate_serial_is_ambiguous_until_one_remains() {
+        let configured = paths(&[r"F:\Tools"]);
+        let clones = [
+            mounted('F', 0x1a2b3c4d, "STICK"),
+            mounted('G', 0x1a2b3c4d, "CLONE"),
+        ];
+        let existing = [tracked(r"F:\Tools", "1a2b3c4d")];
+        for previous in [existing.as_slice(), &[]] {
+            let ambiguous = resolve_folders(&configured, previous, &clones);
+            assert_eq!(ambiguous.folders[0].volume, None);
+            assert_eq!(ambiguous.tracked[0].mounted_at, None);
+            assert_eq!(ambiguous.tracked[0].serial, "1a2b3c4d");
+            let recovered = resolve_folders(&configured, &ambiguous.tracked, &clones[1..]);
+            assert_eq!(
+                recovered.tracked[0].mounted_at.as_deref(),
+                Some(r"G:\Tools")
+            );
+        }
+        let foreign_original = [
+            mounted('F', 0x22222222, "FOREIGN"),
+            mounted('G', 0x1a2b3c4d, "STICK"),
+            mounted('H', 0x1a2b3c4d, "CLONE"),
+        ];
+        let ambiguous = resolve_folders(&configured, &existing, &foreign_original);
+        assert_eq!(ambiguous.tracked[0].mounted_at, None);
+        assert_eq!(ambiguous.tracked[0].serial, "1a2b3c4d");
     }
 
     #[test]

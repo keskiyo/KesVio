@@ -20,6 +20,7 @@ pub(super) struct AppCandidate {
     pub(super) publisher_key: String,
     pub(super) parent: Option<String>,
     pub(super) squirrel_package: Option<String>,
+    pub(super) system_tool_alias: Option<&'static str>,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -43,6 +44,7 @@ impl From<AppInfo> for AppCandidate {
             publisher_key: normalized_publisher(app.publisher.as_deref()),
             parent: parent_path(&identity.path),
             squirrel_package: squirrel_package(&app),
+            system_tool_alias: system_tool_alias(&app),
             family,
             identity,
             app,

@@ -13,15 +13,29 @@ use crate::platform::windows::open_trusted_folder;
 use std::path::PathBuf;
 use tauri::Manager;
 
-fn resolve_app_details_target(state: &AppState, id: &str) -> Result<AppDetailsTarget, AppError> {
+fn resolve_app_details_target(
+    state: &AppState,
+    id: &str,
+    expected_identity: Option<&str>,
+) -> Result<AppDetailsTarget, AppError> {
     if !is_valid_catalog_id(id) {
         return Err(AppError::AppDetailsUnavailable);
     }
-    app_details_target_for(state, id).ok_or(AppError::AppDetailsUnavailable)
+    app_details_target_for(state, id)
+        .filter(|target| {
+            let (witness, volume_bound) = target.identity_witness();
+            super::launch::matches_identity_witness(witness, volume_bound, expected_identity)
+        })
+        .ok_or(AppError::AppDetailsUnavailable)
 }
 
-fn resolve_folder_target(state: &AppState, id: &str) -> Result<AppDetailsTarget, AppError> {
-    resolve_app_details_target(state, id).map_err(|_| AppError::OpenFolderUnavailable)
+fn resolve_folder_target(
+    state: &AppState,
+    id: &str,
+    expected_identity: Option<&str>,
+) -> Result<AppDetailsTarget, AppError> {
+    resolve_app_details_target(state, id, expected_identity)
+        .map_err(|_| AppError::OpenFolderUnavailable)
 }
 
 fn validate_details_volume_with(
@@ -36,9 +50,8 @@ fn validate_details_volume_with(
 }
 
 fn validate_details_volume(target: &AppDetailsTarget) -> Result<(), AppError> {
-    validate_details_volume_with(target, |path, volume| {
-        super::launch::validate_target_volume(path, volume).is_ok()
-    })
+    let valid = super::launch::volume_validator();
+    validate_details_volume_with(target, |path, volume| valid(path, volume).is_ok())
 }
 
 async fn load_persisted_details(
@@ -58,9 +71,10 @@ async fn load_persisted_details(
 pub(crate) async fn get_app_details(
     app: tauri::AppHandle,
     id: String,
+    expected_identity: Option<String>,
 ) -> Result<AppDetails, AppError> {
     let state = app.state::<AppState>();
-    let target = resolve_app_details_target(state.inner(), &id)?;
+    let target = resolve_app_details_target(state.inner(), &id, expected_identity.as_deref())?;
     let cache_dir = paths::data_dir(&app).ok();
     let fingerprint = run_blocking("App detail fingerprint", {
         let target = target.clone();
@@ -102,8 +116,13 @@ pub(crate) async fn get_app_details(
 }
 
 #[tauri::command]
-pub(crate) async fn open_app_folder(app: tauri::AppHandle, id: String) -> Result<(), AppError> {
-    let target = resolve_folder_target(&app.state::<AppState>(), &id)?;
+pub(crate) async fn open_app_folder(
+    app: tauri::AppHandle,
+    id: String,
+    expected_identity: Option<String>,
+) -> Result<(), AppError> {
+    let target =
+        resolve_folder_target(&app.state::<AppState>(), &id, expected_identity.as_deref())?;
     run_blocking("Application folder open", move || {
         validate_details_volume(&target).map_err(|_| ())?;
         folder_target(&target)
@@ -118,8 +137,10 @@ pub(crate) async fn open_app_folder(app: tauri::AppHandle, id: String) -> Result
 pub(crate) async fn measure_app_folder(
     app: tauri::AppHandle,
     id: String,
+    expected_identity: Option<String>,
 ) -> Result<FolderSize, AppError> {
-    let target = resolve_folder_target(&app.state::<AppState>(), &id)?;
+    let target =
+        resolve_folder_target(&app.state::<AppState>(), &id, expected_identity.as_deref())?;
     run_blocking("Application folder size", move || {
         validate_details_volume(&target).map_err(|_| AppError::OpenFolderUnavailable)?;
         folder_target(&target)
@@ -138,6 +159,53 @@ mod tests {
     use crate::error::AppError;
 
     #[test]
+    fn details_and_folder_actions_refuse_a_reused_catalog_id_without_current_witness() {
+        let state = AppState::default();
+        let mut app = cached_app("Portable", r"F:\Apps\app.exe");
+        app.id = "portable".into();
+        app.preference_identity = Some("identity:same".into());
+        app.volume_id = Some("87654321".into());
+        remember_catalog(&state, &[app]);
+
+        assert!(matches!(
+            resolve_app_details_target(&state, "portable", Some("12345678|identity:same")),
+            Err(AppError::AppDetailsUnavailable)
+        ));
+        assert!(matches!(
+            resolve_folder_target(&state, "portable", None),
+            Err(AppError::OpenFolderUnavailable)
+        ));
+        assert!(matches!(
+            resolve_folder_target(&state, "portable", Some("12345678|identity:same")),
+            Err(AppError::OpenFolderUnavailable)
+        ));
+        assert!(
+            resolve_app_details_target(&state, "portable", Some("87654321|identity:same")).is_ok()
+        );
+        assert!(resolve_folder_target(&state, "portable", Some("87654321|identity:same")).is_ok());
+    }
+
+    #[test]
+    fn untracked_detail_targets_accept_legacy_calls_but_not_stale_witnesses() {
+        let state = AppState::default();
+        let mut app = cached_app("Editor", r"C:\Apps\app.exe");
+        app.id = "editor".into();
+        app.canonical_identity = Some("target:c".into());
+        remember_catalog(&state, &[app]);
+
+        assert!(resolve_app_details_target(&state, "editor", None).is_ok());
+        assert!(resolve_folder_target(&state, "editor", Some("|target:c")).is_ok());
+        assert!(matches!(
+            resolve_folder_target(&state, "editor", Some("12345678|target:c")),
+            Err(AppError::OpenFolderUnavailable)
+        ));
+        assert!(matches!(
+            resolve_app_details_target(&state, "editor", Some("|editor")),
+            Err(AppError::AppDetailsUnavailable)
+        ));
+    }
+
+    #[test]
     fn resolves_only_known_bounded_ids() {
         let state = AppState::default();
         let mut executable = cached_app("Editor", r"C:\Editor\editor.exe");
@@ -147,17 +215,17 @@ mod tests {
         aumid.launch_kind = LaunchKind::AppUserModelId;
         remember_catalog(&state, &[executable, aumid]);
 
-        assert!(resolve_app_details_target(&state, "editor").is_ok());
+        assert!(resolve_app_details_target(&state, "editor", None).is_ok());
         assert!(matches!(
-            resolve_app_details_target(&state, &"x".repeat(MAX_CATALOG_ID_LENGTH + 1)),
+            resolve_app_details_target(&state, &"x".repeat(MAX_CATALOG_ID_LENGTH + 1), None),
             Err(AppError::AppDetailsUnavailable)
         ));
         assert!(matches!(
-            resolve_app_details_target(&state, "missing"),
+            resolve_app_details_target(&state, "missing", None),
             Err(AppError::AppDetailsUnavailable)
         ));
         assert!(matches!(
-            resolve_folder_target(&state, "missing"),
+            resolve_folder_target(&state, "missing", None),
             Err(AppError::OpenFolderUnavailable)
         ));
     }

@@ -1,7 +1,7 @@
 use super::run_blocking;
 use crate::app_state::{known_catalog_ids, AppState};
+use crate::catalog;
 use crate::catalog::sync::enqueue_hydration;
-use crate::catalog::{self, cache};
 use crate::error::AppError;
 use crate::paths;
 use tauri::Manager;
@@ -9,12 +9,21 @@ use tauri::Manager;
 const MAX_HYDRATION_IDS: usize = 128;
 const MAX_HYDRATION_ID_LENGTH: usize = 512;
 
+fn clear_hydration_cache(directory: &std::path::Path, state: &AppState) -> std::io::Result<()> {
+    let _guard = state.lock_sync();
+    catalog::icon_cache::clear(directory)?;
+    state
+        .hydration_epoch
+        .fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+    Ok(())
+}
+
 #[tauri::command]
 pub(crate) async fn clear_icon_cache(app: tauri::AppHandle) -> Result<(), AppError> {
     let app_data_dir =
         paths::data_dir(&app).map_err(|error| AppError::AppDataDir(error.to_string()))?;
     run_blocking("Icon cache clear", move || {
-        catalog::icon_cache::clear(&app_data_dir)
+        clear_hydration_cache(&app_data_dir, app.state::<AppState>().inner())
     })
     .await?
     .map_err(|error| AppError::ClearIconCache(error.to_string()))
@@ -36,15 +45,11 @@ pub(crate) async fn hydrate_visible_icons(
     }
     let app_data_dir =
         paths::data_dir(&app).map_err(|error| AppError::AppDataDir(error.to_string()))?;
-    let cache_dir = app_data_dir.clone();
-    let Some(document) = run_blocking("Catalog cache read", move || {
-        cache::read_hydration_document(&cache_dir)
-    })
-    .await?
-    else {
-        return Ok(());
-    };
-    enqueue_hydration(app, app_data_dir, document.generation, ids, true);
+    let generation = app
+        .state::<AppState>()
+        .published_generation
+        .load(std::sync::atomic::Ordering::Acquire);
+    enqueue_hydration(app, app_data_dir, generation, ids, true);
     Ok(())
 }
 
@@ -125,5 +130,28 @@ mod tests {
             validate_hydration_ids(&state, vec!["я".repeat(MAX_HYDRATION_ID_LENGTH + 1)]),
             Err(AppError::InvalidHydrationRequest)
         ));
+    }
+    #[test]
+    fn clearing_icons_invalidates_only_hydration_not_published_catalog_generation() {
+        let directory = tempfile::tempdir().unwrap();
+        let state = AppState::default();
+        state
+            .published_generation
+            .store(7, std::sync::atomic::Ordering::Release);
+        catalog::icon_cache::write_icon(directory.path(), "editor", "old", b"icon").unwrap();
+        clear_hydration_cache(directory.path(), &state).unwrap();
+        assert!(!directory.path().join("icons").exists());
+        assert_eq!(
+            state
+                .published_generation
+                .load(std::sync::atomic::Ordering::Acquire),
+            7
+        );
+        assert_eq!(
+            state
+                .hydration_epoch
+                .load(std::sync::atomic::Ordering::Acquire),
+            1
+        );
     }
 }

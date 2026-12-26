@@ -123,9 +123,12 @@ fn walk_start_menu_shortcuts(
                 .icon_location
                 .map(|value| value.to_string_lossy().into_owned());
             app.launch_arguments = details.arguments;
-            if let Some(target) = app.resolved_path.as_deref() {
-                let metadata =
-                    crate::platform::windows::executable_metadata::read(Path::new(target));
+            if let Some(metadata) = app.resolved_path.as_deref().and_then(|target| {
+                read_implicit_metadata(
+                    Path::new(target),
+                    crate::platform::windows::executable_metadata::read,
+                )
+            }) {
                 let internal_name = metadata.internal_name.clone();
                 app.product_name = metadata.product_name;
                 app.original_filename = metadata.original_filename;
@@ -146,6 +149,13 @@ fn walk_start_menu_shortcuts(
     StartMenuWalk { apps, complete }
 }
 
+fn read_implicit_metadata(
+    path: &Path,
+    read: impl FnOnce(&Path) -> crate::platform::windows::executable_metadata::ExecutableMetadata,
+) -> Option<crate::platform::windows::executable_metadata::ExecutableMetadata> {
+    crate::platform::windows::volumes::is_local_file_path(path).then(|| read(path))
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{
@@ -155,6 +165,21 @@ mod tests {
     use super::AppInfo;
     use std::path::{Path, PathBuf};
     use std::time::Duration;
+
+    #[test]
+    fn start_menu_does_not_read_metadata_for_an_implicit_remote_path() {
+        for path in [
+            r"\\server\share\app.exe",
+            r"\\?\UNC\server\share\app.exe",
+            r"\\.\Device",
+            r"bin\app.exe",
+        ] {
+            assert!(super::read_implicit_metadata(Path::new(path), |_| panic!(
+                "unexpected file access"
+            ))
+            .is_none());
+        }
+    }
 
     fn facts() -> machine::MachineFacts {
         machine::MachineFacts::empty()

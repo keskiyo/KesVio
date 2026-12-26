@@ -13,24 +13,24 @@ pub(crate) fn attach_close_risk(apps: &mut [AppInfo]) {
 }
 
 pub(crate) fn close_scope_of(app: &AppInfo) -> Option<String> {
-    let target = close_target_of(app);
-    if target.as_deref().is_some_and(is_steam_client_target) {
+    let target = close_target_of(app)?;
+    if app.source_kind == SourceKind::Portable
+        || app.volume_id.is_some()
+        || is_steam_client_target(&target)
+        || !Path::new(&target).is_absolute()
+        || !(app.source_kind == SourceKind::Msix
+            || ((app.can_uninstall
+                || (app.source_kind == SourceKind::Registry && app.scan_folder.is_none()))
+                && app
+                    .install_location
+                    .as_deref()
+                    .is_some_and(|location| super::dedup::location_holds_target(location, app))))
+    {
         return None;
     }
-    target
-        .as_deref()
-        .and_then(|target| {
-            Path::new(target)
-                .parent()
-                .map(|parent| parent.to_string_lossy().into_owned())
-        })
-        .or_else(|| {
-            app.install_location
-                .as_deref()
-                .map(str::trim)
-                .filter(|location| !location.is_empty())
-                .map(str::to_owned)
-        })
+    Path::new(&target)
+        .parent()
+        .map(|parent| parent.to_string_lossy().into_owned())
 }
 
 fn is_steam_client_target(path: &str) -> bool {
@@ -84,6 +84,11 @@ pub(crate) fn demote_console_applications(apps: &mut [AppInfo]) {
         if path
             .extension()
             .is_some_and(|extension| extension.eq_ignore_ascii_case("exe"))
+            && crate::platform::windows::volumes::is_local_file_path(path)
+            && app
+                .volume_id
+                .as_deref()
+                .is_none_or(|serial| super::volumes::path_matches_volume(target, serial))
             && crate::platform::windows::is_console_subsystem(path)
         {
             app.visibility_class = VisibilityClass::Auxiliary;
@@ -103,6 +108,37 @@ mod tests {
     use super::{attach_close_risk, close_scope_of, demote_console_applications};
     use crate::app_state::cached_app as app;
     use crate::catalog::{LaunchKind, SourceKind, VisibilityClass, VisibilityReason};
+
+    #[test]
+    fn closing_a_portable_executable_never_expands_to_its_siblings() {
+        let mut entry = app("Product A", r"F:\Tools\Editors\editor.exe");
+        entry.source_kind = SourceKind::Portable;
+        entry.scan_folder = Some(r"F:\Tools".into());
+        entry.install_location = Some(r"F:\Tools\Editors".into());
+        assert_eq!(close_scope_of(&entry), None);
+    }
+
+    #[test]
+    fn a_shortcut_without_installation_evidence_does_not_expand_scope() {
+        let mut entry = app("Product A", r"C:\Menu\Product A.lnk");
+        entry.source_kind = SourceKind::StartMenu;
+        entry.launch_kind = LaunchKind::Shortcut;
+        entry.resolved_path = Some(r"D:\Tools\Shared\editor.exe".into());
+        assert_eq!(close_scope_of(&entry), None);
+    }
+
+    #[test]
+    fn shortcut_merged_with_a_fixed_disk_portable_record_stays_exact() {
+        let mut entry = app("Product A", r"C:\Menu\Product A.lnk");
+        entry.source_kind = SourceKind::StartMenu;
+        entry.launch_kind = LaunchKind::Shortcut;
+        entry.resolved_path = Some(r"D:\Tools\Shared\editor.exe".into());
+        entry.install_location = Some(r"D:\Tools\Shared".into());
+        entry.scan_folder = Some(r"D:\".into());
+        assert_eq!(close_scope_of(&entry), None);
+        entry.can_uninstall = true;
+        assert_eq!(close_scope_of(&entry).as_deref(), Some(r"D:\Tools\Shared"));
+    }
 
     fn minimal_pe(subsystem: u16) -> Vec<u8> {
         let mut buffer = vec![0_u8; 64];
@@ -191,6 +227,23 @@ mod tests {
             .visibility_reasons
             .contains(&VisibilityReason::ConsoleApplication));
         assert_eq!(apps[1].visibility_class, VisibilityClass::Primary);
+    }
+
+    #[test]
+    fn console_metadata_is_not_read_from_an_incompatible_volume() {
+        let dir = tempfile::tempdir().unwrap();
+        let cli = dir.path().join("tool.exe");
+        std::fs::write(&cli, minimal_pe(3)).unwrap();
+        let mut entry = app("Tool", &cli.to_string_lossy());
+        entry.source_kind = SourceKind::Portable;
+        entry.volume_id = Some("invalid-serial".into());
+
+        let mut apps = [entry];
+        demote_console_applications(&mut apps);
+        assert_eq!(apps[0].visibility_class, VisibilityClass::Primary);
+        assert!(!apps[0]
+            .visibility_reasons
+            .contains(&VisibilityReason::ConsoleApplication));
     }
 
     #[test]

@@ -30,6 +30,7 @@ fn sample_app() -> AppInfo {
     app.launch_arguments = Some("--new-window".into());
     app.canonical_identity = Some("identity:microsoft-visual-studio-code".into());
     app.preference_identity = Some("preference:microsoft-visual-studio-code".into());
+    app.legacy_preference_identities = vec!["preference:previous-volume-identity".into()];
     app.visibility_reasons = vec![crate::catalog::VisibilityReason::RegisteredProduct];
     app.target_availability = Some("present".into());
     app.category_reasons = vec!["executable_product_match".into()];

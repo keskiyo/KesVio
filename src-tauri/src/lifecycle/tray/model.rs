@@ -5,6 +5,14 @@ pub(crate) const MAX_TRAY_SCENARIOS: usize = 5;
 pub(crate) const MAX_TRAY_FAVORITES: usize = 5;
 pub(crate) const MAX_TRAY_PINS: usize = 3;
 pub(crate) const MAX_SCENARIO_ID_CHARS: usize = 512;
+pub(super) const MAX_TRAY_WITNESS_CHARS: usize = 2048;
+
+pub(crate) fn usable_app_identity(identity: &str) -> bool {
+    identity.chars().count() <= MAX_TRAY_WITNESS_CHARS
+        && identity
+            .split_once('|')
+            .is_some_and(|(_, value)| !value.is_empty())
+}
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -20,6 +28,7 @@ pub(crate) struct TrayScenario {
 pub(crate) struct TrayFavorite {
     pub(crate) id: String,
     pub(crate) label: String,
+    pub(crate) expected_identity: String,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq)]
@@ -35,6 +44,7 @@ pub(crate) struct TrayPinEntry {
     pub(crate) kind: TrayPinKind,
     pub(crate) id: Option<String>,
     pub(crate) label: String,
+    pub(crate) expected_identity: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]

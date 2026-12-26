@@ -4,7 +4,8 @@ mod launch_waits;
 
 pub(crate) use catalog_memory::{
     app_details_target_for, cached_app_details_for, cached_details_for_catalog, known_catalog_ids,
-    remember_app_details, remember_catalog, remember_volumes, tracked_volumes,
+    remember_app_details, remember_catalog, remember_observed_catalog, remember_volumes,
+    tracked_volumes,
 };
 pub(crate) use launch_waits::LaunchWaitLimiter;
 
@@ -18,6 +19,7 @@ use std::sync::{Arc, Mutex};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct CloseTarget {
+    pub(crate) identity_witness: String,
     pub(crate) volume_id: Option<String>,
     pub(crate) path: String,
     pub(crate) install_root: Option<String>,
@@ -26,6 +28,7 @@ pub(crate) struct CloseTarget {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LaunchTarget {
+    pub(crate) identity_witness: String,
     pub(crate) kind: LaunchKind,
     pub(crate) path: String,
     pub(crate) arguments: Option<String>,
@@ -35,6 +38,8 @@ pub(crate) struct LaunchTarget {
 #[derive(Default)]
 pub(crate) struct AppState {
     pub(crate) catalog_generation: catalog_generation::CatalogGeneration,
+    pub(crate) published_generation: std::sync::atomic::AtomicU64,
+    pub(crate) hydration_epoch: std::sync::atomic::AtomicU64,
     pub(crate) catalog_ids: Mutex<HashSet<String>>,
     pub(crate) published_availability: Mutex<HashMap<String, Option<String>>>,
     pub(crate) launch_targets: Mutex<HashMap<String, LaunchTarget>>,
@@ -45,6 +50,7 @@ pub(crate) struct AppState {
     pub(crate) sync_lock: Mutex<()>,
     pub(crate) scan_coordinator: ScanCoordinator<ScanCommit>,
     pub(crate) hydration_queue: Mutex<catalog::hydration::HydrationQueue>,
+    pub(crate) watcher_generation: std::sync::atomic::AtomicU64,
     pub(crate) change_watcher:
         Mutex<Option<crate::platform::windows::change_watcher::WatcherGuard>>,
     pub(crate) volume_watcher:
@@ -99,6 +105,7 @@ pub(crate) fn cached_app(name: &str, path: &str) -> catalog::AppInfo {
         launch_arguments: None,
         canonical_identity: None,
         preference_identity: None,
+        legacy_preference_identities: Vec::new(),
         visibility_class: Default::default(),
         visibility_score: 0,
         visibility_reasons: Vec::new(),

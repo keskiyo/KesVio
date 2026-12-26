@@ -92,12 +92,13 @@ pub(crate) async fn get_untracked_removable_drives(
         paths::data_dir(&app).map_err(|error| AppError::AppDataDir(error.to_string()))?;
     let tracked = tracked_volumes(app.state::<AppState>().inner());
     super::run_blocking("Removable drives", move || {
-        let settings = scan_settings::read(&directory);
+        let settings = scan_settings::read(&directory)
+            .map_err(|error| AppError::SaveScanSettings(error.to_string()))?;
         let mounted = volumes::mounted_volumes()
             .into_iter()
             .filter(|volume| volumes::is_removable_disk(volume.letter))
             .collect();
-        offers(mounted, &tracked, &settings.included_paths)
+        Ok(offers(mounted, &tracked, &settings.included_paths))
     })
-    .await
+    .await?
 }

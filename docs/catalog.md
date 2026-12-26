@@ -31,15 +31,15 @@
 
 ## Sources and scan modes
 
-Sources are Start Menu shortcuts, uninstall registry entries, Start Apps and packaged applications, Steam libraries, explicitly configured portable folders, optional fixed-drive discovery, and watcher-triggered refreshes. Each source reports health independently; failed or stale sources retain their last valid snapshot where safe.
+Sources are Start Menu shortcuts, uninstall registry entries, Start Apps and packaged applications, installer caches, Steam libraries, explicitly configured portable folders, and optional fixed-drive discovery. Watchers trigger refreshes of these sources rather than forming another source. Each source reports health independently; failed or stale sources retain their last valid snapshot where safe.
 
-`SourceHealth` distinguishes **Up to date**, **Unavailable**, **Incomplete**, **Failed**, **Not scanned**, and **Scanning…**. A successful empty result is up to date, not unavailable. The store keeps the newest diagnostics by `completedAt`, so a late result cannot replace a newer recovery. Manual refresh uses the ordinary coordinator path; scoped retries are reserved for the retry scheduler.
+`SourceHealth` distinguishes **Up to date**, **Unavailable**, **Incomplete**, **Failed**, **Not scanned**, **Unknown**, and **Scanning…**. A successful empty result is up to date, not unavailable. The store keeps the newest diagnostics by `completedAt`, so a late result cannot replace a newer recovery. Manual refresh uses the ordinary coordinator path; scoped retries are reserved for the retry scheduler. Diagnostics retain each source's last known result and the last portable unreachable-folder count until that source is attempted again. A successful unrelated watcher scan neither clears a stale source nor resets/replaces its pending retry. Transient retries remain bounded to 5/20/60 seconds. While a timer is pending, new diagnostics replace its failed-source scope without postponing it; a retry attempt is charged only when the coordinator admits it.
 
 Missing source details and unknown or never-run source states do not establish a healthy catalog. Catalog Health, search recovery, and manual scan feedback describe their status as unavailable; known failures and unreachable folders still take precedence.
 
 Background deltas update the catalog silently. Manual scans use diagnostics from their own result and report a partial refresh when a source needs attention or a folder was unreachable. The notification opens Catalog Health, which owns the source and last-scan detail. The page layout is documented in [UI and workflows](ui-and-workflows.md#catalog-health-and-settings).
 
-For an application on a disconnected volume, icon hydration may reuse its single cached icon by catalog id. Ambiguous or oversized cached entries are ignored. Connected targets continue to require the current source fingerprint.
+For an application on a disconnected volume, icon hydration may reuse its single cached icon scoped by catalog id and volume serial. Ambiguous, legacy unscoped, or oversized entries are ignored for tracked volumes. Offline or mismatched volumes do not supply executable metadata or new icons. Connected targets continue to require the current source fingerprint.
 
 During a portable root walk the progress event reports the number of folders
 visited at most once per second. This is an activity count, not a percentage:
@@ -47,7 +47,15 @@ the total number of folders is not known in advance. The root count advances
 when the root walk finishes or reaches a scan limit. Root completion logs also
 include visited folders, enumerated directories, entries and inspected executables.
 
-Normal startup is cache-first. Background validation and incremental scans keep
+Normal startup is cache-first. If scan settings are malformed, unreadable,
+conflicting, or missing while explicit volume history already exists, cached
+records remain available with unknown scan health rather than projected through
+default settings. Scans, save, reset, watcher restarts and hydration persistence
+require a valid settings snapshot; they do not overwrite unreadable settings or
+erase the last committed catalog. Restore the valid settings file before
+retrying. A new setup without explicit volume history can use defaults.
+
+Background validation and incremental scans keep
 the UI usable while source work runs. Startup, watchers and ordinary refreshes
 scan only explicitly configured portable folders. Fixed-drive discovery is on
 by default and runs during **Force full scan**. It also runs on a startup or
@@ -67,14 +75,34 @@ than being treated as removed from settings; a configured folder whose drive
 letter is not mounted at all — a pulled stick, `F:\` itself or `F:\Apps` while
 `F:` is gone — is not scanned. Its cached applications remain visible as
 unavailable while the tracked volume and folder are still configured. While
-automatic drive coverage is enabled, cached local drive roots that are absent
-from Windows drive discovery and inaccessible are also retained. Root planning
+automatic drive coverage is enabled, cached automatically discovered local drive roots that are absent
+from Windows drive discovery and inaccessible are also retained. Former explicit folder records cannot create automatic drive scope. Root planning
 probes each cached drive once, does not infer drive
 coverage from UNC or relative targets, and never scans an unavailable root. On
 return, that drive follows the normal refresh/force policy. Confirmed missing
 application targets still follow the existing target-availability filter.
-Configured exclusions also remove matching retained applications while their
-root is unavailable, for both ordinary refresh and force scan.
+Configured exclusions also remove matching retained applications and index entries, including during incomplete walks. Changed configured exclusions invalidate the old index; a child name may be remembered without reading its excluded subtree, so a later permitted walk can discover it.
+
+A portable root with directory enumeration, metadata or fingerprint I/O errors
+keeps its previous records and index for the incomplete walk, merging newly
+observed records and excluding paths intentionally removed from scope. It
+does not install an incomplete directory index. Confirmed `NotFound` still
+allows successfully checked missing targets and directories to disappear.
+Provider status is not Fresh for an unreadable root; the existing bounded
+retry handles transient failures. An adopted partial snapshot reports the
+actual count of records it serves. If the same tracked serial moves to another
+drive letter and a scan cannot cover its root completely, unseen prior records
+stay unavailable at their old paths. Observations from the new letter replace
+matching volume-relative targets, and a complete walk removes confirmed absent
+records; the old paths are never restamped as current launch targets.
+
+Steam library discovery is complete only when the library list can be read
+and validated. A failed or truncated list does not remove previously cached
+Steam games: their known libraries also stay excluded from the portable walk
+while discovery is incomplete. A missing list on first install without
+known secondary libraries can still use the main installation; a successful
+list can remove a previously known secondary library. Registry access
+errors are distinct from an absent Steam installation.
 
 The directory index caches the cards a walk built, and an incremental scan
 reuses them for a directory whose timestamp and children are unchanged without
@@ -89,7 +117,7 @@ Each root prepares case-normalized exclusions once. The walk reads the directory
 timestamp from the same metadata used to reject reparse points. It still validates
 each cached child against its parent and checks the directory again at entry.
 Reusing a record traverses the old child list without copying the updated record
-again. The scan limits, candidate rules and cache format are unchanged.
+again. Cached child and executable checks now observe cancellation, the deadline and the shared entry budget; no partial directory fingerprint record is installed after interruption. One blocking native filesystem call can still delay cancellation.
 
 A volume watcher owns one hidden top-level window on its own thread and receives
 the `WM_DEVICECHANGE` volume arrival and removal broadcasts Windows sends to
@@ -100,8 +128,7 @@ letters come from `dbcv_unitmask`. It starts once at startup, lives in
 touch a configured scan folder runs an ordinary refresh through the scan
 coordinator — not a forced walk of the fixed drives — so a pulled stick's
 applications become unavailable within the delta of that scan and become
-available again on return; an arrival also restarts the change watcher so the folder is watched
-again. A letter that touches no configured folder still refreshes when it holds
+available again on return. An arrival also restarts the change watcher against the resolved roots. Windows-removable drive directories no longer receive a persistent directory-watch handle; their arrival/removal and manual scans remain available. This does not establish physical safe-eject behavior or classify every USB SSD that Windows reports as fixed. A letter that touches no configured folder still refreshes when it holds
 a tracked volume (an arrival, identified through `GetVolumeInformationW` at
 event time) or when a tracked volume was last mounted there (a removal);
 anything else changes nothing.
@@ -113,8 +140,7 @@ stage that timed out (`timed_out`) or a configured folder that could not be
 reached (`unreachableFolders` in the diagnostics: a folder that is missing on
 a mounted drive or a UNC share that does not answer, both retained rather
 than dropped) schedules one bounded retry through `catalog/sync/retry.rs`: the
-first 5 seconds later, then 20, then 60, and after those three attempts only a
-manual refresh or a returning volume runs another scan. A retry is a
+first 5 seconds later, then 20, then 60. After those attempts the scheduler stops retrying; ordinary watcher events, manual refreshes or returning volumes can still run scans. A retry is a
 `SyncRequest::Watch` scoped to the failed sources (start-menu, registry-backed
 sources, portable, or every source for Steam), so it never walks the fixed
 drives, and it coalesces through the coordinator like any other request. A
@@ -122,7 +148,11 @@ scan that commits with no transient failure resets the budget; a cancelled
 stage and a hit entry bound are not transient and do not retry; cancelling the
 scan or resetting the catalog cancels the pending retry. The pending attempt
 lives in `AppState.scan_retry` as a guard whose drop stops the timer at once,
-and a superseded attempt (a reset, a cancel, a newer schedule) never fires.
+and a superseded attempt (a reset, a cancel, a newer schedule) never fires. The timer only admits a current
+attempt to the coordinator and releases scan execution to a separate worker;
+generation checks cover planning, timer installation and admission. Cancellation
+invalidates the pending generation and cancels admitted scans before joining the
+detached timer, so it cannot admit a late retry or join itself.
 Retained records stay exactly as the source retention policy leaves them; an
 unreachable share does not delete anything.
 
@@ -134,24 +164,18 @@ of a root through `GetVolumeInformationW` and enumerates the mounted local
 letters (fixed and removable; never CD-ROM, network or unreadable ones).
 `catalog/volumes.rs` keeps one `TrackedVolume { folder, serial, label,
 filesystem, mountedAt }` per configured folder with a drive letter, persisted
-in the catalog cache and mirrored in `AppState` for the watcher, and resolves
-every configured folder before the portable walk:
+in the catalog cache and mirrored in `AppState` for the watcher. `scan-settings.json` also retains authoritative private `volumeBindings` by normalized configured folder. A new explicit folder learns the mounted serial if available and otherwise remains unlearned. Removing it forgets that binding; re-adding explicitly selects anew even without an intervening scan. Existing legacy bindings learn from the prior document, not a foreign replacement. Settings writes and scan commits share their synchronization lock. Cold-cache and backup recovery project away removed or incompatible roots and their index before publication. Force and Reset do not silently select a foreign volume. Every configured folder is resolved before the portable walk:
 
-- the configured letter is mounted → the folder is scanned where it is and its
-  records carry the key (`serial` as eight hex digits) of whatever volume is
-  there now; a folder with no entry learns that volume; a folder whose entry
-  names another serial (a reformat, or a different stick that took the letter)
-  keeps its entry and logs a warning. If the original serial is uniquely mounted
-  at another letter, it follows that volume; otherwise the tracked applications
-  remain unavailable and the new volume is not trusted as the old one;
+- the configured letter has the expected unique serial, or an unbound folder learns the unique serial there → the folder is scanned at that letter and its records carry the volume key (eight hex digits). A folder bound to another serial (a reformat, or a different stick taking the letter) keeps its binding and logs a warning. If the original serial is uniquely mounted at another letter, the scan follows it. Otherwise that configured scope is not scanned, including during fixed-drive discovery, and its tracked applications remain unavailable; the replacement is not trusted as the old volume;
 - the configured letter is not mounted but the tracked serial is mounted at
   exactly one other letter → the folder follows it (`F:\Apps` scans as
   `G:\Apps`), and
   `scanFolder` names the place the record actually is;
 - the same serial at two letters (a clone) is an ambiguity: no remap, a warning
   naming both letters, the folder counts as unmounted;
-- a UNC or relative folder is never a volume, and a letter whose identity
-  cannot be read is scanned without one.
+- a UNC folder is never a tracked volume. Explicit network paths retain their existing policy; a local explicit folder whose identity cannot be read is unavailable for this scan rather than acquiring unverified records.
+
+The scan checks the tracked serial again after walking. If a volume departed or changed, its scanned records and index are discarded before stamping, while the still-configured prior records remain unavailable and unrelated roots survive.
 
 The volume key leaves the letter out of the preference identity: for a record
 that carries `volumeId`, every path the identity hashes that starts with the
@@ -166,11 +190,7 @@ identity-keyed reconciliation already handled. The golden corpora carry no
 volume, so their recorded identities are unchanged.
 
 On the frontend a drive category is keyed `drive:<key>` when the record has a
-volume and `drive:<letter>` otherwise, labelled `Disk <LETTER>` from the current
-letter. `app/store/driveCategories.ts` creates a missing definition, migrates a
-legacy `drive:<letter>` definition to the volume key in place (name, accent and
-order position kept) the first time a record with a volume arrives for that
-letter, and updates a label that still reads `Disk <X>` to the current letter
+volume and `drive:<letter>` otherwise, labelled `Disk <LETTER>` from the current letter (with a numeric suffix if needed to avoid a label collision). `app/store/driveCategories.ts` creates a missing definition, migrates a legacy `drive:<letter>` definition to the volume key in place (name, accent and order position kept) when exactly one observed volume owns that letter, and updates a label still in the generated form to the current letter
 after a remap while leaving a renamed category alone. Not done by design: no
 manual mapping dialog (a reformatted stick is a new category; remove and re-add
 the folder to follow it), Settings still lists the configured path (the
@@ -186,6 +206,8 @@ Start Apps and installer-cache sources. Registry metadata is refreshed for every
 classified watcher scan. An unknown or overflowing notification falls back to
 all routine sources. Sources outside the selected group keep their cached apps
 and health state.
+
+Within a resolver pass, each immutable candidate caches its system-tool alias for equality blocking and pairwise merge evidence. Shortcut-target evidence reuses the candidate's normalized path and launch-mode identity; generic interpreter targets still use the original normalization. Winner scoring remains unchanged and may independently evaluate a Start Apps alias. Merge rules, evidence scores, ordering and repeat-until-stable passes are unchanged.
 
 Deduplication applies auxiliary-tool reasons after merging records for the same
 executable. A merged card therefore cannot remain primary until the next cache
@@ -210,9 +232,7 @@ visibility reasons, and one result:
 | `LOST_AFTER_DISCOVERY` | Source snapshots contain it, but no correlated final card survived. |
 | `NOT_DISCOVERED`       | No source snapshot contains the requested identity.                 |
 
-Debug builds also write `dedup-report.json` in the report directory. Every
-merged group records its winner, launch arguments, candidate score, merge
-evidence, and the winner-selection reason.
+Debug builds also attempt to write `dedup-report.json` in the report directory when at least 30 records reach the resolver. Every merged group records its winner, raw launch arguments, paths, candidate score, merge evidence, and the winner-selection reason. This local developer report is not a redacted user-facing diagnostics export; review its contents before sharing.
 
 A force scan bypasses
 the previous filesystem index and shares the same three-minute cooperative
@@ -224,6 +244,11 @@ stale result may overwrite a newer generation. The rule holds in both
 directions, so a scan hands its records and the generation that produced them
 back as one value: the interface adopts that generation with the records, and
 hydration patches from the same generation cannot be mistaken for stale work.
+The delta lists upserts and removals in ID order. A change in the last
+published target availability can require an upsert even when the catalog
+record is otherwise unchanged. The commit counts it once and restores ID
+order only if it appended such records.
+
 Every successful background commit publishes its delta, including an empty
 delta, so the interface advances to the generation used by subsequent hydration.
 Once an active scan is cancelled, new requests wait for its replacement rather
@@ -238,7 +263,7 @@ larger of that and the document on disk, so a reset cannot hand out a number the
 interface has already seen. The interface applies one predicate to everything
 that carries a generation: an older snapshot, scan result or delta is ignored, a
 snapshot or scan result of the same generation keeps the records already held
-so hydration patches survive it, a newer one replaces the catalog, and a
+so hydration patches survive it. An explicit same-generation get_apps observation can reconcile only availability of an already witnessed volume target. A newer snapshot replaces the catalog (identical rows keep their reference), and a
 hydration patch applies only to the generation currently shown. A refresh that
 answers after a delta already moved the catalog on therefore changes nothing,
 and `isRefreshing` stays set until the last of several overlapping scan calls
@@ -267,6 +292,10 @@ only the resolved executable.
 | Hydration      | Icons/details are lazy, size-limited, trusted-ID-only and processed in bounded batches.                                                                                                                              |
 | Search         | Current view/category only; literal matches rank above corrected, transliterated and fuzzy matches.                                                                                                                  |
 
+Before a legacy catalog reset, missing explicit folder bindings are carried from the most recent trustworthy committed or published tracked-volume evidence into scan settings. An explicit unbound setting is not replaced; conflicting/unreadable evidence stops reset rather than learning the drive currently occupying a letter. Before deleting cache slots, the reset checks both readable generation headers against its trusted document and refuses orphan or mismatching app/source volume witnesses for missing legacy bindings. A serial seen on multiple mounted local volumes is ambiguous even at its original letter; native paths and cached availability must not treat it as verified. Cold-cache observations clear ambiguous mount availability in memory so removal of a clone can trigger recovery without Reset. Watchers are replaced only by the latest restart ticket, using the current stored settings; drive-arrival invitations require a successful current scan and rechecked configured ownership, rather than a stale tracked vector.
+
+Steam library and manifest records are interpreted structurally as KeyValues pairs and objects. A malformed or truncated response, including a manifest with a blank name, is incomplete rather than an authoritative empty source. Deduplication keeps different explicitly tracked volume owners separate; a currently witnessed target takes precedence over an offline record at the same path. Product duplicate ranking also prefers a witnessed available copy over an unavailable sibling. Registry metadata enrichment skips offline tracked records and requires an absolute resolved target within an absolute, normalized install root that is not the drive root; ambiguous uninstall signatures do not enrich the record. Within an admitted dedup group, existing uninstall evidence may be combined, and inherited install locations are checked against the selected file target.
+
 ## Install roots and portable products
 
 The install location is part of the durable preference identity, so a wrong one
@@ -274,8 +303,7 @@ does not merely mislabel a card — it silently rewrites the key that favorites,
 hidden state, category overrides and scenario membership are stored under. Two
 rules keep it honest. Traversal skips any directory unpacked from an Electron
 archive (`*.asar.unpacked`), which is where a vendored helper tree would
-otherwise be catalogued as installed software. And a record adopts an install
-location only when that location actually contains its own launch target, so a
+otherwise be catalogued as installed software. And a record adopts an install location for a file target only when that location actually contains its own launch target, so a
 merge or a registry match cannot attach a nested component's directory to a
 product. Without the second rule, an application that updates itself into a
 versioned folder produced a new identity on every update.
@@ -316,10 +344,7 @@ Tools. The category and the preference identities follow the volume, not the
 letter (see _Removable volumes_ above): the same stick mounted under another
 letter keeps its category, its name and its favorites, and a
 category still called by its default name is relabelled to the new letter. A
-stick that is out loses its records on the refresh the volume watcher runs when
-the letter goes away. Reconciliation removes an absent drive category whose
-name still has the generated **Disk X** form, including its order, collapsed and
-override references, so temporary volumes do not accumulate in preferences. A
+detached stick keeps its still-configured, witnessed records as unavailable unless excluded or superseded by a currently witnessed target. Its category is marked disconnected while all its records are unavailable. Reconciliation removes an absent drive category whose name still has the generated **Disk X** form only when it no longer has corresponding records, including its order, collapsed and override references. A
 drive category the user renamed survives while empty and returns under its own
 name when the stick is plugged back in and scanned.
 
@@ -334,7 +359,7 @@ descendants. A shared folder that names no product — a downloads folder holdin
 one shortcut target beside unrelated programs — anchors nothing, and a companion
 in a subfolder of its own is left to the nested rule and to its own name.
 
-The last rule keeps one row per portable product. Git for Windows stamps thirty
+The last rule collapses redundant rows for portable products. Git for Windows stamps thirty
 helpers with the product name **Git**, and CrystalDiskInfo ships a 32-bit, a 64-bit
 and an ARM build of one program. `catalog/product_duplicates.rs` groups the portable executables that share
 a display name, a publisher and a version — applications only; installers with
@@ -342,9 +367,7 @@ one product name can be two different downloads, a record without a version is
 no evidence of sameness, and one without a publisher joins a group only with
 builds in its own folder whose stems differ from its own by nothing but the
 architecture marker (`EncoderServer.exe` beside `EncoderServer64.exe`) — and
-keeps one of them: a
-target some shortcut or App Paths registration points at is never dropped, then
-a primary record beats an auxiliary one, an executable named after the product
+keeps the highest-ranked member and never drops a target pointed to by a shortcut or App Paths registration (so multiple explicitly referenced members can remain). Witnessed present targets rank ahead of unknown targets, then missing or unmounted targets; among otherwise equal candidates a referenced target wins, then a primary record beats an auxiliary one, an executable named after the product
 (`git.exe`, with any architecture marker in the stem set aside) beats a helper,
 one whose file description is the product name beats one that describes a
 component (`HDSentinel.exe` over `hdsctrl.exe`), the 64-bit build beats an
@@ -359,11 +382,11 @@ group a second sanitize sees. Two versions of one product stay two rows.
 
 Startup is cache-first. Catalog persistence owns the source-aware generation document and keeps its previous known-good copy; the detailed format, migration, backup, and overwrite rules live in [IPC and data](ipc-and-data.md#persisted-stores). Runtime catalog code owns when a cache is reused, when the directory index may be reused, and when records or icons must be hydrated again.
 
-Hydration is lazy, generation-checked, trusted-ID-only, and batched. Visible views request priority work; background scans do not enqueue an unbounded whole-catalog hydration pass. Catalog reset, icon-cache clear, and preference reset remain separate operations.
+Hydration is lazy, generation-checked, trusted-ID-only, and batched. Icon extraction stages bytes without publishing them; a serialized generation and icon-cache epoch check precedes the final write. Reset and explicit icon-cache clear invalidate stale work. The icon IPC reads the last published in-memory generation instead of reparsing the entire cache for every request. Workers reject older generations, release failed ownership, and finish metadata persistence and icon cleanup on a blocking worker within the serialized generation check. Catalog scans and resets refuse to replace a newer persisted schema; a skipped save cannot publish a delta. Visible views request priority work; background scans do not enqueue an unbounded whole-catalog hydration pass. Catalog reset, icon-cache clear, and preference reset remain separate operations.
 
 The cache keeps metadata learned during hydration apart from the scan results.
 It fills missing display fields after classification and comes along on a routine
-rescan while the ID and launch target still match. Source metadata takes priority.
+rescan while the ID, launch target and volume owner still match. A force scan clears the learned-metadata map and requires fresh hydration. For an accessible executable, a verified source fingerprint must also match; a changed file or a legacy entry without a fingerprint is hydrated again. Unavailable volumes can retain witnessed display metadata without reading a replacement target. Source metadata takes priority.
 
 Previously discovered applications on a detached tracked volume remain in the
 catalog with an unavailable indicator. Cache-first startup checks mounted volume

@@ -62,16 +62,12 @@ struct Enumeration {
     windows: Vec<HWND>,
 }
 
-impl Enumeration {
-    fn owns_target(&self, window: HWND) -> bool {
-        if self.targets.contains(&process_of(window)) {
-            return true;
-        }
-        class_name(window) == APPLICATION_FRAME_CLASS
+fn owns_target(window: HWND, targets: &HashSet<u32>) -> bool {
+    targets.contains(&process_of(window))
+        || (class_name(window) == APPLICATION_FRAME_CLASS
             && core_window_processes(window)
                 .iter()
-                .any(|process| self.targets.contains(process))
-    }
+                .any(|process| targets.contains(process)))
 }
 
 unsafe extern "system" fn collect_window(window: HWND, lparam: LPARAM) -> BOOL {
@@ -83,7 +79,7 @@ unsafe extern "system" fn collect_window(window: HWND, lparam: LPARAM) -> BOOL {
     };
     // SAFETY: `window` is supplied by `EnumWindows` and valid for the callback; the call only
     // reads it.
-    if unsafe { IsWindowVisible(window) }.as_bool() && state.owns_target(window) {
+    if unsafe { IsWindowVisible(window) }.as_bool() && owns_target(window, &state.targets) {
         state.windows.push(window);
     }
     BOOL(1)
@@ -110,7 +106,10 @@ pub(super) fn windows_of(targets: HashSet<u32>) -> Vec<HWND> {
     state.windows
 }
 
-pub(super) fn ask_to_close(window: HWND) {
+pub(super) fn ask_to_close(window: HWND, targets: &HashSet<u32>) {
+    if !owns_target(window, targets) {
+        return;
+    }
     // SAFETY: `PostMessageW` copies the message into the target thread's queue and returns
     // immediately; it borrows nothing and the payload is two zero values. A window that closed
     // between enumeration and this call makes the call fail, which is the expected race and is

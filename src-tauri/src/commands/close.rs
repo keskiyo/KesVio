@@ -3,9 +3,12 @@ use crate::app_state::AppState;
 use crate::error::AppError;
 use crate::platform::windows::closer;
 use serde::Serialize;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+#[cfg(test)]
 use std::path::PathBuf;
 use tauri::{Emitter, Manager};
+
+mod protection;
 
 const MAX_CLOSE_BATCH: usize = 32;
 const MAX_CLOSE_REQUEST: usize = 256;
@@ -76,7 +79,11 @@ pub(super) fn progress_sample() -> serde_json::Value {
     .expect("the close progress payload serializes")
 }
 
-fn resolve_close_targets(state: &AppState, ids: Vec<String>) -> Result<CloseRequest, AppError> {
+fn resolve_close_targets(
+    state: &AppState,
+    ids: Vec<String>,
+    expected_identities: Option<&HashMap<String, String>>,
+) -> Result<CloseRequest, AppError> {
     let stored = state
         .close_targets
         .lock()
@@ -96,6 +103,17 @@ fn resolve_close_targets(state: &AppState, ids: Vec<String>) -> Result<CloseRequ
             continue;
         }
         match stored.get(&id) {
+            Some(target)
+                if !super::launch::matches_identity_witness(
+                    &target.identity_witness,
+                    target.volume_id.is_some(),
+                    expected_identities
+                        .and_then(|identities| identities.get(&id))
+                        .map(String::as_str),
+                ) =>
+            {
+                request.unavailable += 1
+            }
             Some(target) if target.blocked => request.blocked += 1,
             Some(target) if request.targets.len() < MAX_CLOSE_BATCH => {
                 request.targets.push(target.clone())
@@ -123,10 +141,7 @@ fn validated_close_targets(
                 unavailable += 1;
                 return None;
             }
-            Some(closer::CloseTarget::new(
-                PathBuf::from(target.path),
-                target.install_root.map(PathBuf::from),
-            ))
+            Some(protection::native_target(&target))
         })
         .collect();
     (targets, unavailable)
@@ -137,17 +152,21 @@ pub(crate) async fn close_apps(
     app: tauri::AppHandle,
     ids: Vec<String>,
     allow_force: Option<bool>,
+    expected_identities: Option<HashMap<String, String>>,
+    protected_launches: Option<HashMap<String, String>>,
 ) -> Result<CloseAppsResponse, AppError> {
     let request = {
         let state = app.state::<AppState>();
-        resolve_close_targets(&state, ids)?
+        let mut request = resolve_close_targets(&state, ids, expected_identities.as_ref())?;
+        protection::protect_launched_targets(&state, &mut request, protected_launches.as_ref())?;
+        request
     };
     let targets = request.targets;
     let emitter = app.clone();
     let outcome = super::run_blocking("Application close", move || {
-        let (targets, unavailable) = validated_close_targets(targets, |path, volume| {
-            super::launch::validate_target_volume(path, volume).is_ok()
-        });
+        let valid = super::launch::volume_validator();
+        let (targets, unavailable) =
+            validated_close_targets(targets, |path, volume| valid(path, volume).is_ok());
         let outcome = closer::close_processes(&targets, allow_force.unwrap_or(false), |stage| {
             let _ = emitter.emit("close://progress", CloseProgressPayload::from(stage));
         });
@@ -197,7 +216,7 @@ mod tests {
         let state = state_with(&["editor", "player"]);
 
         let request =
-            resolve_close_targets(&state, vec!["editor".into(), "player".into()]).unwrap();
+            resolve_close_targets(&state, vec!["editor".into(), "player".into()], None).unwrap();
 
         assert_eq!(
             executables(&request),
@@ -215,8 +234,12 @@ mod tests {
         let state = state_with(&["editor"]);
         let oversized = "x".repeat(MAX_CATALOG_ID_LENGTH + 1);
 
-        let request =
-            resolve_close_targets(&state, vec![oversized, "   ".into(), "missing".into()]).unwrap();
+        let request = resolve_close_targets(
+            &state,
+            vec![oversized, "   ".into(), "missing".into()],
+            None,
+        )
+        .unwrap();
 
         assert!(request.targets.is_empty());
         assert_eq!(request.unavailable, 3);
@@ -228,7 +251,7 @@ mod tests {
         let state = state_with(&["editor"]);
 
         let request =
-            resolve_close_targets(&state, vec!["editor".into(), "editor".into()]).unwrap();
+            resolve_close_targets(&state, vec!["editor".into(), "editor".into()], None).unwrap();
 
         assert_eq!(executables(&request), vec![PathBuf::from(r"C:\editor.exe")]);
         assert_eq!(request.unavailable, 0);
@@ -241,7 +264,7 @@ mod tests {
             .collect::<Vec<_>>();
         let state = state_with(&ids.iter().map(String::as_str).collect::<Vec<_>>());
 
-        let request = resolve_close_targets(&state, ids).unwrap();
+        let request = resolve_close_targets(&state, ids, None).unwrap();
 
         assert_eq!(request.targets.len(), MAX_CLOSE_BATCH);
         assert_eq!(request.unavailable, 3);
@@ -253,7 +276,7 @@ mod tests {
         let mut ids = vec!["editor".to_string()];
         ids.extend((0..MAX_CLOSE_REQUEST * 4).map(|index| format!("missing-{index}")));
 
-        let request = resolve_close_targets(&state, ids).unwrap();
+        let request = resolve_close_targets(&state, ids, None).unwrap();
 
         assert_eq!(executables(&request), vec![PathBuf::from(r"C:\editor.exe")]);
         assert_eq!(request.unavailable, MAX_CLOSE_REQUEST * 4);
@@ -268,7 +291,8 @@ mod tests {
         let state = AppState::default();
         remember_catalog(&state, &[editor, security]);
 
-        let request = resolve_close_targets(&state, vec!["lsass".into(), "editor".into()]).unwrap();
+        let request =
+            resolve_close_targets(&state, vec!["lsass".into(), "editor".into()], None).unwrap();
 
         assert_eq!(request.blocked, 1);
         assert_eq!(request.unavailable, 0);
@@ -279,13 +303,35 @@ mod tests {
     }
 
     #[test]
+    fn does_not_close_a_reused_catalog_id_without_its_current_witness() {
+        let state = AppState::default();
+        let mut app = cached_app("Portable", r"F:\Tools\tool.exe");
+        app.id = "portable".into();
+        app.preference_identity = Some("identity:same".into());
+        app.volume_id = Some("87654321".into());
+        remember_catalog(&state, &[app]);
+        let stale = HashMap::from([("portable".into(), "12345678|identity:same".into())]);
+        let current = HashMap::from([("portable".into(), "87654321|identity:same".into())]);
+
+        let request = resolve_close_targets(&state, vec!["portable".into()], Some(&stale)).unwrap();
+        assert_eq!(request.unavailable, 1);
+        assert!(request.targets.is_empty());
+        let request = resolve_close_targets(&state, vec!["portable".into()], None).unwrap();
+        assert_eq!(request.unavailable, 1);
+        assert!(request.targets.is_empty());
+        let request =
+            resolve_close_targets(&state, vec!["portable".into()], Some(&current)).unwrap();
+        assert_eq!(request.targets.len(), 1);
+    }
+
+    #[test]
     fn a_process_that_would_end_the_desktop_session_is_refused() {
         let mut explorer = cached_app("Проводник", r"C:\Windows\explorer.exe");
         explorer.id = "explorer".into();
         let state = AppState::default();
         remember_catalog(&state, &[explorer]);
 
-        let request = resolve_close_targets(&state, vec!["explorer".into()]).unwrap();
+        let request = resolve_close_targets(&state, vec!["explorer".into()], None).unwrap();
 
         assert_eq!(request.blocked, 1);
         assert!(request.targets.is_empty());
@@ -299,7 +345,8 @@ fn close_targets_keep_volume_identity_and_reject_a_reused_drive() {
     app.id = "portable".into();
     app.volume_id = Some("12345678".into());
     crate::app_state::remember_catalog(&state, &[app]);
-    let request = resolve_close_targets(&state, vec!["portable".into()]).unwrap();
+    let expected = HashMap::from([("portable".into(), "12345678|portable".into())]);
+    let request = resolve_close_targets(&state, vec!["portable".into()], Some(&expected)).unwrap();
     let (targets, unavailable) = validated_close_targets(request.targets, |_, volume| {
         assert_eq!(volume, Some("12345678"));
         false

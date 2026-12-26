@@ -1,4 +1,5 @@
 use super::{sanitize_label, TOOLTIP, TRAY_ID};
+use crate::error::AppError;
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 
@@ -19,35 +20,71 @@ fn text(parts: &TooltipParts) -> String {
     }
 }
 
-pub(super) fn apply(app: &AppHandle, change: impl FnOnce(&mut TooltipParts)) {
-    let Some(state) = app.try_state::<TrayTooltip>() else {
-        return;
-    };
-    {
-        let mut parts = state
+fn update_parts(app: &AppHandle, change: impl FnOnce(&mut TooltipParts)) -> Result<(), String> {
+    let state = app
+        .try_state::<TrayTooltip>()
+        .ok_or_else(|| "Tray tooltip state is unavailable".to_owned())?;
+    let mut parts = state
+        .0
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    change(&mut parts);
+    Ok(())
+}
+
+fn set_on_main(app: &AppHandle) -> Result<(), String> {
+    let tray = app
+        .tray_by_id(TRAY_ID)
+        .ok_or_else(|| "Tray icon is unavailable".to_owned())?;
+    let state = app
+        .try_state::<TrayTooltip>()
+        .ok_or_else(|| "Tray tooltip state is unavailable".to_owned())?;
+    let tooltip = {
+        let parts = state
             .0
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        change(&mut parts);
+        text(&parts)
+    };
+    tray.set_tooltip(Some(&tooltip))
+        .map_err(|error| error.to_string())
+}
+
+pub(super) fn apply(app: &AppHandle, change: impl FnOnce(&mut TooltipParts)) {
+    if let Err(error) = update_parts(app, change) {
+        log::error!("Could not update the tray tooltip: {error}");
+        return;
     }
     let handle = app.clone();
     if let Err(error) = app.run_on_main_thread(move || {
-        if let Some(tray) = handle.tray_by_id(TRAY_ID) {
-            let tooltip = {
-                let state = handle.state::<TrayTooltip>();
-                let parts = state
-                    .0
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
-                text(&parts)
-            };
-            if let Err(error) = tray.set_tooltip(Some(&tooltip)) {
-                log::error!("Could not update the tray tooltip: {error}");
-            }
+        if let Err(error) = set_on_main(&handle) {
+            log::error!("Could not update the tray tooltip: {error}");
         }
     }) {
         log::error!("Could not reach the main thread for the tray tooltip: {error}");
     }
+}
+
+pub(super) async fn apply_confirmed(
+    app: &AppHandle,
+    change: impl FnOnce(&mut TooltipParts),
+) -> Result<(), AppError> {
+    update_parts(app, change).map_err(AppError::Other)?;
+    let (sender, mut receiver) = tauri::async_runtime::channel(1);
+    let handle = app.clone();
+    app.run_on_main_thread(move || {
+        let result = set_on_main(&handle);
+        if let Err(error) = &result {
+            log::error!("Could not update the tray tooltip: {error}");
+        }
+        let _ = sender.try_send(result);
+    })
+    .map_err(|error| error.to_string())?;
+    receiver
+        .recv()
+        .await
+        .ok_or_else(|| AppError::Other("Tray tooltip update interrupted".into()))?
+        .map_err(AppError::Other)
 }
 
 #[cfg(test)]

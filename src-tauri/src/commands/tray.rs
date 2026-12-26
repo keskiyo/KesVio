@@ -1,7 +1,7 @@
 use crate::error::AppError;
 use crate::lifecycle::{
-    TrayFavorite, TrayPinEntry, TrayPinKind, TrayScenario, MAX_SCENARIO_ID_CHARS,
-    MAX_TRAY_FAVORITES, MAX_TRAY_PINS, MAX_TRAY_SCENARIOS,
+    usable_app_identity, TrayFavorite, TrayPinEntry, TrayPinKind, TrayScenario,
+    MAX_SCENARIO_ID_CHARS, MAX_TRAY_FAVORITES, MAX_TRAY_PINS, MAX_TRAY_SCENARIOS,
 };
 use tauri::AppHandle;
 
@@ -23,7 +23,11 @@ fn accepted(entries: Vec<TrayScenario>) -> Vec<TrayScenario> {
 fn accepted_apps(entries: Vec<TrayFavorite>, limit: usize) -> Vec<TrayFavorite> {
     entries
         .into_iter()
-        .filter(|entry| usable_id(&entry.id) && crate::commands::is_valid_catalog_id(&entry.id))
+        .filter(|entry| {
+            usable_id(&entry.id)
+                && crate::commands::is_valid_catalog_id(&entry.id)
+                && usable_app_identity(&entry.expected_identity)
+        })
         .take(limit)
         .collect()
 }
@@ -65,8 +69,7 @@ pub(crate) async fn set_tray_running(
     app: AppHandle,
     label: Option<String>,
 ) -> Result<(), AppError> {
-    crate::lifecycle::set_tray_running(&app, accepted_label(label));
-    Ok(())
+    crate::lifecycle::set_tray_running(&app, accepted_label(label)).await
 }
 
 #[tauri::command]
@@ -85,8 +88,16 @@ fn accepted_pins(entries: Vec<TrayPinEntry>) -> Vec<TrayPinEntry> {
         .filter_map(|mut entry| {
             entry.id = entry.id.filter(|id| {
                 usable_id(id)
-                    && (entry.kind != TrayPinKind::App || crate::commands::is_valid_catalog_id(id))
+                    && (entry.kind != TrayPinKind::App
+                        || (crate::commands::is_valid_catalog_id(id)
+                            && entry
+                                .expected_identity
+                                .as_deref()
+                                .is_some_and(usable_app_identity)))
             });
+            if entry.id.is_none() || entry.kind != TrayPinKind::App {
+                entry.expected_identity = None;
+            }
             if let Some(id) = &entry.id {
                 if !ids.insert((entry.kind, id.clone())) {
                     return None;
@@ -129,6 +140,7 @@ mod tests {
         TrayFavorite {
             id: id.into(),
             label: id.into(),
+            expected_identity: format!("|{id}"),
         }
     }
 
@@ -138,6 +150,7 @@ mod tests {
             kind,
             id: Some(id.into()),
             label: id.into(),
+            expected_identity: Some(format!("|{id}")),
         };
         let entries = accepted_pins(vec![
             pin(TrayPinKind::App, "path:c:\\tools\\editor.exe"),
@@ -149,6 +162,18 @@ mod tests {
         assert!(entries[0].id.is_some());
         assert_eq!(entries[1].id, None);
         assert_eq!(entries[2].id.as_deref(), Some("custom:work"));
+    }
+
+    #[test]
+    fn favorites_drop_malformed_identity_and_pins_disable_missing_witness() {
+        let mut malformed = favorite("editor");
+        malformed.expected_identity = "malformed".into();
+        assert!(accepted_favorites(vec![malformed]).is_empty());
+        let missing: TrayPinEntry =
+            serde_json::from_str(r#"{"kind":"app","id":"editor","label":"Editor"}"#).unwrap();
+        let accepted = accepted_pins(vec![missing]);
+        assert_eq!(accepted[0].id, None);
+        assert_eq!(accepted[0].expected_identity, None);
     }
 
     #[test]

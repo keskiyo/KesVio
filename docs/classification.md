@@ -54,6 +54,10 @@ package or a shell-location shortcut — while a name or text marker at most
 demotes an entry to auxiliary, where it stays reachable. The fixture test in
 `src-tauri/src/catalog/visibility/mod.rs` fails any rejection that cites another reason.
 
+Exact executable evidence also places standalone boot-media utilities such as
+ISORUN in System, even when their display name is localized. A generic ISO or
+USB mention is not sufficient; these records remain primary applications.
+
 ## Windows feature recognition
 
 Windows built-in tools are recognised by their whole name rather than by a
@@ -110,19 +114,13 @@ signals carry records the table has never seen:
 - **What the vendor wrote about itself.** `catalog::classify::vocabulary` holds
   plain purpose words in Russian and English — `media player`, `графический
 редактор`, `terminal emulator` — matched against the description and the
-  ProductName of the binary. Its weight sits between the threshold and a
-  product-name match: a description alone leaves `Other`, but never outranks a
-  named product. Two independent generic matches do.
+  ProductName of the binary. Its weight (22) exceeds the classification threshold (20) but is lower than a named-product match (40): one vocabulary match can classify otherwise unknown software, and two independent generic matches can outweigh a named product.
 - **Where the entry lives.** Start Menu groups and vendor folders (`\Игры\`,
   `\Development\`) score at path weight, the weakest evidence of the three.
 
 `WindowsFeatures` is deliberately excluded from the vocabulary: it is recognised
 by whole values only, so a third-party shortcut described as «Проводник» cannot
-inherit it. Its one substring field is the install path, which carries the two
-machine facts that need no product name: a component living under
-`\Windows\System32`, `\SysWOW64`, `\Windows\Speech` or `\Windows\SystemApps\`, and
-a Store package whose family starts `\WindowsApps\Microsoft.`. A Store package
-from any other publisher is untouched by that rule.
+inherit it. Its one substring field combines the source, resolved-target and install paths. It recognizes components under `\Windows\System32`, `\SysWOW64`, `\Windows\Speech` or `\Windows\SystemApps\`, an explicitly recognized inbox package family, or the Windows shell publisher ID `_cw5n1h2txyewy`. A Microsoft prefix alone is insufficient.
 
 Two kinds of reported metadata are treated as no evidence at all rather than as
 weak evidence, because scoring them is worse than ignoring them:
@@ -147,11 +145,7 @@ suite at once: `Access 2016` and `Publisher 2016` carry no other evidence and
 would otherwise stay unclassified for the same reason as their telemetry and
 language companions.
 
-Records that still match nothing are listed at the bottom of Settings with every
-signal the classifier read, so a machine with unfamiliar software shows what the
-tables are missing rather than a silent pile in `Other`. One action copies the
-whole list — signals, source, artifact, visibility and the recorded reason — as
-plain text, so an unfamiliar machine can be reported without retyping it.
+Visible primary applications still in `Other` are listed at the bottom of Settings with available publisher, product, description, original executable filename and install-location metadata. Copy diagnostics includes that list plus discovery source, launch kind, artifact, visibility and recorded category reasons as plain text; it does not export every internal classifier input (for example machine associations).
 
 The golden evidence includes 60 previously unrecognized records from an
 unfamiliar Windows installation. Machine facts alone resolve 13 of them:

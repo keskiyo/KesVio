@@ -105,4 +105,117 @@ mod tests {
 
         assert!(carry_hydrated_metadata(&[moved, unknown, retargeted], &previous).is_empty());
     }
+
+    #[test]
+    fn new_volume_at_same_path_does_not_inherit_metadata() {
+        let mut old = hydrated("tool", r"F:\Tools\tool.exe");
+        old.volume_id = Some("12345678".into());
+        let mut fresh = cached_app("Tool", r"F:\Tools\tool.exe");
+        fresh.id = "tool".into();
+        fresh.volume_id = Some("87654321".into());
+        let previous = CatalogCache {
+            apps: vec![old],
+            ..CatalogCache::default()
+        };
+        assert!(carry_hydrated_metadata(&[fresh], &previous).is_empty());
+    }
+    #[test]
+    fn regression_replaced_executable_does_not_reuse_old_learned_version() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("Editor.exe");
+        std::fs::write(&file, b"old").unwrap();
+        let path = file.to_string_lossy();
+        let mut fresh = cached_app("Tool", &path);
+        fresh.id = "tool".into();
+        let learned = LearnedAppMetadata::from_patch(
+            &fresh,
+            crate::catalog::hydration::AppHydrationPatch {
+                version: Some("2.0".into()),
+                description: Some("Old editor".into()),
+                ..Default::default()
+            },
+            crate::catalog::hydration::verified_target_fingerprint(&fresh),
+        )
+        .unwrap();
+        let persisted = CatalogCache {
+            apps: vec![fresh.clone()],
+            learned_metadata: [("tool".into(), learned)].into_iter().collect(),
+            ..Default::default()
+        };
+        assert!(persisted.learned_metadata.contains_key("tool"));
+        std::fs::write(&file, b"new longer executable").unwrap();
+        let mut next = carry_for_tool(fresh, &persisted);
+        next.apply_learned_metadata();
+        assert!(next.apps[0].version.is_none());
+        assert!(next.apps[0].description.is_none());
+    }
+    #[test]
+    fn verified_metadata_survives_same_file_restart_and_offline_without_overwriting_source() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("Editor.exe");
+        std::fs::write(&file, b"old").unwrap();
+        let mut app = cached_app("Tool", &file.to_string_lossy());
+        app.id = "tool".into();
+        let fingerprint = crate::catalog::hydration::verified_target_fingerprint(&app)
+            .expect("fixture fingerprint");
+        let learned = LearnedAppMetadata::from_patch(
+            &app,
+            crate::catalog::hydration::AppHydrationPatch {
+                version: Some("2.0".into()),
+                description: Some("Old editor".into()),
+                ..Default::default()
+            },
+            Some(fingerprint),
+        )
+        .unwrap();
+        let persisted = CatalogCache {
+            apps: vec![app.clone()],
+            learned_metadata: [("tool".into(), learned)].into_iter().collect(),
+            ..Default::default()
+        };
+        crate::catalog::cache::write_document(directory.path(), &persisted).unwrap();
+        let restarted = crate::catalog::cache::read_hydration_document(directory.path()).unwrap();
+        let mut same = carry_for_tool(app.clone(), &restarted);
+        same.apply_learned_metadata();
+        assert_eq!(same.apps[0].version.as_deref(), Some("2.0"));
+        let mut newer = app.clone();
+        newer.version = Some("3.0".into());
+        let mut same_source = carry_for_tool(newer, &restarted);
+        same_source.apply_learned_metadata();
+        assert_eq!(same_source.apps[0].version.as_deref(), Some("3.0"));
+        std::fs::write(&file, b"replacement").unwrap();
+        let mut stale = restarted.clone();
+        stale.apply_learned_metadata();
+        assert!(stale.apps[0].version.is_none());
+        app.target_availability = Some("target.unverifiable.unmounted_volume".into());
+        let mut offline = carry_for_tool(app, &restarted);
+        offline.apply_learned_metadata();
+        assert_eq!(offline.apps[0].version.as_deref(), Some("2.0"));
+        assert_eq!(offline.learned_metadata, restarted.learned_metadata);
+    }
+
+    #[test]
+    fn legacy_unwitnessed_metadata_only_survives_unverifiable_file() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("Editor.exe");
+        let mut app = cached_app("Tool", &file.to_string_lossy());
+        app.id = "tool".into();
+        let old_json = serde_json::json!({
+            "target": app.path,
+            "version": "2.0"
+        });
+        let legacy: LearnedAppMetadata = serde_json::from_value(old_json).unwrap();
+        let previous = CatalogCache {
+            apps: vec![app.clone()],
+            learned_metadata: [("tool".into(), legacy)].into_iter().collect(),
+            ..Default::default()
+        };
+        let mut unresolved = carry_for_tool(app.clone(), &previous);
+        unresolved.apply_learned_metadata();
+        assert_eq!(unresolved.apps[0].version.as_deref(), Some("2.0"));
+        std::fs::write(file, b"known new file").unwrap();
+        let mut resolved = carry_for_tool(app, &previous);
+        resolved.apply_learned_metadata();
+        assert!(resolved.apps[0].version.is_none());
+    }
 }

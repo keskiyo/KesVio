@@ -15,7 +15,22 @@ pub(super) fn find_executable(location: &str) -> Option<PathBuf> {
 }
 
 pub(super) fn find_executable_named(location: &str, name: Option<&str>) -> Option<PathBuf> {
+    find_executable_named_if_local(
+        location,
+        name,
+        crate::platform::windows::volumes::is_local_file_path,
+    )
+}
+
+fn find_executable_named_if_local(
+    location: &str,
+    name: Option<&str>,
+    is_local: impl Fn(&Path) -> bool,
+) -> Option<PathBuf> {
     let root = PathBuf::from(location.trim().trim_matches('"'));
+    if !is_local(&root) {
+        return None;
+    }
     if is_launchable(&root) {
         return Some(root);
     }
@@ -61,17 +76,39 @@ pub(crate) fn path_is_within(path: &str, root: &str) -> bool {
     if root.is_empty() {
         return false;
     }
-    let Some(rest) = path.strip_prefix(root) else {
-        return false;
-    };
-    rest.is_empty() || rest.starts_with('\\') || rest.starts_with('/')
+    if let Some(rest) = path.strip_prefix(root) {
+        return rest.is_empty() || rest.starts_with('\\') || rest.starts_with('/');
+    }
+    let separator = |byte: u8| matches!(byte, b'\\' | b'/');
+    path.len() >= root.len()
+        && path
+            .as_bytes()
+            .iter()
+            .zip(root.as_bytes())
+            .all(|(&left, &right)| left == right || (separator(left) && separator(right)))
+        && path
+            .as_bytes()
+            .get(root.len())
+            .is_none_or(|&byte| separator(byte))
 }
 
 pub(super) fn is_launchable(path: &Path) -> bool {
-    path.is_file()
-        && path.extension().is_some_and(|extension| {
-            extension.eq_ignore_ascii_case("exe") || extension.eq_ignore_ascii_case("lnk")
-        })
+    is_launchable_with(
+        path,
+        crate::platform::windows::volumes::is_local_file_path,
+        Path::is_file,
+    )
+}
+
+fn is_launchable_with(
+    path: &Path,
+    is_local: impl Fn(&Path) -> bool,
+    is_file: impl Fn(&Path) -> bool,
+) -> bool {
+    path.extension().is_some_and(|extension| {
+        extension.eq_ignore_ascii_case("exe") || extension.eq_ignore_ascii_case("lnk")
+    }) && is_local(path)
+        && is_file(path)
 }
 
 #[cfg(test)]
@@ -122,5 +159,34 @@ mod tests {
             find_executable_named(&dir.path().to_string_lossy(), Some("Docker Desktop")),
             Some(main)
         );
+    }
+
+    #[test]
+    fn implicit_registry_icon_and_install_root_reject_mapped_drive_before_io() {
+        let path = std::path::Path::new(r"Z:\Share\Editor.exe");
+        assert!(!super::is_launchable_with(
+            path,
+            |_| false,
+            |_| panic!("remote file must not be probed")
+        ));
+        assert!(
+            super::find_executable_named_if_local(r"Z:\Share", Some("Editor"), |_| false).is_none()
+        );
+    }
+
+    #[test]
+    fn windows_path_containment_treats_slashes_equally_without_crossing_boundaries() {
+        assert!(path_is_within(r"F:\Tools\Tool.exe", r"F:/Tools"));
+        assert!(path_is_within(r"F:/Tools/Tool.exe", r"F:\Tools"));
+        assert!(path_is_within(
+            r"\\server\share\Tools\Tool.exe",
+            r"//server/share/Tools"
+        ));
+        assert!(!path_is_within(r"F:\Tools2\Tool.exe", r"F:/Tools"));
+        assert!(!path_is_within(r"G:\Tools\Tool.exe", r"F:/Tools"));
+        assert!(!path_is_within(
+            r"\\server\share2\Tool.exe",
+            r"//server/share"
+        ));
     }
 }

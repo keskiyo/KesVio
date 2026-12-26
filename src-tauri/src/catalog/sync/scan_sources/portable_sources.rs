@@ -1,6 +1,8 @@
 mod offline;
+mod provenance;
 mod roots;
-use offline::retain_offline_apps;
+use offline::{discard_departed_results, retain_offline_apps};
+use provenance::{available_folders, inactive_root_exclusions, previous_for_scan};
 use roots::{roots_for, stamp_scan_folders};
 
 use super::stage_log;
@@ -35,7 +37,7 @@ pub(super) fn scan(
 ) -> PortableSources {
     stage_log::starting("portable");
     steps.mark("portable", "fixed drives");
-    let fixed_roots = settings
+    let mut fixed_roots = settings
         .auto_scan_fixed_drives
         .then(crate::platform::windows::drives::fixed_drive_roots)
         .unwrap_or_default();
@@ -53,30 +55,26 @@ pub(super) fn scan(
     } else {
         crate::platform::windows::volumes::mounted_volumes()
     };
-    let resolution = resolve_folders(&settings.included_paths, &previous.volumes, &mounted);
+    let mut resolution = resolve_folders(&settings.included_paths, &previous.volumes, &mounted);
     let previous_snapshot = previous
         .sources
         .iter()
         .find(|snapshot| snapshot.key.0 == "portable")
         .map(|snapshot| snapshot.apps.as_slice());
     let previous_apps = previous_snapshot.unwrap_or_default();
-    let active_folders = resolution
-        .folders
-        .iter()
-        .filter(|folder| {
-            !resolution.tracked.iter().any(|tracked| {
-                tracked.folder.eq_ignore_ascii_case(&folder.configured)
-                    && tracked.mounted_at.is_none()
-            })
-        })
-        .cloned()
-        .collect::<Vec<_>>();
+    let (active_folders, unverified_paths) = available_folders(
+        &resolution,
+        crate::platform::windows::volumes::is_local_file_path,
+    );
+    let inactive_roots = inactive_root_exclusions(&resolution, &active_folders, &mut fixed_roots);
+    let (scan_previous_apps, previous_index) =
+        previous_for_scan(previous, &active_folders, previous_apps);
     let roots = roots_for(
         &active_folders,
         settings.auto_scan_fixed_drives,
         request,
         fixed_roots,
-        previous_snapshot,
+        previous_snapshot.map(|_| scan_previous_apps.as_ref()),
         |path| path.is_dir(),
     );
     log::info!(
@@ -91,13 +89,8 @@ pub(super) fn scan(
     let mut excluded = catalog::default_portable_exclusions();
     excluded.extend(settings.excluded_paths.iter().map(PathBuf::from));
     excluded.extend(steam_libraries);
-    excluded.extend(
-        resolution
-            .tracked
-            .iter()
-            .filter(|volume| volume.mounted_at.is_none())
-            .map(|volume| PathBuf::from(&volume.folder)),
-    );
+    excluded.extend(unverified_paths.iter().cloned());
+    excluded.extend(inactive_roots);
     let mode = if request == SyncRequest::Force {
         ScanMode::Force
     } else {
@@ -106,8 +99,8 @@ pub(super) fn scan(
     let started_at = Instant::now();
     let mut scan = portable::scan_roots(
         portable::PortableScanInput {
-            previous_apps,
-            previous_index: &previous.filesystem_index,
+            previous_apps: scan_previous_apps.as_ref(),
+            previous_index: previous_index.as_ref(),
             roots: &roots.scanned,
             retained_roots: &roots.retained,
             excluded: &excluded,
@@ -119,6 +112,16 @@ pub(super) fn scan(
         progress,
         is_cancelled,
     );
+    let mounted_after = std::sync::OnceLock::new();
+    let departed = discard_departed_results(&mut scan, &mut resolution.tracked, |path, serial| {
+        crate::catalog::volumes::folder_letter(path).is_some_and(|letter| {
+            crate::catalog::volumes::unique_serial_at_letter(
+                mounted_after.get_or_init(crate::platform::windows::volumes::mounted_volumes),
+                letter,
+                serial,
+            )
+        })
+    });
     stamp_scan_folders(&mut scan.apps, &active_folders);
     retain_offline_apps(
         &mut scan.apps,
@@ -126,12 +129,16 @@ pub(super) fn scan(
         &resolution.tracked,
         &previous.volumes,
         &settings.excluded_paths,
+        &scan.completed_roots,
     );
     let replaced = adopts_results(scan.stop);
     let outcome = SourceOutcome {
         key: "portable",
         stop: scan.stop,
-        answered: true,
+        answered: departed == 0
+            && unverified_paths.is_empty()
+            && roots.unreachable == 0
+            && scan.incomplete_roots == 0,
         replaced,
         records: scan.apps.len(),
         duration: started_at.elapsed(),
@@ -141,7 +148,10 @@ pub(super) fn scan(
         apps: replaced.then_some(scan.apps),
         filesystem_index: replaced.then_some(scan.filesystem_index),
         volumes: replaced.then_some(resolution.tracked),
-        unreachable_folders: roots.unreachable,
+        unreachable_folders: roots
+            .unreachable
+            .saturating_add(departed)
+            .saturating_add(unverified_paths.len()),
         outcome,
     }
 }

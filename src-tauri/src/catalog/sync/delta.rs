@@ -1,6 +1,6 @@
 use crate::catalog::{AppInfo, CatalogAppDto};
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -47,26 +47,28 @@ pub(crate) fn compute_delta(
         .iter()
         .map(|app| (app.id.as_str(), app))
         .collect::<HashMap<_, _>>();
-    let new = current
-        .iter()
-        .map(|app| (app.id.as_str(), app))
-        .collect::<HashMap<_, _>>();
-    let mut upserted = current
-        .iter()
-        .filter(|app| old.get(app.id.as_str()).is_none_or(|old| *old != *app))
-        .cloned()
-        .collect::<Vec<_>>();
+    let mut current_ids = HashSet::with_capacity(current.len().min(previous.len()));
+    let mut upserted = Vec::new();
+    let mut added = 0;
+    for app in current {
+        let id = app.id.as_str();
+        if !previous.is_empty() {
+            current_ids.insert(id);
+        }
+        match old.get(id) {
+            Some(before) if *before == app => continue,
+            None => added += 1,
+            _ => {}
+        }
+        upserted.push(app.clone());
+    }
     let mut removed_ids = previous
         .iter()
-        .filter(|app| !new.contains_key(app.id.as_str()))
+        .filter(|app| !current_ids.contains(app.id.as_str()))
         .map(|app| app.id.clone())
         .collect::<Vec<_>>();
-    upserted.sort_by_cached_key(|app| app.id.clone());
+    upserted.sort_by(|left, right| left.id.cmp(&right.id));
     removed_ids.sort();
-    let added = upserted
-        .iter()
-        .filter(|app| !old.contains_key(app.id.as_str()))
-        .count();
     let updated = upserted.len().saturating_sub(added);
     CatalogDelta {
         generation,
@@ -78,6 +80,31 @@ pub(crate) fn compute_delta(
         },
         removed_ids,
     }
+}
+
+pub(super) fn recovery_delta(
+    generation: u64,
+    previous_ids: &HashSet<String>,
+    current: &[AppInfo],
+) -> CatalogDelta {
+    let mut delta = compute_delta(generation, &[], current);
+    let current_ids = current
+        .iter()
+        .map(|app| app.id.as_str())
+        .collect::<HashSet<_>>();
+    delta.removed_ids = previous_ids
+        .iter()
+        .filter(|id| !current_ids.contains(id.as_str()))
+        .cloned()
+        .collect();
+    delta.removed_ids.sort();
+    delta.summary.added = current
+        .iter()
+        .filter(|app| !previous_ids.contains(&app.id))
+        .count();
+    delta.summary.updated = current.len().saturating_sub(delta.summary.added);
+    delta.summary.removed = delta.removed_ids.len();
+    delta
 }
 
 #[cfg(test)]
@@ -96,7 +123,7 @@ mod tests {
 
         assert_eq!(delta.generation, 4);
         assert_eq!(delta.removed_ids, vec!["removed"]);
-        assert_eq!(delta.upserted.len(), 2);
+        assert_eq!(delta.upserted, vec![new[1].clone(), new[0].clone()]);
         assert_eq!(delta.summary.added, 1);
         assert_eq!(delta.summary.removed, 1);
         assert_eq!(delta.summary.updated, 1);
@@ -125,5 +152,16 @@ mod tests {
         assert!(app.get("launchArguments").is_none());
         assert!(app.get("resolvedPath").is_none());
         assert!(app.get("shortcutIconPath").is_none());
+    }
+
+    #[test]
+    fn recovery_delta_removes_ids_missing_from_stale_backup() {
+        let previous_ids = ["A".to_owned(), "B".to_owned()].into_iter().collect();
+        let current = vec![app("A", "A"), app("C", "C")];
+        let delta = recovery_delta(6, &previous_ids, &current);
+        assert_eq!(delta.removed_ids, vec!["B"]);
+        assert_eq!(delta.upserted, current);
+        assert_eq!(delta.summary.added, 1);
+        assert_eq!(delta.summary.updated, 1);
     }
 }

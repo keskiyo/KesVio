@@ -26,6 +26,9 @@
           "id": "editor",
           "installLocation": "C:\\Program Files\\Code",
           "launchKind": "executable",
+          "legacyPreferenceIdentities": [
+            "preference:previous-volume-identity"
+          ],
           "name": "Visual Studio Code",
           "originalFilename": "Code.exe",
           "path": "C:\\Program Files\\Code\\Code.exe",
@@ -90,6 +93,9 @@
           "id": "editor",
           "installLocation": "C:\\Program Files\\Code",
           "launchKind": "executable",
+          "legacyPreferenceIdentities": [
+            "preference:previous-volume-identity"
+          ],
           "name": "Visual Studio Code",
           "originalFilename": "Code.exe",
           "path": "C:\\Program Files\\Code\\Code.exe",
@@ -166,6 +172,9 @@
           "id": "editor",
           "installLocation": "C:\\Program Files\\Code",
           "launchKind": "executable",
+          "legacyPreferenceIdentities": [
+            "preference:previous-volume-identity"
+          ],
           "name": "Visual Studio Code",
           "originalFilename": "Code.exe",
           "path": "C:\\Program Files\\Code\\Code.exe",
@@ -220,6 +229,9 @@
           "id": "editor",
           "installLocation": "C:\\Program Files\\Code",
           "launchKind": "executable",
+          "legacyPreferenceIdentities": [
+            "preference:previous-volume-identity"
+          ],
           "name": "Visual Studio Code",
           "originalFilename": "Code.exe",
           "path": "C:\\Program Files\\Code\\Code.exe",
@@ -346,6 +358,9 @@
           "id": "editor",
           "installLocation": "C:\\Program Files\\Code",
           "launchKind": "executable",
+          "legacyPreferenceIdentities": [
+            "preference:previous-volume-identity"
+          ],
           "name": "Visual Studio Code",
           "originalFilename": "Code.exe",
           "path": "C:\\Program Files\\Code\\Code.exe",
@@ -417,6 +432,7 @@
     "shortcut://activated": null,
     "tray://force-full-scan": null,
     "tray://launch-app": {
+      "expectedIdentity": "|path:c:\\tools\\editor.exe",
       "id": "path:c:\\tools\\editor.exe"
     },
     "tray://run-scenario": {

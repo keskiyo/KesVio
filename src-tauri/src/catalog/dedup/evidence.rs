@@ -10,7 +10,6 @@ use super::signals::{
     same_folder_helper_variant, same_package_family, shared, shortcut_same_family,
     shortcut_targets_executable,
 };
-use super::target::system_tool_alias;
 
 use super::merge::ResolvedApp;
 
@@ -50,6 +49,24 @@ pub(super) struct EvidenceSummary {
 }
 
 pub(super) fn should_merge(existing: &ResolvedApp, candidate: &AppCandidate) -> bool {
+    if existing.candidates.iter().any(|left| {
+        let left_volume = left.app.volume_id.as_deref();
+        let right_volume = candidate.app.volume_id.as_deref();
+        match (left_volume, right_volume) {
+            (Some(left), Some(right)) => !left.eq_ignore_ascii_case(right),
+            (Some(_), None) => {
+                left.app.target_availability.as_deref()
+                    == Some("target.unverifiable.unmounted_volume")
+            }
+            (None, Some(_)) => {
+                candidate.app.target_availability.as_deref()
+                    == Some("target.unverifiable.unmounted_volume")
+            }
+            (None, None) => false,
+        }
+    }) {
+        return false;
+    }
     if existing
         .candidates
         .iter()
@@ -145,11 +162,10 @@ fn collect_evidence(
     {
         add(EvidenceReason::SameLaunchTarget, 100);
     }
-    if shortcut_targets_executable(&left.app, &right.app) {
+    if shortcut_targets_executable(left, right) {
         add(EvidenceReason::ShortcutTargetsExecutable, 100);
     }
-    if let (Some(left_alias), Some(right_alias)) =
-        (system_tool_alias(&left.app), system_tool_alias(&right.app))
+    if let (Some(left_alias), Some(right_alias)) = (left.system_tool_alias, right.system_tool_alias)
     {
         if left_alias == right_alias {
             add(EvidenceReason::SameSystemToolAlias, 90);

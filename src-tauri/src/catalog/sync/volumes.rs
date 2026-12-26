@@ -3,12 +3,11 @@ use super::watcher::restart_change_watcher;
 use crate::app_state::{tracked_volumes, AppState};
 use crate::catalog::scan_settings::{self, ScanSettings};
 use crate::catalog::sync::SyncRequest;
-use crate::catalog::volumes::{folder_letter, volume_key, TrackedVolume};
+use crate::catalog::volumes::{folder_letter, unique_serial_at_letter, volume_key, TrackedVolume};
 use crate::paths;
 use crate::platform::windows::volume_watcher::{self, VolumeChange};
-use crate::platform::windows::volumes::VolumeIdentity;
+use crate::platform::windows::volumes::{mounted_volumes, MountedVolume, VolumeIdentity};
 use serde::Serialize;
-use std::path::Path;
 use std::sync::Arc;
 use tauri::{Emitter, Manager};
 
@@ -55,53 +54,149 @@ fn follow_volume_change(app: &tauri::AppHandle, change: VolumeChange) {
     let Ok(app_data_dir) = paths::data_dir(app) else {
         return;
     };
-    let settings = scan_settings::read(&app_data_dir);
-    let tracked = tracked_volumes(app.state::<AppState>().inner());
-    let identity_of = |letter: char| {
-        crate::platform::windows::volumes::volume_identity(Path::new(&format!(r"{letter}:\")))
+    let Ok(settings) = scan_settings::read(&app_data_dir) else {
+        return;
     };
-    let relevant = concerns_catalog(&settings, &tracked, &change, identity_of);
-    if !relevant {
+    let tracked = tracked_volumes(app.state::<AppState>().inner());
+    let mounted = mounted_volumes();
+    let identity_of = |letter: char| {
+        mounted
+            .iter()
+            .find(|volume| volume.letter.eq_ignore_ascii_case(&letter))
+            .map(|volume| volume.identity.clone())
+    };
+    let recovered =
+        matches!(change, VolumeChange::Removed(_)) && has_recovered_volume(&tracked, &mounted);
+    if !recovered && !concerns_catalog(&settings, &tracked, &change, identity_of) {
         return;
     }
     log::info!("Volume change {change:?} touches a scan folder: refreshing the catalog");
-    if matches!(change, VolumeChange::Arrived(_)) {
-        restart_change_watcher(app.clone(), &settings);
+    restart_change_watcher(app.clone());
+    let arrived = arrived_tracked_volumes(&tracked, &change, &mounted);
+    let result = run_coordinated_scan(app, SyncRequest::Refresh, !arrived.is_empty());
+    if arrived.is_empty() {
+        return;
     }
-    let arrived = arrived_tracked_volumes(&tracked, &change, identity_of);
-    let _ = run_coordinated_scan(app, SyncRequest::Refresh, false);
-    if !arrived.is_empty() {
+    let Ok(Some(commit)) = result else {
+        return;
+    };
+    let mounted = mounted_volumes();
+    let state = app.state::<AppState>();
+    let (confirmed, settings, generation, ticket) = {
+        let _sync = state.lock_sync();
+        let Ok(settings) = scan_settings::read_stored(&app_data_dir) else {
+            return;
+        };
+        let Ok(current) = state.tracked_volumes.lock() else {
+            return;
+        };
+        let generation = state
+            .published_generation
+            .load(std::sync::atomic::Ordering::Acquire);
+        let ticket = state
+            .watcher_generation
+            .load(std::sync::atomic::Ordering::Acquire);
+        let confirmed = confirmed_arrivals(
+            &arrived,
+            &current,
+            &change,
+            &mounted,
+            &settings,
+            generation,
+            commit.generation,
+        );
+        (confirmed, settings, generation, ticket)
+    };
+    if !confirmed.is_empty()
+        && scan_settings::read_stored(&app_data_dir).is_ok_and(|latest| latest == settings)
+        && state
+            .published_generation
+            .load(std::sync::atomic::Ordering::Acquire)
+            == generation
+        && state
+            .watcher_generation
+            .load(std::sync::atomic::Ordering::Acquire)
+            == ticket
+    {
         let _ = app.emit(
             VOLUMES_ARRIVED_EVENT,
             VolumesArrivedPayload {
-                volume_ids: arrived,
+                volume_ids: confirmed,
             },
         );
     }
 }
 
+pub(super) fn has_recovered_volume(tracked: &[TrackedVolume], mounted: &[MountedVolume]) -> bool {
+    tracked.iter().any(|entry| {
+        entry.mounted_at.is_none()
+            && mounted
+                .iter()
+                .any(|volume| unique_serial_at_letter(mounted, volume.letter, &entry.serial))
+    })
+}
+
 fn arrived_tracked_volumes(
     tracked: &[TrackedVolume],
     change: &VolumeChange,
-    identity_of: impl Fn(char) -> Option<VolumeIdentity>,
+    mounted: &[MountedVolume],
 ) -> Vec<String> {
     let VolumeChange::Arrived(letters) = change else {
         return Vec::new();
     };
     let mut arrived: Vec<String> = Vec::new();
     for letter in letters {
-        let Some(identity) = identity_of(*letter) else {
+        let Some(volume) = mounted
+            .iter()
+            .find(|volume| volume.letter.eq_ignore_ascii_case(letter))
+        else {
             continue;
         };
-        let key = volume_key(&identity);
+        let key = volume_key(&volume.identity);
         let is_tracked = tracked
             .iter()
             .any(|entry| entry.serial.eq_ignore_ascii_case(&key));
-        if is_tracked && !arrived.iter().any(|known| known.eq_ignore_ascii_case(&key)) {
+        if is_tracked && unique_serial_at_letter(mounted, *letter, &key) && !arrived.contains(&key)
+        {
             arrived.push(key);
         }
     }
     arrived
+}
+
+fn confirmed_arrivals(
+    initial: &[String],
+    tracked: &[TrackedVolume],
+    change: &VolumeChange,
+    mounted: &[MountedVolume],
+    settings: &scan_settings::StoredScanSettings,
+    published_generation: u64,
+    scan_generation: u64,
+) -> Vec<String> {
+    if published_generation < scan_generation {
+        return Vec::new();
+    }
+    let mut current = crate::catalog::cache::CatalogCache {
+        volumes: tracked.to_vec(),
+        ..Default::default()
+    };
+    super::folder_scope::project_cache(&mut current, settings);
+    current.volumes.retain(|entry| {
+        entry
+            .mounted_at
+            .as_deref()
+            .and_then(folder_letter)
+            .is_some_and(|letter| {
+                change
+                    .letters()
+                    .iter()
+                    .any(|arrived| arrived.eq_ignore_ascii_case(&letter))
+            })
+    });
+    arrived_tracked_volumes(&current.volumes, change, mounted)
+        .into_iter()
+        .filter(|serial| initial.contains(serial))
+        .collect()
 }
 
 fn concerns_catalog(
@@ -226,29 +321,81 @@ mod tests {
         assert!(reads.get() >= 2);
     }
 
+    fn mounted(letter: char, serial: u32) -> MountedVolume {
+        MountedVolume {
+            letter,
+            identity: identity(serial),
+        }
+    }
+
+    #[test]
+    fn final_arrival_rejects_removed_rebound_and_uncommitted_roots() {
+        let captured = [tracked(r"F:\Tools", "1a2b3c4d", Some(r"G:\Tools"))];
+        let proposed = vec!["1a2b3c4d".to_string()];
+        let change = VolumeChange::Arrived(vec!['G']);
+        let current = [mounted('G', 0x1a2b3c4d)];
+        let mut stored = scan_settings::StoredScanSettings::default();
+        assert!(
+            confirmed_arrivals(&proposed, &captured, &change, &current, &stored, 7, 7).is_empty()
+        );
+        stored.settings = settings(&[r"F:\Tools"]);
+        stored
+            .volume_bindings
+            .insert(r"f:\tools".into(), Some("22222222".into()));
+        assert!(
+            confirmed_arrivals(&proposed, &captured, &change, &current, &stored, 7, 7).is_empty()
+        );
+        stored
+            .volume_bindings
+            .insert(r"f:\tools".into(), Some("1a2b3c4d".into()));
+        assert!(
+            confirmed_arrivals(&proposed, &captured, &change, &current, &stored, 6, 7).is_empty()
+        );
+        assert_eq!(
+            confirmed_arrivals(&proposed, &captured, &change, &current, &stored, 7, 7),
+            proposed
+        );
+        let offline = [tracked(r"F:\Tools", "1a2b3c4d", None)];
+        assert!(
+            confirmed_arrivals(&proposed, &offline, &change, &current, &stored, 8, 7).is_empty()
+        );
+    }
+
+    #[test]
+    fn duplicate_serial_arrival_does_not_trigger_scenario() {
+        let entries = [tracked(r"F:\Tools", "1a2b3c4d", None)];
+        let clones = [mounted('G', 0x1a2b3c4d), mounted('H', 0x1a2b3c4d)];
+        assert!(
+            arrived_tracked_volumes(&entries, &VolumeChange::Arrived(vec!['G', 'H']), &clones)
+                .is_empty()
+        );
+        assert!(
+            arrived_tracked_volumes(&entries, &VolumeChange::Arrived(vec!['G']), &clones)
+                .is_empty()
+        );
+        assert!(!has_recovered_volume(&entries, &clones));
+        assert!(has_recovered_volume(&entries, &clones[..1]));
+        assert!(!has_recovered_volume(&entries, &[]));
+    }
+
     #[test]
     fn only_tracked_volumes_that_arrived_are_announced_once_each() {
         let entries = [tracked(r"F:\", "1a2b3c4d", None)];
-        let identity_of = |letter: char| match letter {
-            'G' | 'H' => Some(identity(0x1a2b3c4d)),
-            'K' => Some(identity(0x99999999)),
-            _ => None,
-        };
-
+        let current = [mounted('G', 0x1a2b3c4d), mounted('K', 0x99999999)];
         assert_eq!(
             arrived_tracked_volumes(
                 &entries,
-                &VolumeChange::Arrived(vec!['G', 'H', 'K', 'Z']),
-                identity_of
+                &VolumeChange::Arrived(vec!['G', 'g', 'K', 'Z']),
+                &current
             ),
             vec!["1a2b3c4d".to_string()]
         );
         assert!(
-            arrived_tracked_volumes(&entries, &VolumeChange::Removed(vec!['G']), identity_of)
+            arrived_tracked_volumes(&entries, &VolumeChange::Removed(vec!['G']), &current)
                 .is_empty()
         );
         assert!(
-            arrived_tracked_volumes(&[], &VolumeChange::Arrived(vec!['G']), identity_of).is_empty()
+            arrived_tracked_volumes(&[], &VolumeChange::Arrived(vec!['G']), &current).is_empty()
         );
     }
 

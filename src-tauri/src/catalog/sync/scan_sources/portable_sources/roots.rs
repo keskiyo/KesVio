@@ -27,7 +27,9 @@ pub(super) fn roots_for(
         let path = PathBuf::from(&folder.path);
         if is_directory(&path) {
             scanned.push(path);
-            if !folder.configured.eq_ignore_ascii_case(&folder.path) {
+            if crate::catalog::scan_settings::folder_key(&folder.configured)
+                != crate::catalog::scan_settings::folder_key(&folder.path)
+            {
                 unmounted.extend(drive_root(&folder.configured).filter(|root| !is_directory(root)));
             }
         } else if let Some(root) = drive_root(&folder.path).filter(|root| !is_directory(root)) {
@@ -40,6 +42,7 @@ pub(super) fn roots_for(
     if auto_scan_fixed_drives {
         let mut previous_roots = previous_apps
             .iter()
+            .filter(|app| app.scan_folder.is_none() && app.volume_id.is_none())
             .filter_map(|app| drive_root(&app.path))
             .collect();
         minimize_roots(&mut previous_roots);
@@ -77,6 +80,13 @@ pub(super) fn scan_folder_of<'a>(
 pub(super) fn stamp_scan_folders(apps: &mut [AppInfo], folders: &[ResolvedFolder]) {
     for app in apps {
         let folder = scan_folder_of(&app.path, folders);
+        if app.volume_id.as_deref().is_some_and(|serial| {
+            !folder
+                .and_then(|folder| folder.volume.as_deref())
+                .is_some_and(|current| current.eq_ignore_ascii_case(serial))
+        }) {
+            continue;
+        }
         app.scan_folder = folder.map(|folder| folder.path.trim().to_owned());
         app.volume_id = folder.and_then(|folder| folder.volume.clone());
     }
@@ -91,7 +101,8 @@ fn walks_fixed_drives(request: SyncRequest, has_previous_snapshot: bool) -> bool
 }
 
 fn same_root(left: &Path, right: &Path) -> bool {
-    left.as_os_str().eq_ignore_ascii_case(right.as_os_str())
+    crate::catalog::scan_settings::folder_key(&left.to_string_lossy())
+        == crate::catalog::scan_settings::folder_key(&right.to_string_lossy())
 }
 
 fn drive_root(path: &str) -> Option<PathBuf> {

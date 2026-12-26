@@ -5,14 +5,29 @@ pub(in crate::catalog) fn icon_source_candidates(app: &AppInfo) -> Vec<String> {
     let mut candidates: Vec<String> = Vec::new();
     let mut push = |value: Option<&String>| {
         if let Some(path) = value {
-            if Path::new(path).is_file() && !candidates.contains(path) {
+            if super::source_allowed(app, path)
+                && Path::new(path).is_file()
+                && !candidates.contains(path)
+            {
                 candidates.push(path.clone());
             }
         }
     };
     push(app.shortcut_icon_path.as_ref());
     push(app.resolved_path.as_ref());
-    if app.launch_kind != LaunchKind::AppUserModelId && !candidates.contains(&app.path) {
+    let unsafe_shortcut = app.launch_kind == LaunchKind::Shortcut
+        && [
+            app.resolved_path.as_deref(),
+            app.shortcut_icon_path.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|path| !super::source_allowed(app, path));
+    if app.launch_kind != LaunchKind::AppUserModelId
+        && !unsafe_shortcut
+        && super::source_allowed(app, &app.path)
+        && !candidates.contains(&app.path)
+    {
         candidates.push(app.path.clone());
     }
     candidates
@@ -50,6 +65,7 @@ mod tests {
             launch_arguments: None,
             canonical_identity: None,
             preference_identity: None,
+            legacy_preference_identities: Vec::new(),
             visibility_class: Default::default(),
             visibility_score: 0,
             visibility_reasons: Vec::new(),

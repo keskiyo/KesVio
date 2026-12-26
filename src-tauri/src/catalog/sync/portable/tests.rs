@@ -55,6 +55,7 @@ fn app(id: &str, path: &str) -> AppInfo {
         launch_arguments: None,
         canonical_identity: None,
         preference_identity: None,
+        legacy_preference_identities: Vec::new(),
         visibility_class: VisibilityClass::Primary,
         visibility_score: 20,
         visibility_reasons: Vec::new(),
@@ -109,7 +110,7 @@ fn incomplete_root_keeps_previous_apps_and_overlays_new_results() {
     ];
     let scanned = vec![app("same", r"D:\Apps\New.exe")];
 
-    let merged = merge_root_apps(&previous, scanned, root, false);
+    let merged = merge_root_apps(&previous, scanned, root, &[], false);
 
     assert_eq!(
         merged.iter().map(|app| app.id.as_str()).collect::<Vec<_>>(),
@@ -126,14 +127,14 @@ fn completed_root_replaces_stale_apps() {
     let root = Path::new(r"D:\Apps");
     let previous = vec![app("stale", r"D:\Apps\Stale.exe")];
 
-    assert!(merge_root_apps(&previous, Vec::new(), root, true).is_empty());
+    assert!(merge_root_apps(&previous, Vec::new(), root, &[], true).is_empty());
 }
 
 #[test]
 fn removed_scan_root_does_not_keep_previous_apps() {
     let previous = vec![app("removed-root", r"E:\Portable\Tool.exe")];
 
-    assert!(merge_root_apps(&previous, Vec::new(), Path::new(r"D:\Apps"), false,).is_empty());
+    assert!(merge_root_apps(&previous, Vec::new(), Path::new(r"D:\Apps"), &[], false,).is_empty());
 }
 
 #[test]
@@ -151,7 +152,7 @@ fn incomplete_root_keeps_previous_index_records() {
         )]),
     };
 
-    let merged = merge_root_index(&previous, FilesystemIndex::default(), root, false);
+    let merged = merge_root_index(&previous, FilesystemIndex::default(), root, &[], false);
 
     assert!(merged.directories.contains_key(r"d:\apps\kept"));
 }
@@ -310,4 +311,85 @@ fn shares_the_remaining_time_with_unvisited_roots() {
         root_duration(Duration::from_secs(91), 2),
         Duration::from_millis(45_500)
     );
+}
+
+#[test]
+fn partial_scan_never_restores_newly_excluded_apps() {
+    let root = tempfile::tempdir().unwrap();
+    let excluded = root.path().join("Private");
+    let previous = vec![
+        app("private", &excluded.join("Private.exe").to_string_lossy()),
+        app("public", &root.path().join("Public.exe").to_string_lossy()),
+    ];
+    let result = scan_roots(
+        PortableScanInput {
+            previous_apps: &previous,
+            previous_index: &FilesystemIndex::default(),
+            roots: &[root.path().to_path_buf()],
+            retained_roots: &[],
+            excluded: &[excluded],
+            mode: ScanMode::Force,
+            max_duration: Duration::ZERO,
+            verify_fingerprints: true,
+            steps: &StepTracker::default(),
+        },
+        &|_| {},
+        &|| false,
+    );
+    assert_eq!(
+        result
+            .apps
+            .iter()
+            .map(|app| app.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["public"]
+    );
+}
+
+#[test]
+fn a_metadata_error_does_not_drop_the_previous_portable_root() {
+    let root = PathBuf::from("D:\\TestRoot\\invalid\0name");
+    let previous = vec![app("kept", &root.join("Editor.exe").to_string_lossy())];
+    let result = scan_roots(
+        PortableScanInput {
+            previous_apps: &previous,
+            previous_index: &FilesystemIndex::default(),
+            roots: &[root],
+            retained_roots: &[],
+            excluded: &[],
+            mode: ScanMode::Force,
+            max_duration: Duration::from_secs(10),
+            verify_fingerprints: true,
+            steps: &StepTracker::default(),
+        },
+        &|_| {},
+        &|| false,
+    );
+    assert_eq!(result.apps, previous);
+    assert_eq!(result.incomplete_roots, 1);
+    assert!(result.stop.is_none());
+}
+
+#[test]
+fn a_definitely_deleted_root_does_not_restore_stale_records() {
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path().join("Deleted");
+    let previous = vec![app("gone", &root.join("Editor.exe").to_string_lossy())];
+    let result = scan_roots(
+        PortableScanInput {
+            previous_apps: &previous,
+            previous_index: &FilesystemIndex::default(),
+            roots: &[root],
+            retained_roots: &[],
+            excluded: &[],
+            mode: ScanMode::Force,
+            max_duration: Duration::from_secs(10),
+            verify_fingerprints: true,
+            steps: &StepTracker::default(),
+        },
+        &|_| {},
+        &|| false,
+    );
+    assert!(result.apps.is_empty());
+    assert_eq!(result.incomplete_roots, 0);
 }

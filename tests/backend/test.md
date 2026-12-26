@@ -9,23 +9,23 @@ modules they exercise in `#[cfg(test)]` blocks so they can validate private and
 Offline-volume retention and reconnect tests live in `catalog/volumes.rs` and
 `catalog/sync/scan_sources/portable_sources/`. Removable-drive offer filtering
 is covered in `commands/drive_offer.rs`.
-Command tests cover volume identity checks before close and details operations.
+Command tests cover volume identity checks before close and details operations. `catalog/sync/folder_scope.rs` tests configuration-authoritative volume projection; `catalog/scan/settings.rs` covers remove/re-add persistence and unknown-field preservation. `catalog/sync/scan_sources/portable_sources/`, `catalog/sync/portable/` and `catalog/scan/incremental/` cover departing-volume invalidation, explicit offline root removal, timeout exclusions and re-enabled subtrees. Hydration queue tests cover generation rollback, failed ownership and late enqueue; hydration icon and metadata tests cover volume-scoped cached data. The cache suite checks that newer-schema protection reports no saved generation.
 
-- Rust: colocated `#[cfg(test)]` modules; `cargo test --manifest-path
+- Rust: colocated `#[cfg(test)]` modules; `cargo test --locked --manifest-path
 src-tauri/Cargo.toml` is the count, and the script at the end prints the
   per-module numbers when they are wanted. Two developer-only tests are ignored
-  in the normal run: `catalog/golden/timings.rs` prints stage medians instead of
+  in the normal run: `catalog/golden/timings.rs` prints stage p50/p95 over 11 samples instead of
   asserting a threshold, and `platform/windows/execution/launcher/elevation.rs`
   queries the live shell for a manual elevation-capability check.
   Removing the uninstall feature deleted
   `platform/windows/uninstall/`, `commands/uninstall.rs` and
   `app_state/uninstall.rs` along with their cases, and left one invariant behind
-  that is now guarded on purpose: `can_uninstall` is the evidence that an entry
-  is a registered product, worth 35 points in `visibility/mod.rs`, so
+  that is now guarded on purpose: `can_uninstall` is registration evidence,
+  worth 35 points for a registry-sourced entry in `visibility/mod.rs`, so
   `sync/document.rs` proves it survives a cache round trip with its score intact
   and `storage/cache/` proves the cumulative cache migrations preserve supported
-  documents through schema 12 while dropping the legacy stored command
-  without touching the flag. The schema 12 coverage also checks cache identity
+  documents through schema 13 while dropping the legacy stored command
+  without touching the flag. The current cache coverage also checks identity
   stability when metadata arrives after a scan. Storage selection lives in
   `paths/`. Layout tests exercise exclusive access, cold starts, recovery
   and protection against incompatible data. Profile tests verify test workspace
@@ -128,28 +128,27 @@ src-tauri/Cargo.toml` is the count, and the script at the end prints the
   a fixed `0.0.0-sample` version so a release bump never leaves the fixture
   stale. The same fixture records `errorCodes` from `AppError` itself, which is
   what the frontend holds `APP_ERROR_CODES` against.
-- Frontend: **1035 Vitest tests** in **133 files**; it is documented here only to
-  distinguish the two suites.
+- Frontend: the separate Vitest suite; run `npm test` for its current count.
 - Two fixture corpora carry the catalog rules rather than the test bodies:
-  **250 records** in `catalog_categories.json` and **30** in
-  `catalog_visibility.json`. Both include negative guards, so a rule that starts
+  `catalog_categories.json` and `catalog_visibility.json`. Both include negative guards, so a rule that starts
   matching too much fails a named case instead of silently widening. Two guards
   earned their keep the day they were written. The Realtek digital-output record
   rejected a rule that read a bare vendor name as evidence, and the Windows SDK
   record — a Start Apps entry whose target resolves to `explorer.exe` — rejected
   a rule that would have believed a name over the evidence behind it.
-- Backend tests must be deterministic. Filesystem/cache tests use
-  `tempfile::tempdir()` and never inspect real user directories, registry data,
-  network state, or installed applications.
+- Filesystem/cache fixture tests use `tempfile::tempdir()` rather than real
+  user catalogs. Windows platform smoke tests also query read-only OS state,
+  including known-folder paths, volume identities and running process images;
+  volume-watcher tests send synthetic Windows messages to their own test window.
 
 ## Run
 
 ```powershell
-cargo test --manifest-path src-tauri/Cargo.toml
+cargo test --locked --manifest-path src-tauri/Cargo.toml
 ```
 
 ```powershell
-cargo test --manifest-path src-tauri/Cargo.toml catalog::dedup::tests
+cargo test --locked --manifest-path src-tauri/Cargo.toml catalog::dedup::tests
 ```
 
 The second form runs one module's tests. Add `--no-fail-fast` to report every
@@ -193,7 +192,7 @@ letter is learned, a tracked volume mounted at one other letter is followed
 there, the same serial at two letters is an ambiguity that is not remapped, a
 reformatted or foreign volume at the letter gets its own key while the tracked
 entry is kept, an absent volume leaves the folder unmounted, a letter whose
-identity cannot be read is scanned without a volume, UNC and relative folders
+identity cannot be read yields an unresolved folder (the higher-level scan excludes unverified local roots), UNC and relative folders
 are never volumes, an entry for a folder that left the settings is dropped,
 and folders and letters match regardless of case; the roots tests add that a
 followed folder is walked at its new letter while the old letter's records
@@ -237,6 +236,7 @@ corpus entry can pin down on its own.
 - [`catalog/artifact/documentation.rs`](../../src-tauri/src/catalog/artifact/documentation.rs)
 - [`catalog/artifact/installer.rs`](../../src-tauri/src/catalog/artifact/installer.rs)
 - [`catalog/classify/mod.rs`](../../src-tauri/src/catalog/classify/mod.rs)
+- [`catalog/classify/recovery/tests.rs`](../../src-tauri/src/catalog/classify/recovery/tests.rs)
 - [`catalog/classify/signals.rs`](../../src-tauri/src/catalog/classify/signals.rs)
 - [`catalog/classify/tables.rs`](../../src-tauri/src/catalog/classify/tables.rs)
 - [`catalog/close.rs`](../../src-tauri/src/catalog/close.rs)
@@ -281,19 +281,27 @@ corpus entry can pin down on its own.
 - [`catalog/start_menu.rs`](../../src-tauri/src/catalog/start_menu.rs)
 - [`catalog/storage/cache/mod.rs`](../../src-tauri/src/catalog/storage/cache/mod.rs) and [`cache/migrations.rs`](../../src-tauri/src/catalog/storage/cache/migrations.rs)
 - [`catalog/storage/icon_cache.rs`](../../src-tauri/src/catalog/storage/icon_cache.rs)
+- [`catalog/sync/assemble.rs`](../../src-tauri/src/catalog/sync/assemble.rs)
+- [`catalog/sync/carry_over.rs`](../../src-tauri/src/catalog/sync/carry_over.rs)
+- [`catalog/sync/commit.rs`](../../src-tauri/src/catalog/sync/commit.rs)
 - [`catalog/sync/delta.rs`](../../src-tauri/src/catalog/sync/delta.rs)
 - [`catalog/sync/document.rs`](../../src-tauri/src/catalog/sync/document.rs)
+- [`catalog/sync/folder_scope.rs`](../../src-tauri/src/catalog/sync/folder_scope.rs)
 - [`catalog/sync/health.rs`](../../src-tauri/src/catalog/sync/health.rs)
 - [`catalog/sync/hydration.rs`](../../src-tauri/src/catalog/sync/hydration.rs)
+- [`catalog/sync/hydration/tests.rs`](../../src-tauri/src/catalog/sync/hydration/tests.rs)
+- [`catalog/sync/identity_migration.rs`](../../src-tauri/src/catalog/sync/identity_migration.rs)
 - [`catalog/sync/mod.rs`](../../src-tauri/src/catalog/sync/mod.rs)
 - [`catalog/sync/portable/tests.rs`](../../src-tauri/src/catalog/sync/portable/tests.rs)
 - [`catalog/sync/scan.rs`](../../src-tauri/src/catalog/sync/scan.rs)
 - [`catalog/sync/scan/publication_tests.rs`](../../src-tauri/src/catalog/sync/scan/publication_tests.rs)
 - [`catalog/sync/scan_control.rs`](../../src-tauri/src/catalog/sync/scan_control.rs)
 - [`catalog/sync/scan_guard.rs`](../../src-tauri/src/catalog/sync/scan_guard.rs)
+- [`catalog/sync/scan_sources/portable_sources/provenance.rs`](../../src-tauri/src/catalog/sync/scan_sources/portable_sources/provenance.rs)
 - [`catalog/sync/scan_sources/portable_sources/roots/tests.rs`](../../src-tauri/src/catalog/sync/scan_sources/portable_sources/roots/tests.rs)
 - [`catalog/sync/scan_sources/portable_sources/tests.rs`](../../src-tauri/src/catalog/sync/scan_sources/portable_sources/tests.rs)
 - [`catalog/sync/scan_sources/selection.rs`](../../src-tauri/src/catalog/sync/scan_sources/selection.rs)
+- [`catalog/sync/scan_sources/steam_sources.rs`](../../src-tauri/src/catalog/sync/scan_sources/steam_sources.rs)
 - [`catalog/sync/scan_steps/cadence.rs`](../../src-tauri/src/catalog/sync/scan_steps/cadence.rs)
 - [`catalog/sync/scan_steps/tests.rs`](../../src-tauri/src/catalog/sync/scan_steps/tests.rs)
 - [`catalog/sync/retry.rs`](../../src-tauri/src/catalog/sync/retry.rs)
@@ -331,6 +339,7 @@ the mounted-volume enumeration.
 - [`platform/windows/backdrop.rs`](../../src-tauri/src/platform/windows/backdrop.rs)
 - [`platform/windows/change_watcher.rs`](../../src-tauri/src/platform/windows/change_watcher.rs)
 - [`platform/windows/drives.rs`](../../src-tauri/src/platform/windows/drives.rs)
+- [`platform/windows/execution/closer/capture.rs`](../../src-tauri/src/platform/windows/execution/closer/capture.rs)
 - [`platform/windows/execution/closer/finish.rs`](../../src-tauri/src/platform/windows/execution/closer/finish.rs)
 - [`platform/windows/execution/closer/graceful.rs`](../../src-tauri/src/platform/windows/execution/closer/graceful.rs)
 - [`platform/windows/execution/closer/frames.rs`](../../src-tauri/src/platform/windows/execution/closer/frames.rs)
@@ -343,6 +352,7 @@ the mounted-volume enumeration.
 - [`platform/windows/execution/launcher/elevation.rs`](../../src-tauri/src/platform/windows/execution/launcher/elevation.rs)
 - [`platform/windows/execution/launcher/mod.rs`](../../src-tauri/src/platform/windows/execution/launcher/mod.rs)
 - [`platform/windows/execution/launcher/shell.rs`](../../src-tauri/src/platform/windows/execution/launcher/shell.rs)
+- [`platform/windows/execution/launcher/tests.rs`](../../src-tauri/src/platform/windows/execution/launcher/tests.rs)
 - [`platform/windows/execution/pe.rs`](../../src-tauri/src/platform/windows/execution/pe.rs)
 - [`platform/windows/execution/protected.rs`](../../src-tauri/src/platform/windows/execution/protected.rs)
 - [`platform/windows/execution/signature.rs`](../../src-tauri/src/platform/windows/execution/signature.rs)
@@ -388,9 +398,11 @@ is required, and storage preparation precedes opening the catalog.
 - [`commands/backup.rs`](../../src-tauri/src/commands/backup.rs)
 - [`commands/catalog.rs`](../../src-tauri/src/commands/catalog.rs)
 - [`commands/close.rs`](../../src-tauri/src/commands/close.rs)
+    - [`commands/close/protection.rs`](../../src-tauri/src/commands/close/protection.rs)
 - [`commands/contract.rs`](../../src-tauri/src/commands/contract.rs)
 - [`commands/details.rs`](../../src-tauri/src/commands/details.rs)
 - [`commands/diagnostics.rs`](../../src-tauri/src/commands/diagnostics.rs)
+- [`commands/drive_offer.rs`](../../src-tauri/src/commands/drive_offer.rs)
 - [`commands/icons.rs`](../../src-tauri/src/commands/icons.rs)
 - [`commands/launch/feedback.rs`](../../src-tauri/src/commands/launch/feedback.rs) covers unconfirmed input idle and launch request correlation.
 - [`commands/launch.rs`](../../src-tauri/src/commands/launch.rs)
@@ -412,12 +424,14 @@ is required, and storage preparation precedes opening the catalog.
 - [`lifecycle/mod.rs`](../../src-tauri/src/lifecycle/mod.rs)
 - [`lifecycle/presentation.rs`](../../src-tauri/src/lifecycle/presentation.rs)
 - [`lifecycle/quiet_start.rs`](../../src-tauri/src/lifecycle/quiet_start.rs)
+- [`lifecycle/startup.rs`](../../src-tauri/src/lifecycle/startup.rs)
 - [`lifecycle/state.rs`](../../src-tauri/src/lifecycle/state.rs)
 - [`lifecycle/state/tests.rs`](../../src-tauri/src/lifecycle/state/tests.rs)
 - [`lifecycle/tray/menu/tests.rs`](../../src-tauri/src/lifecycle/tray/menu/tests.rs)
 - [`lifecycle/tray/model.rs`](../../src-tauri/src/lifecycle/tray/model.rs)
 - [`lifecycle/tray/search.rs`](../../src-tauri/src/lifecycle/tray/search.rs)
 - [`lifecycle/tray/tooltip.rs`](../../src-tauri/src/lifecycle/tray/tooltip.rs)
+- [`lifecycle/tray/view.rs`](../../src-tauri/src/lifecycle/tray/view.rs)
 - [`lifecycle/window_state/mod.rs`](../../src-tauri/src/lifecycle/window_state/mod.rs), [`window_state/geometry.rs`](../../src-tauri/src/lifecycle/window_state/geometry.rs) and [`window_state/store.rs`](../../src-tauri/src/lifecycle/window_state/store.rs)
 - [`lifecycle/window_state/tests.rs`](../../src-tauri/src/lifecycle/window_state/tests.rs), [`window_state/store/tests.rs`](../../src-tauri/src/lifecycle/window_state/store/tests.rs) and [`window_state/writer/tests.rs`](../../src-tauri/src/lifecycle/window_state/writer/tests.rs)
 - [`paths/adopt.rs`](../../src-tauri/src/paths/adopt.rs)
@@ -425,9 +439,9 @@ is required, and storage preparation precedes opening the catalog.
 - [`paths/migration/interruption.rs`](../../src-tauri/src/paths/migration/interruption.rs)
 - [`paths/layout/tests.rs`](../../src-tauri/src/paths/layout/tests.rs)
 - [`paths/layout/isolation.rs`](../../src-tauri/src/paths/layout/isolation.rs)
+- [`paths/validation.rs`](../../src-tauri/src/paths/validation.rs)
 - [`paths/tests.rs`](../../src-tauri/src/paths/tests.rs)
 - [`commands/browser_cache.rs`](../../src-tauri/src/commands/browser_cache.rs)
-- [`paths/layout/tests.rs`](../../src-tauri/src/paths/layout/tests.rs)
 - [`paths/profile.rs`](../../src-tauri/src/paths/profile.rs)
 
 ## Refreshing this map
@@ -447,5 +461,5 @@ $files | ForEach-Object {
 "Tests: $(($files | ForEach-Object { (Select-String -Path $_.FullName -Pattern '^\s*#\[test\]').Count } | Measure-Object -Sum).Sum)"
 ```
 
-Use `cargo test --manifest-path src-tauri/Cargo.toml` as the execution source
+Use `cargo test --locked --manifest-path src-tauri/Cargo.toml` as the execution source
 of truth. Run `npm test` separately for the frontend suite.

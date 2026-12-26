@@ -13,6 +13,8 @@ pub(super) struct PortableScanResult {
     pub(super) apps: Vec<AppInfo>,
     pub(super) filesystem_index: FilesystemIndex,
     pub(super) stop: Option<StageStop>,
+    pub(super) incomplete_roots: usize,
+    pub(super) completed_roots: Vec<PathBuf>,
 }
 
 pub(super) struct PortableScanInput<'a> {
@@ -45,6 +47,8 @@ pub(super) fn scan_roots(
         .collect::<BTreeMap<_, _>>();
     let mut filesystem_index = FilesystemIndex::default();
     let mut stop = None;
+    let mut incomplete_roots = 0;
+    let mut completed_roots = Vec::new();
     progress(ScanProgress {
         stage: "Portable applications".into(),
         location: None,
@@ -65,7 +69,7 @@ pub(super) fn scan_roots(
         let remaining = input.max_duration.saturating_sub(started_at.elapsed());
         let root_duration = root_duration(remaining, input.roots.len() - index);
         log::info!(
-            "Portable root {}/{} entering {} with {}s",
+            "Portable root {}/{} entering \"{}\" with {}s",
             index + 1,
             input.roots.len(),
             root.display(),
@@ -111,17 +115,28 @@ pub(super) fn scan_roots(
             Some(ScanLimit::Depth) | None => None,
         };
         let cancelled = is_cancelled();
-        let complete_root = root_stop.is_none() && !cancelled;
+        let has_io_errors = scanned.statistics.io_errors > 0;
+        incomplete_roots += usize::from(has_io_errors);
+        if has_io_errors {
+            log::warn!(
+                "Portable root scan incomplete: {} read errors, preserving previous records",
+                scanned.statistics.io_errors
+            );
+        }
+        let complete_root = root_stop.is_none() && !cancelled && !has_io_errors;
+        if complete_root {
+            completed_roots.push(root.clone());
+        }
         match scanned.limit_reached {
             Some(limit) => log::warn!(
-                "Portable root {} stopped on {} after {}ms with {} applications",
+                "Portable root \"{}\" stopped on {} after {}ms with {} applications",
                 root.display(),
                 limit.message(),
                 root_at.elapsed().as_millis(),
                 scanned.apps.len()
             ),
             None => log::info!(
-                "Portable root {} finished in {}ms with {} applications",
+                "Portable root \"{}\" finished in {}ms with {} applications",
                 root.display(),
                 root_at.elapsed().as_millis(),
                 scanned.apps.len()
@@ -130,11 +145,24 @@ pub(super) fn scan_roots(
         if stop.is_none() {
             stop = cancelled.then_some(StageStop::Cancelled).or(root_stop);
         }
-        for app in merge_root_apps(input.previous_apps, scanned.apps, root, complete_root) {
+        for app in merge_root_apps(
+            input.previous_apps,
+            scanned.apps,
+            root,
+            input.excluded,
+            complete_root,
+        ) {
             apps.insert(app.id.clone(), app);
         }
         filesystem_index.directories.extend(
-            merge_root_index(input.previous_index, scanned.index, root, complete_root).directories,
+            merge_root_index(
+                input.previous_index,
+                scanned.index,
+                root,
+                input.excluded,
+                complete_root,
+            )
+            .directories,
         );
         progress(ScanProgress {
             stage: scanned.limit_reached.map_or_else(
@@ -153,6 +181,8 @@ pub(super) fn scan_roots(
         apps: apps.into_values().collect(),
         filesystem_index,
         stop,
+        incomplete_roots,
+        completed_roots,
     }
 }
 
@@ -164,14 +194,14 @@ fn merge_root_apps(
     previous: &[AppInfo],
     scanned: Vec<AppInfo>,
     root: &Path,
+    excluded: &[PathBuf],
     complete: bool,
 ) -> Vec<AppInfo> {
     let mut apps = BTreeMap::new();
     if !complete {
-        for app in previous
-            .iter()
-            .filter(|app| path_is_within_root(&app.path, root))
-        {
+        for app in previous.iter().filter(|app| {
+            path_is_within_root(&app.path, root) && !path_is_within_any_root(&app.path, excluded)
+        }) {
             apps.insert(app.id.clone(), app.clone());
         }
     }
@@ -185,15 +215,14 @@ fn merge_root_index(
     previous: &FilesystemIndex,
     scanned: FilesystemIndex,
     root: &Path,
+    excluded: &[PathBuf],
     complete: bool,
 ) -> FilesystemIndex {
     let mut directories = BTreeMap::new();
     if !complete {
-        for (path, record) in previous
-            .directories
-            .iter()
-            .filter(|(path, _)| path_is_within_root(path, root))
-        {
+        for (path, record) in previous.directories.iter().filter(|(path, _)| {
+            path_is_within_root(path, root) && !path_is_within_any_root(path, excluded)
+        }) {
             directories.insert(path.clone(), record.clone());
         }
     }

@@ -101,7 +101,9 @@ impl AppError {
             Self::Coalesced { what: _what } => "The scan could not be completed. Try again.",
             Self::ScanCancelled => "Application scan cancelled.",
             Self::ScanFailed => "The application scan stopped unexpectedly. Try again.",
-            Self::SaveScanSettings(_source) => "Could not save scan settings. Try again.",
+            Self::SaveScanSettings(_source) => {
+                "Could not read or save scan settings. Check the settings file and try again."
+            }
             Self::SaveWindowSettings(_source) => "Could not save the window setting. Try again.",
             Self::InvalidGlobalShortcut => {
                 "Use a letter, number or function key with Win, Ctrl or Alt."

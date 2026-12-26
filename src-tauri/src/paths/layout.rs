@@ -33,6 +33,24 @@ pub(super) fn prepare(
     isolated: bool,
     automatic: bool,
 ) -> io::Result<File> {
+    prepare_with_confirmation(
+        root,
+        legacy,
+        roaming,
+        isolated,
+        automatic,
+        storage_prompt::keep_current,
+    )
+}
+
+fn prepare_with_confirmation(
+    root: &Path,
+    legacy: &Path,
+    roaming: &Path,
+    isolated: bool,
+    automatic: bool,
+    mut keep_current: impl FnMut() -> io::Result<bool>,
+) -> io::Result<File> {
     ensure_dir(root)?;
     let lock = root.join("storage.lock");
     inspect(&lock)?;
@@ -59,12 +77,10 @@ pub(super) fn prepare(
             return Err(ErrorKind::Unsupported.into());
         }
         if !isolated {
-            if !saved.beside.is_empty() && directory(legacy)? {
-                check_changed(&legacy.join("data"), &saved.beside)?;
+            if legacy != root && directory(legacy)? {
+                check_changed(&legacy.join("data"), &saved.beside, &mut keep_current)?;
             }
-            if !saved.roaming.is_empty() {
-                check_changed(roaming, &saved.roaming)?;
-            }
+            check_changed(roaming, &saved.roaming, &mut keep_current)?;
         }
         return Ok(lease);
     }
@@ -124,9 +140,13 @@ pub(super) fn prepare(
     Ok(lease)
 }
 
-fn check_changed(path: &Path, saved: &Inventory) -> io::Result<()> {
+fn check_changed(
+    path: &Path,
+    saved: &Inventory,
+    keep_current: &mut impl FnMut() -> io::Result<bool>,
+) -> io::Result<()> {
     let observed = inventory(path)?;
-    if !observed.is_empty() && &observed != saved && !storage_prompt::keep_current()? {
+    if !observed.is_empty() && &observed != saved && !keep_current()? {
         return Err(ErrorKind::Interrupted.into());
     }
     Ok(())

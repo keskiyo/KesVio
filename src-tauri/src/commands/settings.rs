@@ -64,10 +64,10 @@ fn normalize_scan_settings(
             if !Path::new(&value).is_absolute() {
                 return Err(AppError::ScanPathNotAbsolute(value));
             }
-            if !normalized
-                .iter()
-                .any(|existing| existing.eq_ignore_ascii_case(&value))
-            {
+            if !normalized.iter().any(|existing| {
+                catalog::scan_settings::folder_key(existing)
+                    == catalog::scan_settings::folder_key(&value)
+            }) {
                 normalized.push(value);
             }
         }
@@ -89,12 +89,13 @@ pub(crate) async fn get_system_settings(app: tauri::AppHandle) -> Result<SystemS
     let product = product_name(&app)?;
     let (scan_settings, fixed_drives, startup_entry) =
         run_blocking("System settings read", move || {
-            let scan_settings = catalog::scan_settings::read(&app_data_dir);
+            let scan_settings = catalog::scan_settings::read(&app_data_dir)
+                .map_err(|error| AppError::SaveScanSettings(error.to_string()))?;
             let fixed_drives = drives::fixed_drive_roots();
             let startup_entry = startup_approval::read(&product);
-            (scan_settings, fixed_drives, startup_entry)
+            Ok::<_, AppError>((scan_settings, fixed_drives, startup_entry))
         })
-        .await?;
+        .await??;
     let shortcut = app
         .state::<AppState>()
         .shortcut_status
@@ -150,22 +151,35 @@ pub(crate) async fn set_scan_settings(
 ) -> Result<catalog::scan_settings::ScanSettings, AppError> {
     let app_data_dir =
         paths::data_dir(&app).map_err(|error| AppError::AppDataDir(error.to_string()))?;
-    let settings = normalize_scan_settings(settings, &catalog::scan_settings::read(&app_data_dir))?;
-    let watcher_settings = settings.clone();
     run_blocking("Scan settings update", move || {
-        catalog::scan_settings::write(&app_data_dir, &watcher_settings)
+        let settings = {
+            let state = app.state::<AppState>();
+            let _guard = state.lock_sync();
+            let settings = normalize_scan_settings(
+                settings,
+                &catalog::scan_settings::read(&app_data_dir)
+                    .map_err(|error| AppError::SaveScanSettings(error.to_string()))?,
+            )?;
+            let mounted = crate::platform::windows::volumes::mounted_volumes();
+            catalog::scan_settings::write(&app_data_dir, &settings, |path| {
+                let letter = catalog::volumes::folder_letter(path)?;
+                mounted
+                    .iter()
+                    .find(|volume| volume.letter.eq_ignore_ascii_case(&letter))
+                    .map(|volume| catalog::volumes::volume_key(&volume.identity))
+            })
             .map_err(|error| AppError::SaveScanSettings(error.to_string()))?;
-        restart_change_watcher(app, &watcher_settings);
-        Ok::<_, AppError>(())
+            settings
+        };
+        restart_change_watcher(app);
+        Ok::<_, AppError>(settings)
     })
-    .await??;
-    Ok(settings)
+    .await?
 }
 
 #[tauri::command]
 pub(crate) fn cancel_scan(state: tauri::State<'_, AppState>) {
     cancel_pending_retry(state.inner());
-    state.scan_coordinator.cancel_all();
 }
 
 #[cfg(test)]

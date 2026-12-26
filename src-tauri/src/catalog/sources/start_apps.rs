@@ -95,6 +95,7 @@ fn build_start_apps(
                 launch_arguments: None,
                 canonical_identity: None,
                 preference_identity: None,
+                legacy_preference_identities: Vec::new(),
                 visibility_class: Default::default(),
                 visibility_score: 0,
                 visibility_reasons: Vec::new(),

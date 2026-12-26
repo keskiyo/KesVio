@@ -16,8 +16,8 @@ pub(crate) use view::VIEW_EVENT;
 pub(crate) use view::{take_intent as take_view_intent, TrayView};
 
 pub(crate) use model::{
-    TrayFavorite, TrayPinEntry, TrayPinKind, TrayScenario, MAX_SCENARIO_ID_CHARS,
-    MAX_TRAY_FAVORITES, MAX_TRAY_PINS, MAX_TRAY_SCENARIOS,
+    usable_app_identity, TrayFavorite, TrayPinEntry, TrayPinKind, TrayScenario,
+    MAX_SCENARIO_ID_CHARS, MAX_TRAY_FAVORITES, MAX_TRAY_PINS, MAX_TRAY_SCENARIOS,
 };
 
 use crate::error::AppError;
@@ -46,6 +46,7 @@ struct TrayScenarioRun {
 #[serde(rename_all = "camelCase")]
 struct TrayAppLaunch {
     id: String,
+    expected_identity: String,
 }
 
 pub(crate) async fn apply_scenarios(
@@ -75,8 +76,8 @@ pub(crate) fn apply_scan_state(app: &AppHandle, busy: bool) {
     scan::apply_state(app, busy);
 }
 
-pub(crate) fn apply_running(app: &AppHandle, label: Option<String>) {
-    tooltip::apply(app, |parts| parts.running = label);
+pub(crate) async fn apply_running(app: &AppHandle, label: Option<String>) -> Result<(), AppError> {
+    tooltip::apply_confirmed(app, |parts| parts.running = label).await
 }
 
 pub(crate) fn apply_shortcut(app: &AppHandle, label: Option<String>) {
@@ -116,8 +117,14 @@ pub(crate) fn setup_tray(app: &AppHandle, state: Arc<LifecycleState>) -> tauri::
             Some(TrayAction::RunScenario(id)) => {
                 let _ = app.emit(RUN_SCENARIO_EVENT, TrayScenarioRun { id });
             }
-            Some(TrayAction::LaunchApp(id)) => {
-                let _ = app.emit(LAUNCH_APP_EVENT, TrayAppLaunch { id });
+            Some(TrayAction::LaunchApp(id, expected_identity)) => {
+                let _ = app.emit(
+                    LAUNCH_APP_EVENT,
+                    TrayAppLaunch {
+                        id,
+                        expected_identity,
+                    },
+                );
             }
             None => {}
         })
@@ -154,6 +161,7 @@ pub(crate) fn run_scenario_sample() -> serde_json::Value {
 pub(crate) fn launch_app_sample() -> serde_json::Value {
     serde_json::to_value(TrayAppLaunch {
         id: "path:c:\\tools\\editor.exe".into(),
+        expected_identity: "|path:c:\\tools\\editor.exe".into(),
     })
     .expect("the tray payload serializes")
 }

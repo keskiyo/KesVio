@@ -6,25 +6,35 @@ use std::path::{Path, PathBuf};
 #[derive(Default)]
 pub(super) struct HydratedIcon {
     pub(super) data_url: Option<String>,
-    pub(super) written_fingerprint: Option<String>,
+    pub(super) pending: Option<(String, Vec<u8>)>,
 }
 
 pub(super) fn hydrate_icon(app_data_dir: &Path, app: &AppInfo) -> HydratedIcon {
-    if app.target_availability.as_deref() == Some("target.unverifiable.unmounted_volume") {
-        if let Some(bytes) = icon_cache::read_offline_icon(app_data_dir, &app.id) {
+    let cache_id = icon_cache::app_cache_id(app);
+    let primary = app.resolved_path.as_deref().unwrap_or(&app.path);
+    if app.target_availability.as_deref() == Some("target.unverifiable.unmounted_volume")
+        || app.volume_id.is_some() && !super::source_allowed(app, primary)
+    {
+        if let Some(bytes) = icon_cache::read_offline_icon(app_data_dir, &cache_id) {
             return HydratedIcon {
                 data_url: Some(format!("data:image/png;base64,{}", STANDARD.encode(bytes))),
-                written_fingerprint: None,
+                pending: None,
             };
         }
+        return HydratedIcon::default();
     }
     let mut candidates = icon_source_candidates(app);
-    if candidates.is_empty() {
+    if candidates.is_empty()
+        && (app.launch_kind == LaunchKind::AppUserModelId || app.source_kind == SourceKind::Steam)
+    {
         candidates.push(app.path.clone());
     }
     for source in candidates {
+        if app.volume_id.is_some() && !super::source_allowed(app, &source) {
+            continue;
+        }
         let fingerprint = icon_cache::source_fingerprint(&source);
-        if let Some(bytes) = icon_cache::read_icon(app_data_dir, &app.id, &fingerprint) {
+        if let Some(bytes) = icon_cache::read_icon(app_data_dir, &cache_id, &fingerprint) {
             let data_url = format!("data:image/png;base64,{}", STANDARD.encode(bytes));
             if !crate::platform::windows::icon_extractor::is_provably_not_this_files_icon(
                 Path::new(&source),
@@ -32,24 +42,29 @@ pub(super) fn hydrate_icon(app_data_dir: &Path, app: &AppInfo) -> HydratedIcon {
             ) {
                 return HydratedIcon {
                     data_url: Some(data_url),
-                    written_fingerprint: None,
+                    pending: None,
                 };
             }
+        }
+        if app.volume_id.is_some() && !super::source_allowed(app, &source) {
+            continue;
         }
         let Some(data_url) = extract_icon_from_source(app, &source) else {
             continue;
         };
-        let mut written_fingerprint = None;
-        if let Some((_, encoded)) = data_url.split_once(',') {
-            if let Ok(bytes) = STANDARD.decode(encoded) {
-                if icon_cache::write_icon(app_data_dir, &app.id, &fingerprint, &bytes).is_ok() {
-                    written_fingerprint = Some(fingerprint);
-                }
-            }
+        if app.volume_id.is_some() && !super::source_allowed(app, &source) {
+            continue;
         }
+        if icon_cache::source_fingerprint(&source) != fingerprint {
+            continue;
+        }
+        let pending = data_url
+            .split_once(',')
+            .and_then(|(_, encoded)| STANDARD.decode(encoded).ok())
+            .map(|bytes| (fingerprint, bytes));
         return HydratedIcon {
             data_url: Some(data_url),
-            written_fingerprint,
+            pending,
         };
     }
     HydratedIcon::default()
@@ -228,5 +243,30 @@ mod tests {
         }
 
         assert_eq!(steam_icon_file(cache, "999"), None);
+    }
+
+    #[test]
+    fn offline_volume_can_only_use_its_own_scoped_icon() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = crate::app_state::cached_app("Offline", r"F:\Offline.exe");
+        app.id = "same".into();
+        app.volume_id = Some("old".into());
+        app.target_availability = Some("target.unverifiable.unmounted_volume".into());
+        icon_cache::write_icon(dir.path(), &app.id, &"a".repeat(64), b"legacy").unwrap();
+        assert_eq!(hydrate_icon(dir.path(), &app).data_url, None);
+        icon_cache::write_icon(
+            dir.path(),
+            &icon_cache::app_cache_id(&app),
+            &"b".repeat(64),
+            b"correct",
+        )
+        .unwrap();
+        assert_eq!(
+            hydrate_icon(dir.path(), &app).data_url,
+            Some(format!(
+                "data:image/png;base64,{}",
+                STANDARD.encode(b"correct")
+            ))
+        );
     }
 }

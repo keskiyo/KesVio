@@ -1,5 +1,4 @@
-use crate::app_state::{remember_catalog, remember_volumes, AppState};
-use crate::catalog;
+use crate::app_state::{remember_observed_catalog, AppState};
 use crate::catalog::sync::{load_observed_document, restart_change_watcher, start_volume_watcher};
 use crate::paths;
 use crate::platform::windows::{global_shortcut, install_registry};
@@ -49,15 +48,15 @@ fn load_cached_catalog(app: &AppHandle) {
         return;
     };
     load_cached_catalog_into_state(app.state::<AppState>().inner(), &app_data_dir);
-    let settings = catalog::scan_settings::read(&app_data_dir);
-    restart_change_watcher(app.clone(), &settings);
+    restart_change_watcher(app.clone());
 }
 
 fn load_cached_catalog_into_state(state: &AppState, app_data_dir: &std::path::Path) {
     let _guard = state.lock_sync();
     if let Some(document) = load_observed_document(app_data_dir) {
-        remember_catalog(state, &document.apps);
-        remember_volumes(state, &document.volumes);
+        if !remember_observed_catalog(state, &document) {
+            log::warn!("Ignored cache older than the published generation");
+        }
     }
 }
 

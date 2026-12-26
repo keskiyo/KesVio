@@ -68,7 +68,38 @@ fn canonical_target_id(target: &str, arguments: Option<&str>) -> String {
 }
 
 pub(in crate::catalog) fn preference_identity(app: &AppInfo) -> String {
-    let anchored = |path: String| anchored_to_volume(app, path);
+    preference_identity_with_anchor(app, true)
+}
+
+pub(in crate::catalog) fn legacy_volume_card_identities(
+    app: &AppInfo,
+    current_identity: &str,
+) -> Option<(String, String)> {
+    let volume = app.volume_id.as_deref()?;
+    let folder = app.scan_folder.as_deref()?;
+    if volume.is_empty()
+        || app.source_kind != SourceKind::Portable
+        || app.launch_kind != LaunchKind::Executable
+        || !Path::new(&app.path).is_absolute()
+        || crate::catalog::volumes::folder_letter(folder)?
+            .eq_ignore_ascii_case(&crate::catalog::volumes::folder_letter(&app.path)?)
+    {
+        return None;
+    }
+    let canonical = preference_identity_with_anchor(app, false);
+    let preference = card_preference_identity(app, &canonical);
+    if app.canonical_identity.as_deref() != Some(&canonical)
+        || app.preference_identity.as_deref() != Some(&preference)
+        || preference_identity(app) == canonical
+        || card_preference_identity(app, &preference_identity(app)) != current_identity
+    {
+        return None;
+    }
+    Some((canonical, preference))
+}
+
+fn preference_identity_with_anchor(app: &AppInfo, use_physical: bool) -> String {
+    let anchored = |path: String| anchored_to_volume(app, path, use_physical);
     let raw = if let Some(app_id) = steam_app_id(app) {
         format!("steam:{}", app_id.to_lowercase())
     } else if app.launch_kind == LaunchKind::AppUserModelId {
@@ -99,12 +130,21 @@ pub(in crate::catalog) fn preference_identity(app: &AppInfo) -> String {
     format!("identity:{:x}", Sha256::digest(raw.as_bytes()))
 }
 
-fn anchored_to_volume(app: &AppInfo, path: String) -> String {
+fn anchored_to_volume(app: &AppInfo, path: String, use_physical: bool) -> String {
     let (Some(volume), Some(folder)) = (app.volume_id.as_deref(), app.scan_folder.as_deref())
     else {
         return path;
     };
-    let Some(letter) = crate::catalog::volumes::folder_letter(folder) else {
+    let physical = if use_physical
+        && app.source_kind == SourceKind::Portable
+        && app.launch_kind == LaunchKind::Executable
+        && Path::new(&app.path).is_absolute()
+    {
+        app.path.as_str()
+    } else {
+        folder
+    };
+    let Some(letter) = crate::catalog::volumes::folder_letter(physical) else {
         return path;
     };
     let mut characters = path.chars();

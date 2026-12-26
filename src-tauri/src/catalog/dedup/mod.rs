@@ -22,7 +22,7 @@ use identity::{card_preference_identity, resolved_canonical_id};
 use merge::{merge_resolved, ResolvedApp, ResolverReport};
 
 pub(super) use family::normalized_product_family;
-pub(super) use identity::preference_identity;
+pub(super) use identity::{legacy_volume_card_identities, preference_identity};
 #[cfg(test)]
 pub(in crate::catalog) use report::resolved_groups;
 pub(crate) use report::{dev_report_enabled, write_dev_report};
@@ -178,6 +178,7 @@ mod tests {
             launch_arguments: None,
             canonical_identity: None,
             preference_identity: None,
+            legacy_preference_identities: Vec::new(),
             visibility_class: Default::default(),
             visibility_score: 0,
             visibility_reasons: Vec::new(),
@@ -193,6 +194,76 @@ mod tests {
         deduplicate(apps, |_app| AppCategory::Other, NameScript::Latin)
     }
 
+    #[test]
+    fn shortcut_evidence_matches_raw_normalization_for_all_pair_orders() {
+        use super::signals::shortcut_targets_executable;
+        let mut records = Vec::new();
+        for path in [
+            r"C:\Tools\tool.exe",
+            r"c:/Tools/./tool.exe",
+            r"C:\Windows\System32\cmd.exe",
+            r"C:\Windows\System32\powershell.exe",
+            r"C:\Tools\Other.exe",
+        ] {
+            records.push(app("Tool", path));
+            for target in [None, Some(path), Some(r"C:\Tools\bin\..\tool.exe")] {
+                for arguments in [
+                    None,
+                    Some("--ordinary"),
+                    Some("--safe-mode"),
+                    Some("/k echo test"),
+                ] {
+                    let mut link = app("Tool", r"C:\Menu\Tool.lnk");
+                    link.launch_kind = LaunchKind::Shortcut;
+                    link.source_kind = SourceKind::StartMenu;
+                    link.resolved_path = target.map(str::to_owned);
+                    link.launch_arguments = arguments.map(str::to_owned);
+                    records.push(link);
+                }
+            }
+        }
+        for (name, path) in [
+            ("File Explorer", "Microsoft.Windows.Explorer"),
+            ("Run", "Microsoft.Windows.Shell.RunDialog"),
+            ("Other", "Microsoft.Synthetic.Other"),
+        ] {
+            let mut item = app(name, path);
+            item.launch_kind = LaunchKind::AppUserModelId;
+            records.push(item);
+        }
+        for item in &records {
+            assert_eq!(
+                AppCandidate::from(item.clone()).system_tool_alias,
+                super::target::system_tool_alias(item)
+            );
+        }
+        for left in &records {
+            for right in &records {
+                let (shortcut, executable) = if left.launch_kind == LaunchKind::Shortcut {
+                    (left, right)
+                } else if right.launch_kind == LaunchKind::Shortcut {
+                    (right, left)
+                } else {
+                    assert!(!shortcut_targets_executable(
+                        &AppCandidate::from(left.clone()),
+                        &AppCandidate::from(right.clone())
+                    ));
+                    continue;
+                };
+                let expected = shortcut.resolved_path.as_deref().is_some_and(|target| {
+                    meaningful_launch_arguments(shortcut.launch_arguments.as_deref()).is_none()
+                        && normalize_path(target) == normalize_path(&executable.path)
+                });
+                assert_eq!(
+                    shortcut_targets_executable(
+                        &AppCandidate::from(left.clone()),
+                        &AppCandidate::from(right.clone())
+                    ),
+                    expected
+                );
+            }
+        }
+    }
     #[test]
     fn an_install_location_that_does_not_hold_the_launch_target_is_refused() {
         let mut shortcut = app(
@@ -1940,5 +2011,26 @@ mod tests {
         personal.launch_arguments = Some("--profile-directory=Personal".into());
 
         assert_eq!(resolve(vec![work, personal]).len(), 2);
+    }
+
+    #[test]
+    fn different_known_volumes_never_merge_executable_metadata() {
+        let mut a = app("Tool", r"F:\Tools\Tool.exe");
+        a.source_kind = SourceKind::Portable;
+        a.volume_id = Some("12345678".into());
+        a.scan_folder = Some(r"F:\Tools".into());
+        a.version = Some("2.0".into());
+        a.publisher = Some("Vendor".into());
+        a.description = Some("Origin A".into());
+        let mut b = a.clone();
+        b.path = r"G:\Tools\Tool.exe".into();
+        b.scan_folder = Some(r"G:\Tools".into());
+        b.volume_id = Some("87654321".into());
+        b.description = None;
+        let result = resolve(vec![a, b]);
+        assert_eq!(result.len(), 2);
+        assert!(result
+            .iter()
+            .any(|app| app.volume_id.as_deref() == Some("87654321") && app.description.is_none()));
     }
 }

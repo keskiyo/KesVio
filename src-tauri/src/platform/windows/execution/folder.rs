@@ -2,9 +2,7 @@ use super::launcher::shell_execute;
 use std::path::Path;
 
 fn validate_local_directory(path: &Path) -> Result<(), ()> {
-    let value = path.as_os_str().to_string_lossy();
-    if value.starts_with(r"\\") || value.starts_with("//") || !path.is_absolute() || !path.is_dir()
-    {
+    if !super::super::volumes::is_plain_local_file_path(path) || !path.is_dir() {
         return Err(());
     }
     Ok(())

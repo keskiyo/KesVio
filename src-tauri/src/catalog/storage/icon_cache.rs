@@ -13,6 +13,13 @@ fn icons_dir(app_data_dir: &Path) -> PathBuf {
     app_data_dir.join("icons")
 }
 
+pub(crate) fn app_cache_id(app: &crate::catalog::AppInfo) -> String {
+    match &app.volume_id {
+        Some(serial) => format!("volume:{serial}|{}", app.id),
+        None => app.id.clone(),
+    }
+}
+
 fn cache_key(value: &str) -> String {
     format!("{:x}", Sha256::digest(value.as_bytes()))
 }
@@ -50,10 +57,31 @@ pub(crate) fn write_icon(
     let directory = icons_dir(app_data_dir);
     fs::create_dir_all(&directory)?;
     let destination = icon_path(app_data_dir, app_id, fingerprint);
-    let temporary = destination.with_extension("png.tmp");
-    fs::write(&temporary, bytes)?;
-    fs::rename(temporary, &destination)?;
-    Ok(())
+    if bytes.len() as u64 > MAX_ICON_BYTES {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Icon is too large",
+        ));
+    }
+    use std::io::Write;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT_TEMPORARY: AtomicU64 = AtomicU64::new(0);
+    let temporary = destination.with_extension(format!(
+        "png.{}.{}.tmp",
+        std::process::id(),
+        NEXT_TEMPORARY.fetch_add(1, Ordering::Relaxed)
+    ));
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temporary)?;
+    let result = file.write_all(bytes);
+    drop(file);
+    let result = result.and_then(|()| fs::rename(&temporary, &destination));
+    if result.is_err() {
+        let _ = fs::remove_file(temporary);
+    }
+    result
 }
 
 pub(crate) fn sweep_superseded(app_data_dir: &Path, written: &[(String, String)]) {
@@ -100,13 +128,24 @@ pub(crate) fn sweep_superseded(app_data_dir: &Path, written: &[(String, String)]
 }
 
 pub(crate) fn source_fingerprint(source: &str) -> String {
-    let path = Path::new(source);
-    let metadata = fs::metadata(path).ok();
-    let size = metadata.as_ref().map_or(0, fs::Metadata::len);
+    verified_source_fingerprint(source).unwrap_or_else(|| fingerprint(source, 0, 0))
+}
+
+pub(crate) fn verified_source_fingerprint(source: &str) -> Option<String> {
+    let metadata = fs::metadata(source).ok()?;
+    if !metadata.is_file() {
+        return None;
+    }
     let modified = metadata
-        .and_then(|metadata| metadata.modified().ok())
-        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-        .map_or(0, |duration| duration.as_nanos());
+        .modified()
+        .ok()?
+        .duration_since(UNIX_EPOCH)
+        .ok()?
+        .as_nanos();
+    Some(fingerprint(source, metadata.len(), modified))
+}
+
+fn fingerprint(source: &str, size: u64, modified: u128) -> String {
     let identity = format!("{}|{size}|{modified}", source.to_lowercase());
     format!("{:x}", Sha256::digest(identity.as_bytes()))
 }
@@ -325,5 +364,13 @@ mod tests {
         clear(dir.path()).unwrap();
 
         assert!(!icons_dir(dir.path()).exists());
+    }
+    #[test]
+    fn regression_failed_icon_publish_does_not_leave_temporary_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let destination = icon_path(dir.path(), "editor", "current");
+        fs::create_dir_all(&destination).unwrap();
+        assert!(write_icon(dir.path(), "editor", "current", b"new").is_err());
+        assert_eq!(fs::read_dir(icons_dir(dir.path())).unwrap().count(), 1);
     }
 }

@@ -41,6 +41,7 @@ pub(crate) struct ScanStatistics {
     pub directories_enumerated: usize,
     pub executables_inspected: usize,
     pub entries_seen: usize,
+    pub io_errors: usize,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

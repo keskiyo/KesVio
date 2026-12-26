@@ -83,6 +83,20 @@ impl TargetAvailabilityDiff {
 }
 
 pub(crate) fn availability(app: &AppInfo) -> TargetAvailability {
+    availability_with(
+        app,
+        crate::platform::windows::volumes::is_local_file_path,
+        crate::platform::windows::volumes::is_network_file_path,
+        |path| path.metadata().map(|_| ()).map_err(|error| error.kind()),
+    )
+}
+
+fn availability_with(
+    app: &AppInfo,
+    is_local: impl Fn(&Path) -> bool,
+    is_network: impl Fn(&Path) -> bool,
+    probe: impl Fn(&Path) -> Result<(), ErrorKind>,
+) -> TargetAvailability {
     if app.launch_kind == LaunchKind::AppUserModelId {
         return TargetAvailability::NotApplicable(TargetNonFileReason::AppUserModelId);
     }
@@ -96,23 +110,37 @@ pub(crate) fn availability(app: &AppInfo) -> TargetAvailability {
     if target.contains("://") {
         return TargetAvailability::NotApplicable(TargetNonFileReason::ShellProtocol);
     }
-    if target.starts_with(r"\\") {
+    if target.starts_with(r"\\") && crate::catalog::volumes::folder_letter(target).is_none() {
         return TargetAvailability::Unverifiable(TargetUnverifiableReason::NetworkPathUnavailable);
     }
     let path = Path::new(target);
     if !path.is_absolute() {
         return TargetAvailability::Unverifiable(TargetUnverifiableReason::RelativePathWithoutBase);
     }
+    let explicit_network = app.source_kind == crate::catalog::SourceKind::Portable
+        && app.scan_folder.as_deref().is_some_and(|root| {
+            crate::catalog::path_is_within(&target.to_lowercase(), &root.to_lowercase())
+        });
+    if !is_local(path) {
+        if !is_network(path) {
+            return TargetAvailability::Unverifiable(TargetUnverifiableReason::UnmountedVolume);
+        }
+        if !explicit_network {
+            return TargetAvailability::Unverifiable(
+                TargetUnverifiableReason::NetworkPathUnavailable,
+            );
+        }
+    }
     let volume_mounted = path
         .ancestors()
         .last()
-        .is_some_and(|root| root.metadata().is_ok());
+        .is_some_and(|root| probe(root).is_ok());
     if !volume_mounted {
         return TargetAvailability::Unverifiable(TargetUnverifiableReason::UnmountedVolume);
     }
-    match path.metadata() {
-        Ok(_) => TargetAvailability::Present,
-        Err(error) => from_metadata_error(error.kind()),
+    match probe(path) {
+        Ok(()) => TargetAvailability::Present,
+        Err(error) => from_metadata_error(error),
     }
 }
 
@@ -153,6 +181,7 @@ mod tests {
             launch_arguments: None,
             canonical_identity: None,
             preference_identity: None,
+            legacy_preference_identities: Vec::new(),
             visibility_class: Default::default(),
             visibility_score: 0,
             visibility_reasons: Vec::new(),
@@ -385,5 +414,36 @@ mod tests {
         assert!(identifiers
             .iter()
             .all(|identifier| identifier.starts_with("target.")));
+    }
+
+    #[test]
+    fn implicit_mapped_network_target_never_probes_file_or_root() {
+        let target = app(r"Z:\Share\Editor.exe", LaunchKind::Shortcut);
+        assert_eq!(
+            availability_with(
+                &target,
+                |_| false,
+                |_| true,
+                |_| panic!("remote path must not be probed")
+            ),
+            TargetAvailability::Unverifiable(TargetUnverifiableReason::NetworkPathUnavailable)
+        );
+        let mut explicit = target;
+        explicit.source_kind = SourceKind::Portable;
+        explicit.scan_folder = Some(r"Z:\Share".into());
+        let count = std::cell::Cell::new(0);
+        assert_eq!(
+            availability_with(
+                &explicit,
+                |_| false,
+                |_| true,
+                |_| {
+                    count.set(count.get() + 1);
+                    Ok(())
+                }
+            ),
+            TargetAvailability::Present
+        );
+        assert_eq!(count.get(), 2);
     }
 }

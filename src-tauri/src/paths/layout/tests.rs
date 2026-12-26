@@ -139,3 +139,36 @@ fn roaming_upgrade_keeps_original_settings_and_future_fields() {
     );
     assert!(!old.exists());
 }
+
+#[test]
+fn first_legacy_document_after_an_empty_receipt_requires_confirmation() {
+    for new_roaming in [true, false] {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("Local");
+        let legacy = temp.path().join("Old");
+        let roaming = temp.path().join("Roaming");
+        drop(prepare(&root, &legacy, &roaming, false, false).unwrap());
+        let target = if new_roaming {
+            roaming.clone()
+        } else {
+            legacy.join("data")
+        };
+        fs::create_dir_all(&target).unwrap();
+        let sentinel = target.join("scan-settings.json");
+        write_fixture(&sentinel, b"{}").unwrap();
+        let mut confirms = 0;
+        let denied = prepare_with_confirmation(&root, &legacy, &roaming, false, false, || {
+            confirms += 1;
+            Ok(false)
+        });
+        assert_eq!(denied.unwrap_err().kind(), ErrorKind::Interrupted);
+        assert_eq!(confirms, 1);
+        assert_eq!(fs::read(&sentinel).unwrap(), b"{}");
+        assert!(!root.join("data/scan-settings.json").exists());
+        drop(
+            prepare_with_confirmation(&root, &legacy, &roaming, false, false, || Ok(true)).unwrap(),
+        );
+        assert_eq!(fs::read(&sentinel).unwrap(), b"{}");
+        assert!(!root.join("data/scan-settings.json").exists());
+    }
+}

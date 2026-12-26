@@ -1,32 +1,15 @@
+use super::context::VisitContext;
 use super::directory::{
     cached_children_are_valid, directory_stamp, is_reparse_point, normalized_path,
 };
 use super::fingerprint::{fingerprints_of, verify_cached_executables};
 use super::model::{
-    hard_limit_reached, mark_limit, should_stop, DirectoryRecord, FilesystemIndex,
-    IncrementalScanResult, ScanLimit, ScanLimits, ScanMode,
+    hard_limit_reached, mark_limit, should_stop, DirectoryRecord, IncrementalScanResult, ScanLimit,
+    ScanMode,
 };
-use crate::catalog::machine::MachineFacts;
-use crate::catalog::sync::scan_steps::StepTracker;
 use crate::catalog::{portable, portable_app, refresh_display_name};
 use std::fs;
 use std::path::Path;
-use std::time::Instant;
-
-const CANCELLATION_CHECK_INTERVAL: usize = 128;
-
-pub(super) struct VisitContext<'a> {
-    pub(super) previous: &'a FilesystemIndex,
-    pub(super) mode: ScanMode,
-    pub(super) excluded: &'a [String],
-    pub(super) is_cancelled: &'a dyn Fn() -> bool,
-    pub(super) limits: ScanLimits,
-    pub(super) started_at: Instant,
-    pub(super) facts: &'a MachineFacts,
-    pub(super) verify_fingerprints: bool,
-    pub(super) steps: &'a StepTracker,
-    pub(super) on_directory: Option<&'a dyn Fn()>,
-}
 
 pub(super) fn visit_directory(
     directory: &Path,
@@ -41,23 +24,47 @@ pub(super) fn visit_directory(
     {
         return;
     }
-    let Some(modified_nanos) = directory_stamp(directory) else {
-        return;
+    let modified_nanos = match directory_stamp(directory) {
+        Ok(Some(stamp)) => stamp,
+        Ok(None) => return,
+        Err(_) => {
+            result.statistics.io_errors += 1;
+            return;
+        }
     };
     if let Some(on_directory) = context.on_directory {
         on_directory();
     }
     let key = normalized_path(directory);
     let cached = context.previous.directories.get(&key);
+    let errors_before = result.statistics.io_errors;
     if let Some(previous) = cached.filter(|record| {
         context.mode == ScanMode::Incremental
             && record.modified_nanos == modified_nanos
-            && cached_children_are_valid(&key, &record.child_directories)
+            && match cached_children_are_valid(
+                &key,
+                &record.child_directories,
+                context.excluded,
+                || context.allow_cached(result.statistics.entries_seen),
+            ) {
+                Ok(valid) => valid,
+                Err(_) => {
+                    result.statistics.io_errors += 1;
+                    false
+                }
+            }
     }) {
         let mut record = reused(previous);
         if context.verify_fingerprints {
-            let (apps, executables) =
-                verify_cached_executables(&record, context.facts, &mut result.statistics);
+            let enumerated = result.statistics.entries_seen;
+            let Some((apps, executables)) =
+                verify_cached_executables(&record, context.facts, &mut result.statistics, || {
+                    context.allow_cached(enumerated)
+                })
+            else {
+                context.cached_stopped(result);
+                return;
+            };
             record.apps = apps;
             record.executables = executables;
         }
@@ -69,49 +76,71 @@ pub(super) fn visit_directory(
                 continue;
             }
             visit_directory(Path::new(child), depth + 1, context, result);
-            if should_stop(result, context.limits, context.started_at) {
+            if should_stop(result, context.limits, context.started_at)
+                || context.cached_stopped(result)
+            {
                 return;
             }
         }
         return;
     }
 
-    let Ok(entries) = fs::read_dir(directory) else {
-        if let Some(record) = cached.map(reused) {
-            result.apps.extend(record.apps.iter().cloned());
-            result.index.directories.insert(key, record);
-        }
+    if context.cached_stopped(result) {
         return;
+    }
+    let entries = match fs::read_dir(directory) {
+        Ok(entries) => entries,
+        Err(error) => {
+            if error.kind() != std::io::ErrorKind::NotFound {
+                result.statistics.io_errors += 1;
+            }
+            return;
+        }
     };
     result.statistics.directories_enumerated += 1;
     let mut children = Vec::new();
     let mut direct_apps = Vec::new();
-    for entry in entries.filter_map(Result::ok) {
-        if should_stop(result, context.limits, context.started_at) {
+    for entry in entries {
+        if should_stop(result, context.limits, context.started_at) || context.cached_stopped(result)
+        {
             break;
         }
         if result
             .statistics
             .entries_seen
-            .is_multiple_of(CANCELLATION_CHECK_INTERVAL)
-            && (context.is_cancelled)()
+            .saturating_add(context.cached_checks.get())
+            >= context.limits.max_entries
         {
+            mark_limit(result, ScanLimit::Entries);
             break;
         }
         result.statistics.entries_seen += 1;
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(_) => {
+                result.statistics.io_errors += 1;
+                continue;
+            }
+        };
         let path = entry.path();
-        let Ok(file_type) = entry.file_type() else {
-            continue;
+        let file_type = match entry.file_type() {
+            Ok(file_type) => file_type,
+            Err(error) => {
+                if error.kind() != std::io::ErrorKind::NotFound {
+                    result.statistics.io_errors += 1;
+                }
+                continue;
+            }
         };
         if file_type.is_symlink() {
             continue;
         }
         if file_type.is_dir() {
-            if is_reparse_point(&path) {
-                continue;
-            } else if depth >= context.limits.max_depth {
+            if depth >= context.limits.max_depth {
                 mark_limit(result, ScanLimit::Depth);
-            } else if portable::should_visit_directory(&path, context.excluded) {
+            } else if !portable::should_visit_directory(&path, context.excluded)
+                || !is_reparse_point(&path)
+            {
                 children.push(path.to_string_lossy().into_owned());
             }
         } else if file_type.is_file() && portable::is_portable_candidate(&path) {
@@ -124,19 +153,33 @@ pub(super) fn visit_directory(
     children.sort_by_cached_key(|path| path.to_lowercase());
     direct_apps.sort_by_cached_key(|app| app.path.to_lowercase());
     result.apps.extend(direct_apps.iter().cloned());
-    if !hard_limit_reached(result) {
-        result.index.directories.insert(
-            key,
-            DirectoryRecord {
-                modified_nanos,
-                child_directories: children.clone(),
-                executables: fingerprints_of(&direct_apps),
-                apps: direct_apps,
-            },
-        );
+    if !hard_limit_reached(result)
+        && !(context.is_cancelled)()
+        && result.statistics.io_errors == errors_before
+    {
+        let Some(executables) = fingerprints_of(&direct_apps, &mut result.statistics, || {
+            !(context.is_cancelled)() && context.started_at.elapsed() < context.limits.max_duration
+        }) else {
+            if context.started_at.elapsed() >= context.limits.max_duration {
+                mark_limit(result, ScanLimit::Time);
+            }
+            return;
+        };
+        if result.statistics.io_errors == errors_before {
+            result.index.directories.insert(
+                key,
+                DirectoryRecord {
+                    modified_nanos,
+                    child_directories: children.clone(),
+                    executables,
+                    apps: direct_apps,
+                },
+            );
+        }
     }
     for child in children {
-        if should_stop(result, context.limits, context.started_at) {
+        if should_stop(result, context.limits, context.started_at) || context.cached_stopped(result)
+        {
             return;
         }
         visit_directory(Path::new(&child), depth + 1, context, result);

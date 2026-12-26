@@ -4,8 +4,6 @@ mod store;
 pub(crate) use binding::Binding;
 
 use serde::Serialize;
-use std::io;
-use std::path::Path;
 use std::sync::mpsc;
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -95,15 +93,7 @@ impl Drop for ShortcutGuard {
     }
 }
 
-pub(crate) use store::read_stored;
-
-pub(crate) fn read(app_data_dir: &Path) -> Binding {
-    store::read(app_data_dir)
-}
-
-pub(crate) fn write(app_data_dir: &Path, binding: &Binding) -> io::Result<()> {
-    store::write(app_data_dir, binding)
-}
+pub(crate) use store::{read, read_stored, write};
 
 pub(crate) fn register(app: AppHandle, binding: Binding) -> RegisteredShortcut {
     let Ok(modifiers) = binding.modifiers() else {

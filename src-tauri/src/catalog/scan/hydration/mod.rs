@@ -37,15 +37,27 @@ pub(crate) struct AppHydrationPatch {
 
 pub(crate) struct HydrationOutcome {
     pub patch: AppHydrationPatch,
-    pub written_icon: Option<(String, String)>,
+    pub pending_icon: Option<(String, String, Vec<u8>)>,
+    pub metadata_fingerprint: Option<String>,
+    pub verified_volume: Option<(String, String)>,
 }
 
-pub(crate) fn hydrate_one(app_data_dir: &Path, app: &AppInfo, generation: u64) -> HydrationOutcome {
+pub(crate) fn hydrate_one(
+    app_data_dir: &Path,
+    raw_app: &AppInfo,
+    generation: u64,
+    learned: Option<&crate::catalog::cache::LearnedAppMetadata>,
+) -> Option<HydrationOutcome> {
+    let metadata_fingerprint = verified_target_fingerprint(raw_app);
+    let mut resolved = raw_app.clone();
+    if let Some(learned) = learned {
+        learned.apply_at_fingerprint(&mut resolved, metadata_fingerprint.as_deref());
+    }
+    let app = &resolved;
     let target = app.resolved_path.as_deref().unwrap_or(&app.path);
-    let metadata = (needs_executable_metadata(app)
-        && Path::new(target)
-            .extension()
-            .is_some_and(|extension| extension.eq_ignore_ascii_case("exe")))
+    let metadata = (metadata_fingerprint.is_some()
+        && needs_executable_metadata(app)
+        && source_allowed(app, target))
     .then(|| crate::platform::windows::executable_metadata::read(Path::new(target)));
     let icon = hydrate_icon(app_data_dir, app);
     let publisher = app
@@ -91,12 +103,57 @@ pub(crate) fn hydrate_one(app_data_dir: &Path, app: &AppInfo, generation: u64) -
         install_location,
         can_uninstall: Some(app.can_uninstall),
     };
-    HydrationOutcome {
-        patch,
-        written_icon: icon
-            .written_fingerprint
-            .map(|fingerprint| (app.id.clone(), fingerprint)),
+    if verified_target_fingerprint(app) != metadata_fingerprint {
+        return None;
     }
+    Some(HydrationOutcome {
+        patch,
+        pending_icon: icon.pending.map(|(fingerprint, bytes)| {
+            (
+                crate::catalog::icon_cache::app_cache_id(app),
+                fingerprint,
+                bytes,
+            )
+        }),
+        metadata_fingerprint,
+        verified_volume: app
+            .volume_id
+            .as_ref()
+            .filter(|_| {
+                app.target_availability.as_deref() != Some("target.unverifiable.unmounted_volume")
+            })
+            .map(|serial| (target.to_owned(), serial.clone())),
+    })
+}
+
+pub(crate) fn verified_target_fingerprint(app: &AppInfo) -> Option<String> {
+    let target = app.resolved_path.as_deref().unwrap_or(&app.path);
+    if !Path::new(target)
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("exe"))
+        || !source_allowed(app, target)
+    {
+        return None;
+    }
+    crate::catalog::icon_cache::verified_source_fingerprint(target).filter(|_| {
+        app.volume_id.as_deref().is_none_or(|serial| {
+            crate::catalog::volumes::path_matches_volume_at_letter(target, serial)
+        })
+    })
+}
+
+fn source_allowed(app: &AppInfo, source: &str) -> bool {
+    if app.target_availability.as_deref() == Some("target.unverifiable.unmounted_volume") {
+        return false;
+    }
+    if let Some(serial) = &app.volume_id {
+        return crate::catalog::volumes::path_matches_volume(source, serial);
+    }
+    crate::platform::windows::volumes::is_local_file_path(Path::new(source))
+        || (app.source_kind == crate::catalog::SourceKind::Portable
+            && app.scan_folder.as_deref().is_some_and(|root| {
+                crate::catalog::path_is_within(&source.to_lowercase(), &root.to_lowercase())
+            }))
 }
 
 fn needs_executable_metadata(app: &AppInfo) -> bool {
@@ -119,7 +176,7 @@ mod tests {
         let mut app = cached_app("Hearthstone", r"X:\Missing\Hearthstone.exe");
         app.publisher = Some("Blizzard Entertainment".into());
 
-        let outcome = hydrate_one(directory.path(), &app, 4);
+        let outcome = hydrate_one(directory.path(), &app, 4, None).unwrap();
 
         assert_eq!(outcome.patch.platform_kind, Some(PlatformKind::BattleNet));
     }

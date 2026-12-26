@@ -112,6 +112,7 @@ fn architecture_siblings(path: &str) -> Option<(String, String)> {
 
 #[derive(Eq, Ord, PartialEq, PartialOrd)]
 struct Rank {
+    availability: u8,
     referenced: bool,
     primary: bool,
     names_product: bool,
@@ -129,6 +130,11 @@ fn rank(app: &AppInfo, path: &str, referenced: bool) -> Rank {
         .unwrap_or_default();
     let (core, architecture) = split_architecture(&stem);
     Rank {
+        availability: match app.target_availability.as_deref() {
+            Some("target.present") => 2,
+            Some("target.unverifiable.unmounted_volume" | "target.missing") => 0,
+            _ => 1,
+        },
         referenced,
         primary: app.visibility_class == VisibilityClass::Primary,
         names_product: names_product(app, &core),
@@ -211,6 +217,7 @@ mod tests {
             launch_arguments: None,
             canonical_identity: None,
             preference_identity: None,
+            legacy_preference_identities: Vec::new(),
             visibility_class: VisibilityClass::Auxiliary,
             visibility_score: 0,
             visibility_reasons: Vec::new(),
@@ -478,5 +485,52 @@ mod tests {
         assert_eq!(split_architecture("wish"), ("wish".into(), 2));
         assert_eq!(split_architecture("Bginfo64"), ("bginfo".into(), 3));
         assert_eq!(split_architecture("x64"), ("x64".into(), 2));
+    }
+    #[test]
+    fn regression_available_product_copy_survives_offline_sibling_in_either_order() {
+        let mut offline = described("Editor", r"F:\Tools\Editor.exe", "Editor");
+        offline.volume_id = Some("11111111".into());
+        offline.scan_folder = Some(r"F:\".into());
+        offline.target_availability = Some("target.unverifiable.unmounted_volume".into());
+        let mut online = described("Editor", r"G:\Tools\Editor.exe", "Editor");
+        online.volume_id = Some("22222222".into());
+        online.scan_folder = Some(r"G:\".into());
+        online.target_availability = Some("target.present".into());
+        for rows in [
+            vec![offline.clone(), online.clone()],
+            vec![online.clone(), offline.clone()],
+        ] {
+            let sanitized = crate::catalog::sanitize_pinned(
+                rows,
+                &Registrations::empty(),
+                crate::platform::windows::NameScript::Latin,
+            );
+            assert_eq!(sanitized.len(), 1);
+            assert_eq!(sanitized[0].volume_id.as_deref(), Some("22222222"));
+            assert_eq!(sanitized[0].path, online.path);
+        }
+    }
+    #[test]
+    fn product_rank_keeps_stable_tie_breaks_and_preserves_a_referenced_offline_copy() {
+        let mut first = described("Editor", r"F:\Tools\Editor.exe", "Editor");
+        let mut second = described("Editor", r"G:\Tools\Editor.exe", "Editor");
+        for availability in ["target.present", "target.unverifiable.unmounted_volume"] {
+            first.target_availability = Some(availability.into());
+            second.target_availability = Some(availability.into());
+            let mut rows = vec![second.clone(), first.clone()];
+            reject_product_duplicates(&mut rows, &Registrations::empty());
+            assert_eq!(kept(&rows), vec![first.path.as_str()]);
+        }
+        first.target_availability = Some("target.unverifiable.unmounted_volume".into());
+        second.target_availability = Some("target.present".into());
+        let registrations = Registrations::from_paths(vec![first.path.clone()], Vec::new());
+        let mut rows = vec![first.clone(), second.clone()];
+        reject_product_duplicates(&mut rows, &registrations);
+        assert_eq!(kept(&rows), vec![first.path.as_str(), second.path.as_str()]);
+        first.target_availability = Some("target.present".into());
+        second.target_availability = Some("target.unverifiable.unmounted_volume".into());
+        let mut rows = vec![second, first.clone()];
+        reject_product_duplicates(&mut rows, &Registrations::empty());
+        assert_eq!(kept(&rows), vec![first.path.as_str()]);
     }
 }

@@ -3,8 +3,10 @@ mod carry_over;
 mod commit;
 mod delta;
 mod document;
+mod folder_scope;
 mod health;
 mod hydration;
+mod identity_migration;
 mod portable;
 mod retry;
 mod scan;
@@ -120,6 +122,7 @@ fn app(id: &str, name: &str) -> crate::catalog::AppInfo {
         launch_arguments: None,
         canonical_identity: None,
         preference_identity: None,
+        legacy_preference_identities: Vec::new(),
         visibility_class: Default::default(),
         visibility_score: 0,
         visibility_reasons: Vec::new(),

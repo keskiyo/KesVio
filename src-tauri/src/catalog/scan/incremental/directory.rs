@@ -5,14 +5,27 @@ use std::time::UNIX_EPOCH;
 
 const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
 
-pub(super) fn cached_children_are_valid(parent: &str, children: &[String]) -> bool {
-    children.iter().all(|child| {
+pub(super) fn cached_children_are_valid(
+    parent: &str,
+    children: &[String],
+    excluded: &[String],
+    allow: impl Fn() -> bool,
+) -> std::io::Result<bool> {
+    for child in children {
+        if !allow() {
+            return Ok(false);
+        }
         let child = Path::new(child);
-        scannable_metadata(child).is_some()
-            && child
-                .parent()
-                .is_some_and(|value| normalized_path(value) == parent)
-    })
+        if child
+            .parent()
+            .is_none_or(|value| normalized_path(value) != parent)
+            || (crate::catalog::portable::should_visit_directory(child, excluded)
+                && scannable_metadata(child)?.is_none())
+        {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 pub(super) fn is_reparse_point(path: &Path) -> bool {
@@ -20,10 +33,14 @@ pub(super) fn is_reparse_point(path: &Path) -> bool {
         .is_ok_and(|metadata| has_reparse_point_attribute(metadata.file_attributes()))
 }
 
-fn scannable_metadata(path: &Path) -> Option<fs::Metadata> {
-    fs::symlink_metadata(path).ok().filter(|metadata| {
-        metadata.is_dir() && !has_reparse_point_attribute(metadata.file_attributes())
-    })
+fn scannable_metadata(path: &Path) -> std::io::Result<Option<fs::Metadata>> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) => Ok((metadata.is_dir()
+            && !has_reparse_point_attribute(metadata.file_attributes()))
+        .then_some(metadata)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 fn has_reparse_point_attribute(attributes: u32) -> bool {
@@ -34,15 +51,16 @@ pub(super) fn normalized_path(path: &Path) -> String {
     path.to_string_lossy().to_lowercase()
 }
 
-pub(super) fn directory_stamp(path: &Path) -> Option<u128> {
-    let metadata = scannable_metadata(path)?;
-    Some(
+pub(super) fn directory_stamp(path: &Path) -> std::io::Result<Option<u128>> {
+    let Some(metadata) = scannable_metadata(path)? else {
+        return Ok(None);
+    };
+    Ok(Some(
         metadata
-            .modified()
-            .ok()
-            .and_then(|modified| modified.duration_since(UNIX_EPOCH).ok())
+            .modified()?
+            .duration_since(UNIX_EPOCH)
             .map_or(0, |duration| duration.as_nanos()),
-    )
+    ))
 }
 
 #[cfg(test)]

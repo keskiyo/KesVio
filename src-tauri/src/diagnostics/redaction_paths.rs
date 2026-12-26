@@ -17,49 +17,10 @@ pub(super) fn path_kind(value: &str) -> Option<&'static str> {
     None
 }
 
-const CONTINUATION_STOP_WORDS: [&str; 40] = [
-    "after",
-    "and",
-    "answered",
-    "at",
-    "because",
-    "but",
-    "code",
-    "denied",
-    "duration",
-    "elapsed",
-    "error",
-    "failed",
-    "finished",
-    "for",
-    "found",
-    "from",
-    "generation",
-    "in",
-    "is",
-    "kind",
-    "of",
-    "on",
-    "or",
-    "rebuilt",
-    "records",
-    "returned",
-    "reused",
-    "skipped",
-    "source",
-    "started",
-    "starting",
-    "status",
-    "stopped",
-    "thread",
-    "to",
-    "took",
-    "walked",
-    "was",
-    "with",
-    "without",
+const CONTINUATION_STOP_WORDS: [&str; 16] = [
+    "answered", "denied", "elapsed", "error", "failed", "finished", "found", "rebuilt", "returned",
+    "reused", "skipped", "started", "starting", "stopped", "took", "walked",
 ];
-
 fn ends_with_extension(segment: &str) -> bool {
     let name = segment.rsplit(['\\', '/']).next().unwrap_or_default();
     match name.rsplit_once('.') {
@@ -72,14 +33,82 @@ fn ends_with_extension(segment: &str) -> bool {
     }
 }
 
-fn continues_path(before: &str, token: &str, url: bool) -> bool {
-    if url || token.contains('=') || token.ends_with(':') || ends_with_extension(before) {
+fn is_service_field(token: &str) -> bool {
+    let Some((key, value)) = token.split_once('=') else {
         return false;
+    };
+    !value.is_empty()
+        && !value.contains(['\\', '/'])
+        && matches!(
+            key,
+            "source"
+                | "generation"
+                | "duration"
+                | "durationMs"
+                | "elapsedMs"
+                | "status"
+                | "error"
+                | "thread"
+                | "skipped"
+                | "kind"
+                | "foldersVisited"
+                | "directoriesEnumerated"
+                | "entriesSeen"
+                | "executablesInspected"
+        )
+}
+
+fn starts_location(token: &str) -> bool {
+    path_kind(token).is_some()
+        || token
+            .split_once('=')
+            .is_some_and(|(_, value)| path_kind(value.trim_start_matches(['"', '\''])).is_some())
+}
+
+fn service_field_boundary(rest: &str) -> bool {
+    let token = rest.split_whitespace().next().unwrap_or_default();
+    is_service_field(token) && !path_tail_is_ambiguous(rest.strip_prefix(token).unwrap_or_default())
+}
+
+fn path_tail_is_ambiguous(rest: &str) -> bool {
+    rest.split(['\r', '\n'])
+        .next()
+        .unwrap_or_default()
+        .split_whitespace()
+        .take_while(|token| !starts_location(token))
+        .any(|token| {
+            !is_service_field(token)
+                && (token.contains(['\\', '/', '=']) || ends_with_extension(token))
+        })
+}
+
+fn continues_path(before: &str, rest: &str, url: bool) -> bool {
+    let token = rest.split_whitespace().next().unwrap_or_default();
+    if url
+        || token.is_empty()
+        || service_field_boundary(rest)
+        || token.ends_with(':')
+        || starts_location(token)
+    {
+        return false;
+    }
+    if token.contains('=') {
+        return true;
     }
     let word = token
         .trim_end_matches(|c: char| !c.is_alphanumeric())
         .to_lowercase();
-    !CONTINUATION_STOP_WORDS.contains(&word.as_str())
+    (!ends_with_extension(before) && !CONTINUATION_STOP_WORDS.contains(&word.as_str()))
+        || path_tail_is_ambiguous(rest)
+}
+
+fn punctuation_continues_path(rest: &str) -> bool {
+    let trimmed = rest.trim_start();
+    let token = trimmed.split_whitespace().next().unwrap_or_default();
+    !token.is_empty()
+        && !service_field_boundary(trimmed)
+        && !starts_location(token)
+        && (!rest.starts_with(char::is_whitespace) || path_tail_is_ambiguous(trimmed))
 }
 
 pub(super) fn value_end(value: &str, quote: Option<char>, url: bool) -> usize {
@@ -97,13 +126,21 @@ pub(super) fn value_end(value: &str, quote: Option<char>, url: bool) -> usize {
             character,
             '"' | '\'' | '<' | '>' | '|' | ';' | ',' | ')' | ']'
         ) {
+            let rest = value
+                .get(index + character.len_utf8()..)
+                .unwrap_or_default();
+            if !url
+                && matches!(character, '\'' | ';' | ',' | ')' | ']')
+                && punctuation_continues_path(rest)
+            {
+                continue;
+            }
             return index;
         }
         if character.is_whitespace() {
             let before = value.get(..index).unwrap_or_default();
             let rest = value.get(index..).unwrap_or_default().trim_start();
-            let token = rest.split_whitespace().next().unwrap_or_default();
-            if !continues_path(before, token, url) {
+            if !continues_path(before, rest, url) {
                 return index;
             }
         }

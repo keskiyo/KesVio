@@ -1,5 +1,3 @@
-use std::path::Path;
-
 mod app_record;
 mod artifact;
 mod classify;
@@ -173,11 +171,7 @@ pub(crate) fn retain_present_targets(
         if settings.catalog_target_availability_v1 {
             availability != target_availability::TargetAvailability::Missing
         } else {
-            availability
-                == target_availability::TargetAvailability::Unverifiable(
-                    target_availability::TargetUnverifiableReason::UnmountedVolume,
-                )
-                || legacy_target_is_present(app)
+            target_availability::would_legacy_keep(availability)
         }
     });
     diff
@@ -191,6 +185,7 @@ pub(crate) fn attach_category_reasons(apps: &mut [AppInfo]) {
     classify::classify_unresolved(apps);
 }
 
+#[cfg(test)]
 fn legacy_target_is_present(app: &AppInfo) -> bool {
     if app.launch_kind == LaunchKind::AppUserModelId {
         return true;
@@ -199,7 +194,7 @@ fn legacy_target_is_present(app: &AppInfo) -> bool {
     if target.is_empty() || target.contains("://") || target.starts_with(r"\\") {
         return true;
     }
-    let path = Path::new(target);
+    let path = std::path::Path::new(target);
     if !path.is_absolute() {
         return true;
     }
@@ -255,6 +250,7 @@ mod tests {
             launch_arguments: None,
             canonical_identity: None,
             preference_identity: None,
+            legacy_preference_identities: Vec::new(),
             visibility_class: Default::default(),
             visibility_score: 0,
             visibility_reasons: Vec::new(),
@@ -1283,6 +1279,26 @@ mod tests {
         assert_eq!(
             merged[0].publisher.as_deref(),
             Some("Advanced Micro Devices, Inc.")
+        );
+    }
+
+    #[test]
+    fn legacy_rule_keeps_network_unverifiable_without_an_additional_probe() {
+        assert!(target_availability::would_legacy_keep(
+            target_availability::TargetAvailability::Unverifiable(
+                target_availability::TargetUnverifiableReason::NetworkPathUnavailable,
+            )
+        ));
+        let mut apps = vec![app("Network", r"\\server\share\tool.exe")];
+        let settings = scan_settings::ScanSettings {
+            catalog_target_availability_v1: false,
+            ..Default::default()
+        };
+        retain_present_targets(&mut apps, &settings);
+        assert_eq!(apps.len(), 1);
+        assert_eq!(
+            apps[0].target_availability.as_deref(),
+            Some("target.unverifiable.network")
         );
     }
 }

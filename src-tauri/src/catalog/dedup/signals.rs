@@ -1,4 +1,3 @@
-use super::arguments::meaningful_launch_arguments;
 use super::candidate::AppCandidate;
 use super::family::normalize_name;
 use super::family::normalized_publisher;
@@ -90,21 +89,24 @@ pub(super) fn shared(left: Option<&String>, right: Option<&String>) -> bool {
     matches!((left, right), (Some(left), Some(right)) if !left.is_empty() && left == right)
 }
 
-pub(super) fn shortcut_targets_executable(left: &AppInfo, right: &AppInfo) -> bool {
-    let (shortcut, executable) = if left.launch_kind == LaunchKind::Shortcut {
+pub(super) fn shortcut_targets_executable(left: &AppCandidate, right: &AppCandidate) -> bool {
+    let (shortcut, executable) = if left.app.launch_kind == LaunchKind::Shortcut {
         (left, right)
-    } else if right.launch_kind == LaunchKind::Shortcut {
+    } else if right.app.launch_kind == LaunchKind::Shortcut {
         (right, left)
     } else {
         return false;
     };
-    let Some(target) = shortcut.resolved_path.as_deref() else {
+    let Some(target) = shortcut.app.resolved_path.as_deref() else {
         return false;
     };
-    if meaningful_launch_arguments(shortcut.launch_arguments.as_deref()).is_some() {
+    if shortcut.identity.launch_mode.is_some() {
         return false;
     }
-    normalize_path(target) == normalize_path(&executable.path)
+    match shortcut.identity.launch_target.as_ref() {
+        Some(normalized) => normalized == &executable.identity.path,
+        None => normalize_path(target) == executable.identity.path,
+    }
 }
 
 pub(super) fn registry_install_contains_exe(left: &AppCandidate, right: &AppCandidate) -> bool {

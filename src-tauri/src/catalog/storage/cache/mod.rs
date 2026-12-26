@@ -16,7 +16,7 @@ pub(crate) use learned_metadata::LearnedAppMetadata;
 use migrations::parse_document;
 
 const CACHE_FILE: &str = "apps-cache.json";
-pub(crate) const CACHE_SCHEMA_VERSION: u32 = 12;
+pub(crate) const CACHE_SCHEMA_VERSION: u32 = 13;
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -48,6 +48,14 @@ pub(crate) struct CachedAppDetails {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub(crate) struct LegacyPreferenceMigration {
+    pub volume: String,
+    pub identity: String,
+    pub aliases: Vec<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct CatalogCache {
     pub schema_version: u32,
     pub generation: u64,
@@ -66,6 +74,8 @@ pub(crate) struct CatalogCache {
     pub volumes: Vec<TrackedVolume>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub learned_metadata: BTreeMap<String, LearnedAppMetadata>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub legacy_preference_migrations: Vec<LegacyPreferenceMigration>,
     #[serde(flatten)]
     pub extra: BTreeMap<String, serde_json::Value>,
 }
@@ -83,6 +93,7 @@ impl Default for CatalogCache {
             app_details: BTreeMap::new(),
             volumes: Vec::new(),
             learned_metadata: BTreeMap::new(),
+            legacy_preference_migrations: Vec::new(),
             extra: BTreeMap::new(),
         }
     }
@@ -150,11 +161,21 @@ fn read_document_with_promotions(
 }
 
 pub(crate) fn stored_generation(app_data_dir: &Path) -> Option<u64> {
+    document_generation(&app_data_dir.join(CACHE_FILE))
+}
+
+pub(crate) fn newest_stored_generation(app_data_dir: &Path) -> Option<u64> {
+    stored_generation(app_data_dir).max(document_generation(
+        &app_data_dir.join("apps-cache.json.bak"),
+    ))
+}
+
+fn document_generation(path: &Path) -> Option<u64> {
     #[derive(Deserialize)]
     struct Header {
         generation: u64,
     }
-    let bytes = fs::read(app_data_dir.join(CACHE_FILE)).ok()?;
+    let bytes = fs::read(path).ok()?;
     Some(serde_json::from_slice::<Header>(&bytes).ok()?.generation)
 }
 
@@ -184,8 +205,15 @@ fn check_schema(app_data_dir: &Path) -> io::Result<bool> {
 }
 
 pub(crate) fn write_document(app_data_dir: &Path, document: &CatalogCache) -> io::Result<()> {
+    write_document_checked(app_data_dir, document).map(|_| ())
+}
+
+pub(crate) fn write_document_checked(
+    app_data_dir: &Path,
+    document: &CatalogCache,
+) -> io::Result<bool> {
     if check_schema(app_data_dir)? {
-        return Ok(());
+        return Ok(false);
     }
     fs::create_dir_all(app_data_dir)?;
     let cache = app_data_dir.join(CACHE_FILE);
@@ -207,7 +235,7 @@ pub(crate) fn write_document(app_data_dir: &Path, document: &CatalogCache) -> io
         }
         return Err(error);
     }
-    Ok(())
+    Ok(true)
 }
 
 fn is_readable_document(path: &Path) -> bool {
@@ -274,7 +302,7 @@ mod tests {
         let backup = root.join("apps-cache.json.bak");
         let older = br#"{"schemaVersion":11,"generation":1,"apps":[]}"#;
         let future = br#"{"schemaVersion":4294967296,"generation":2,"apps":[]}"#;
-        let next = br#"{"schemaVersion":13,"generation":2,"apps":[]}"#;
+        let next = serde_json::to_vec(&serde_json::json!({"schemaVersion": CACHE_SCHEMA_VERSION + 1, "generation": 2, "apps": []})).unwrap();
         for (first, second) in [
             (older.as_slice(), next.as_slice()),
             (older, future),
@@ -779,6 +807,7 @@ mod tests {
             launch_arguments: Some("--profile-directory=Work".into()),
             canonical_identity: Some("identity:editor".into()),
             preference_identity: None,
+            legacy_preference_identities: Vec::new(),
             visibility_class: Default::default(),
             visibility_score: 0,
             visibility_reasons: Vec::new(),
@@ -829,6 +858,7 @@ mod tests {
             launch_arguments: None,
             canonical_identity: None,
             preference_identity: None,
+            legacy_preference_identities: Vec::new(),
             visibility_class: Default::default(),
             visibility_score: 0,
             visibility_reasons: Vec::new(),
@@ -876,6 +906,7 @@ mod tests {
             launch_arguments: None,
             canonical_identity: None,
             preference_identity: None,
+            legacy_preference_identities: Vec::new(),
             visibility_class: Default::default(),
             visibility_score: 0,
             visibility_reasons: Vec::new(),
@@ -1135,5 +1166,30 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
 
         assert!(reset(&dir.path().join("absent")).is_ok());
+    }
+
+    #[test]
+    fn protected_future_backup_reports_that_no_new_generation_was_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let initial = CatalogCache {
+            generation: 1,
+            ..CatalogCache::default()
+        };
+        assert!(write_document_checked(dir.path(), &initial).unwrap());
+        let next = CatalogCache {
+            generation: 2,
+            ..CatalogCache::default()
+        };
+        let future = CatalogCache {
+            schema_version: CACHE_SCHEMA_VERSION + 1,
+            generation: 9,
+            ..CatalogCache::default()
+        };
+        let backup = dir.path().join("apps-cache.json.bak");
+        let bytes = serde_json::to_vec(&future).unwrap();
+        fs::write(&backup, &bytes).unwrap();
+        assert!(!write_document_checked(dir.path(), &next).unwrap());
+        assert_eq!(read_document(dir.path()).unwrap().generation, 1);
+        assert_eq!(fs::read(backup).unwrap(), bytes);
     }
 }

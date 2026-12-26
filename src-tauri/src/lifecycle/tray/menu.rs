@@ -1,4 +1,4 @@
-use super::model::{TrayModel, MAX_SCENARIO_ID_CHARS};
+use super::model::{usable_app_identity, TrayModel, MAX_SCENARIO_ID_CHARS, MAX_TRAY_WITNESS_CHARS};
 use super::TrayView;
 use tauri::menu::{IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::AppHandle;
@@ -34,7 +34,7 @@ pub(super) enum TrayAction {
     ForceFullScan,
     ShowFavorites,
     RunScenario(String),
-    LaunchApp(String),
+    LaunchApp(String, String),
 }
 
 pub(super) fn tray_action(id: &str) -> Option<TrayAction> {
@@ -58,13 +58,27 @@ pub(super) fn tray_action(id: &str) -> Option<TrayAction> {
             let app = id
                 .strip_prefix(FAVORITE_PREFIX)
                 .or_else(|| id.strip_prefix(PIN_APP_PREFIX))?;
-            usable_id(app).map(|id| TrayAction::LaunchApp(id.to_owned()))
+            if app.len() > (MAX_SCENARIO_ID_CHARS + MAX_TRAY_WITNESS_CHARS) * 6 + 16 {
+                return None;
+            }
+            let (id, expected_identity): (String, String) = serde_json::from_str(app).ok()?;
+            (usable_id(&id).is_some() && usable_app_identity(&expected_identity))
+                .then_some(TrayAction::LaunchApp(id, expected_identity))
         }
     }
 }
 
 fn usable_id(id: &str) -> Option<&str> {
-    (!id.is_empty() && id.chars().count() <= MAX_SCENARIO_ID_CHARS).then_some(id)
+    (!id.trim().is_empty() && id.chars().count() <= MAX_SCENARIO_ID_CHARS).then_some(id)
+}
+
+fn app_menu_id(prefix: &str, id: &str, expected_identity: &str) -> Option<String> {
+    usable_id(id)?;
+    if !usable_app_identity(expected_identity) {
+        return None;
+    }
+    let encoded = serde_json::to_string(&(id, expected_identity)).ok()?;
+    Some(format!("{prefix}{encoded}"))
 }
 
 pub(super) fn build_menu(

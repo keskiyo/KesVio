@@ -36,7 +36,7 @@ fn synchronize_catalog_once(
     );
     if let Some(diagnostics) = &outcome.diagnostics {
         let _ = app.emit("catalog://diagnostics", diagnostics);
-        super::retry::after_scan(app, job.request, diagnostics);
+        super::retry::after_scan(app, job, diagnostics);
     }
     Ok(publish_catalog(outcome, |delta| {
         let _ = app.emit("catalog://delta", delta);
@@ -133,7 +133,7 @@ pub(crate) fn run_coordinated_scan(
     }
 }
 
-fn process_scan_chain(app: &tauri::AppHandle, mut job: ScanJob<ScanCommit>) {
+pub(super) fn process_scan_chain(app: &tauri::AppHandle, mut job: ScanJob<ScanCommit>) {
     let state = app.state::<AppState>();
     loop {
         let result = synchronize_catalog_guarded(app, &job);

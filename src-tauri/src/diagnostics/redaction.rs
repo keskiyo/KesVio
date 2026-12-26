@@ -171,6 +171,88 @@ mod tests {
     }
 
     #[test]
+    fn legacy_unquoted_path_fragments_remain_redacted() {
+        let mut redactor = Redactor::new(vec![]);
+        let path = r"C:\Projects\Research and Development\SecretProject\app.exe";
+        let input = format!(
+            "root={path} generation=42\nroot={path} source=portable\nroot=C:\\Projects\\Legal;Secret Client\\tool.exe error=DENIED\nroot=C:\\Projects\\O'Brien, Alice\\notes.txt duration=5\nroot=C:\\Projects\\Research and Development status=ok\nroot=\"C:\\Projects\\Research and Development\\Private Client.txt\" source=portable"
+        );
+        let output = redactor.redact(&input);
+        for fragment in [
+            "Projects",
+            "Research",
+            "Development",
+            "Secret",
+            "Brien",
+            "Alice",
+            "Private Client",
+            "app.exe",
+            "notes.txt",
+        ] {
+            assert!(!output.contains(fragment), "leaked {fragment}: {output}");
+        }
+        assert!(output.contains("root=[path-1] generation=42\nroot=[path-1] source=portable"));
+        for field in ["error=DENIED", "duration=5", "status=ok", "source=portable"] {
+            assert!(output.contains(field), "lost {field}: {output}");
+        }
+    }
+
+    #[test]
+    fn assignment_like_path_segments_never_survive_redaction() {
+        let mut redactor = Redactor::new(vec![]);
+        let input = concat!(
+            "Portable root C:\\Projects\\Private Client=Alpha\\Tools finished in 5ms\n",
+            "root=C:\\Projects\\Private Client=Alpha\\Tools source=portable generation=42\n",
+            "root=\"C:\\Projects\\Private Client=Alpha\\Tools\" duration=5 error=DENIED\n",
+            "root=D:\\Личные файлы\\Case Client=Beta status=ok\n",
+            "root=D:\\Личные файлы\\Case; Client=Gamma\\tools.exe thread=ThreadId(3) skipped=1"
+        );
+        let output = redactor.redact(input);
+        for secret in [
+            "Projects",
+            "Private",
+            "Client=",
+            "Alpha",
+            "Beta",
+            "Gamma",
+            "Tools",
+            "tools.exe",
+            "Личные",
+            "файлы",
+            "Case",
+        ] {
+            assert!(!output.contains(secret), "leaked {secret}: {output}");
+        }
+        for field in [
+            "finished in 5ms",
+            "source=portable",
+            "generation=42",
+            "duration=5",
+            "error=DENIED",
+            "status=ok",
+            "thread=ThreadId(3)",
+            "skipped=1",
+        ] {
+            assert!(output.contains(field), "lost {field}: {output}");
+        }
+        assert!(output.contains("Portable root [path-1] finished in 5ms"));
+        assert!(output.contains("root=[path-1] source=portable"));
+        assert!(output.contains("root=\"[path-1]\" duration=5"));
+        assert_eq!(redactor.redact(&output), output);
+    }
+
+    #[test]
+    fn ambiguous_service_keys_inside_legacy_paths_do_not_expose_the_remainder() {
+        let mut redactor = Redactor::new(vec![]);
+        let input = r"root=C:\Folder\Private status=ok source=portable Local Client=Alpha\Tools source=portable other=D:\Second\Private Client=Beta\Tools generation=42";
+        let output = redactor.redact(input);
+        assert_eq!(
+            output,
+            "root=[path-1] source=portable other=[path-2] generation=42"
+        );
+    }
+
+    #[test]
     fn windows_unc_unicode_and_uri_values_are_hidden_with_stable_tokens() {
         let mut redactor = Redactor::new(vec!["Ann".into(), "WORK-PC".into()]);
         let input = "root=\"C:\\Users\\Ann\\Мои файлы\\app.exe\" source=portable generation=42\nUNC=\\\\server\\share\\private file.exe duration=5\nurl=https://user:secret@example.com/path?token=secret\nAnn WORK-PC";

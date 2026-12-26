@@ -33,25 +33,49 @@
 
 ## Native launch and close
 
-Launch uses a trusted catalog target through the Windows shell. Normal and elevated launches share a reservation by catalog ID. Same-mode callers share the pending result. A conflicting request is rejected until the pending command completes and the reservation clears. Errors release it immediately.
+Launch uses a trusted catalog target through the Windows shell. Normal and elevated launches share a reservation by catalog ID. Same-mode callers with the same operation identity witness share the pending result; a different physical target with the same catalog ID does not. A conflicting request is rejected until the pending command completes and the reservation clears. Errors release it immediately.
 
 When the shell provides a process handle, up to eight background workers can wait for input idle for two seconds each. Input idle does not prove a window is visible. Without a handle or free slot, or when the wait times out or fails, KesVio only reports shell acceptance. The client clears feedback after three seconds if no signal arrives. This does not cancel the launch or permit duplicate pending commands.
 
 Close operates on trusted process identities, not visible windows alone. It
-first requests normal close, then performs a bounded recheck before terminating
-survivors. The application process, Windows-critical images and unsafe process
-groups are excluded. Store/URI entries without a safe executable close target
-are reported unavailable. Steam closes by its exact `steam.exe` target, never
-by the Steam installation directory, so games remain explicit Scenario entries.
+first requests normal close and waits five seconds. Only if force close is
+explicitly enabled does it attempt termination of verified original survivors,
+then recheck them in one bounded window. Otherwise survivors are reported as
+failed. Portable records, records bound to a removable volume, unverified
+installation folders, and the Steam
+client use their exact executable only. A matching installation location or
+a packaged application can include processes in its dedicated executable
+directory only while the catalog names no other distinct executable within that scope.
+Same-image aliases do not create an additional owner; nested independent targets
+and separately listed WindowsApps versions disable the shared scope.
+Non-ASCII installation roots also remain exact-only; the ownership index folds
+Unicode case conservatively to narrow potentially overlapping ASCII roots. Only a
+WindowsApps package identity may match a different version.
+Store/URI entries without a safe executable target are reported unavailable.
+The current application, statically protected images and dynamically critical
+processes are excluded from both direct and grouped close requests.
 
-Termination revalidates identity on the handle that performs it. A pid names a
-process only while that process lives; between enumeration and termination the
-target can exit and Windows can reissue the number. `processes::terminate_matching`
-therefore opens one handle with `PROCESS_QUERY_LIMITED_INFORMATION |
-PROCESS_TERMINATE`, reads the image back through that same handle, and calls
-`TerminateProcess` only when the image still matches the `CloseTarget` the pid
-was selected for. A handle pins one process, so an image read through it cannot
-describe a different one, and a reused pid is refused rather than killed.
+A scenario close also receives the exact witnessed IDs of preceding launch
+attempts (up to 32 entries). The backend refuses any trusted close image or
+dedicated process scope overlapping the resolved launch target, including
+distinct shortcut identities pointing at one executable. A supplied protection
+map containing stale or missing target witnesses or more than 32 entries, or an
+executable/shortcut without a required close target,
+refuses the remaining batch. Standalone close may omit the map.
+Known URI or AppUserModelID launches with no resolved executable have no
+direct image to compare; this does not track arbitrary descendant processes.
+
+The initial enumeration keeps query/synchronization handles to the original
+process objects and records their creation times. Window ownership is
+rechecked before requesting close. Force termination opens a separate handle
+with query and terminate rights, verifies its creation time and image, checks
+that it is not critical and terminates through that same handle. It never
+selects a process that appeared after the initial enumeration, even when its
+image or reused PID matches. All originals share one bounded recheck window.
+Only a signalled original process handle proves closure; an inaccessible or
+unverifiable survivor counts as failed rather than closed. At initial enumeration, a full exact executable image obtained from a handle whose creation time cannot be verified may contribute a report-only failure for that target; it never becomes a termination candidate. Unknown or basename-only images are not associated. Independent
+instances launched during the operation remain running. A process that cannot
+be identified in the initial snapshot is not a safe target for closing.
 
 ## Uninstall handoff
 
@@ -59,24 +83,24 @@ KesVio does not uninstall anything, and deliberately never will: removing
 software is the highest-consequence code a catalog could carry, it would mean
 keeping a persisted record of what the user had removed from their PC, and
 Windows already does the job. What exists instead is `canUninstall`, which
-reports that Windows has a registered
-uninstaller for the entry and earns it 35 visibility points as a registered
-product, plus a menu item that opens the Windows page. Reading the
+reports that Windows has a registered uninstaller for the entry; a
+registry-sourced entry earns 35 visibility points
+for that evidence. The menu item opens the Windows page. Reading the
 `…\CurrentVersion\Uninstall` hives continues, because that is how installed
 software is discovered.
 
-The product no longer starts `powershell.exe` anywhere. `cargo clippy` enforces
-it: removing the last call site left `exec_target::system_powershell` unused and
-failed the build under `-D warnings`, so the helper is gone and a new caller
-would have to reintroduce it deliberately.
+KesVio no longer spawns PowerShell as an internal helper; users can still launch
+PowerShell through the trusted catalog. When the last internal call site was removed,
+Clippy exposed the unused `exec_target::system_powershell` helper under `-D warnings`,
+so the helper was removed. Clippy is not a guard against introducing new call sites.
 
 ## Windows integration and updates
 
 - Tray, global shortcut and window lifecycle are backend-owned. The tray menu is
-  the one part rebuilt at runtime: the icon keeps its `kesvio` id, and a scenario
-  update reaches it through `tray_by_id` on the main thread. A failure there is
-  logged and leaves the previous menu standing rather than surfacing an error the
-  user cannot act on.
+  the one part rebuilt at runtime: the icon keeps its `kesvio` id, and a menu
+  update reaches it through `tray_by_id` on the main thread. Menu updates wait
+  for main-thread confirmation; failures are logged and returned to the frontend
+  retry queue, and the previous model remains committed until a successful install.
 - The global Show KesVio shortcut defaults to **Win+Shift+Q** and is user
   configurable. A replacement is registered on its own owned message-loop
   thread before the active guard is released. Registration or persistence
@@ -118,8 +142,8 @@ would have to reintroduce it deliberately.
   twelve-byte payload with `0x02` (on) or `0x03` (off) under
   `HKCU\…\Explorer\StartupApproved\StartupFolder\KesVio.lnk`, and reads the state
   back from Windows every time `get_system_settings` runs — an absent value or an
-  even first byte is on, an odd one is off. Windows Settings, Task Manager and
-  KesVio therefore always agree. The shortcut itself is never created, moved or
+  even first byte is on, an odd one is off. The next settings read reflects the
+  same approval value Windows uses. The shortcut itself is never created, moved or
   deleted by the program: when `Startup\KesVio.lnk` is missing (another user on a
   per-machine install, or a hand-deleted file) the switch is disabled and the row
   says to reinstall. No window opens.
@@ -127,7 +151,7 @@ would have to reintroduce it deliberately.
   the process lowers itself to `BELOW_NORMAL_PRIORITY_CLASS` before the window is
   prepared, and `start_background_sync` waits up to 60 seconds on a `Condvar`
   gate (`lifecycle/quiet_start.rs`) before the startup scan; the cached catalog,
-  the tray and the global shortcut are live immediately. The first
+  the tray and the global shortcut do not wait for the startup scan. The first
   `show_main_window` — tray click, Win+Shift+Q or a second launch — ends the quiet
   start: priority returns to normal and the gate releases the scan at once.
   Watcher and volume scans are never deferred.
@@ -142,15 +166,16 @@ would have to reintroduce it deliberately.
   persistence; flipping the approval bit of an entry the installer declared is
   the one write the program keeps.
 - The main window is created hidden and painted with the canvas colour, and it
-  is shown only after saved geometry has been applied. A window created visible
+  is shown on ordinary startup only after saved geometry has been applied and
+  the frontend readiness event arrives. A window created visible
   first flashed white and then jumped to its restored position; there is nothing
   to see between those two moments, so it is not shown.
 - Position, size and the maximized flag are remembered per user. The window is
   restored onto whichever connected monitor holds most of it, clamped inside
   that monitor and to the minimum window size. That minimum is read from
   `minWidth`/`minHeight` in `tauri.conf.json` and converted to the physical
-  pixels a stored geometry is measured in, so a restored window can never be
-  narrower than the width the interface is designed and tested at; a second
+  pixels a stored geometry is measured in; the restore enforces that minimum
+  where the monitor can accommodate it. A second
   constant in the restore path had drifted below it and reopened the window
   sixteen pixels too narrow. Geometry that no longer overlaps
   any monitor — the second display was unplugged — is discarded and the window
@@ -180,11 +205,11 @@ would have to reintroduce it deliberately.
   serialized writer succeeds. Persistence and forward-version protection are
   recorded in [IPC and data](ipc-and-data.md#persisted-stores). Quitting from the tray still
   quits whatever the setting says.
-- Startup does no discovery work on the main thread. Tray creation and the
-  window are the only things `setup` performs; saved global-shortcut registration,
-  the cached catalog, the change watcher and the installed-copy registry sync
-  run on one background task afterwards. Settings therefore reports the shortcut
-  as unregistered for the moment before that task completes.
+- Startup does no discovery work on the main thread. After diagnostic
+  initialization, tray creation and window preparation, saved global-shortcut
+  registration, cache loading, the change and volume watchers, and installed-copy
+  registry sync run on one background task. Settings can report the shortcut
+  as pending before registration completes.
 - When WebView2 is missing, the installer runs Tauri's embedded bootstrapper
   (`embedBootstrapper`). The bootstrapper downloads the runtime from Microsoft,
   so this installation step requires internet access. A machine with WebView2
@@ -196,8 +221,8 @@ would have to reintroduce it deliberately.
   The same branded header appears on the installation and update progress pages.
   Applying an update displays **Updating KesVio**.
   The artwork uses the standard NSIS bitmap options in `src-tauri/tauri.conf.json`.
-- The updater fetches the release manifest over HTTPS on startup (and from
-  **Check updates** in Settings). The only update surface is the
+- Automatic checks, when enabled, and **Check updates** in Settings fetch
+  the release manifest over HTTPS. To install an available version, use the
   **Update X available** pill in the title bar at every window size
   (`src/features/update-app/ui/UpdatePill.tsx`, see
   [UI and workflows](ui-and-workflows.md)). One click downloads, verifies,
@@ -214,13 +239,18 @@ would have to reintroduce it deliberately.
   fifteen-minute timeout. A failure turns the pill into **Retry update X** and
   raises one toast with the safe error message and an **Open release** action
   (`src/app/model/useUpdateFailureNotice.ts`).
+- Manual checks and installation are mutually exclusive. The install action
+  belongs to the exact update handle presented in the UI; a stale click cannot
+  select a newer release. A completed check showing a different version clears
+  the previous release failure presentation.
 - The downloaded installer runs in NSIS passive mode: non-interactive, but with
   a visible progress window. An unsigned installer that runs itself with no
   window at all is the shape of behaviour that heuristics score, and the user
   has no way to tell the update apart from something else starting.
-- Update checks are silent offline, when current, and outside the desktop
-  runtime used by browser development/tests.
-- KesVio checks at startup and when its window regains focus, including returns from the tray. Automatic requests are limited to one every four hours and skipped while an update is already available. The clock is
+- Automatic update checks are silent offline and when current; checks are
+  unavailable outside the desktop runtime used by browser development/tests.
+  A manual check reports its result in Settings.
+- With automatic checks enabled, KesVio checks at startup and when its window regains focus, including returns from the tray. Automatic requests are limited to one every four hours and skipped while an update is already available. The clock is
   recorded whether the check succeeded or failed. Recording only successes would
   leave the throttle disengaged wherever the release endpoint is unreachable, so
   a managed network that blocks GitHub would see a blocked outbound connection
@@ -240,11 +270,13 @@ would have to reintroduce it deliberately.
 
 The backend owns the tray model and rebuilds the native menu only when it changes. Left click opens KesVio. The context menu starts with **Open KesVio**, **Quick launch…**, and **Search**. Optional pinned actions, **Favorite apps**, and **Scenarios** follow. **Catalog** holds **Catalog Health…** and **Force scan**. **Manage tray pins…** and **Quit** complete the menu. The top-level pin labels have a 30-character display budget, including the status suffix for unavailable pins. Full names appear in the pin editor. Labels are presentation only; static or checked IDs decide actions. The global shortcut restores the current view. Use **Search** to focus the query ([IPC and data](ipc-and-data.md#ipc)).
 
-The frontend sends bounded, sanitized IDs and labels for pins, favorites and scenarios, and native clicks return only IDs or fixed events. Search and force-scan intents survive listener registration races through one-shot backend intent state. Force scan reuses the ordinary store action and is disabled before listener readiness and while startup or scanning is busy. Tray startup stays hidden; the first explicit show restores normal priority and releases the deferred startup scan.
+The frontend sends bounded, sanitized IDs and labels for pins, favorites and scenarios. App rows carry their expected identity in the actual native menu item id and click event. An old menu row cannot silently select a replacement volume with the same catalog id; both the frontend and launch command verify the witnessed identity. Scenario clicks still return only scenario IDs, and other intents are fixed events. Pins, favorites, scenarios and scenario running state serialize IPC updates through the latest-value queue and retry a failed send once, without replaying older queued values. The scenario running IPC now waits for the main thread to confirm the tooltip update, so an unavailable tray or native failure reaches that retry path. Search and view intents survive listener registration races through one-shot backend intent state. Force scan reuses the ordinary store action and is disabled before listener readiness and while startup or scanning is busy. Tray-backed autostart stays hidden; the first explicit show restores normal priority and releases the deferred startup scan.
 
-While the window is hidden — closed to the tray or started quietly — the WebView2 controller is marked invisible and asked for its low memory target (`src-tauri/src/platform/windows/webview_memory.rs`, called from `src-tauri/src/lifecycle/webview_presence.rs`); every show restores both. The webview is deliberately not suspended, because tray favorites, scenarios and search are handled by its script while the window is hidden. On a 357-app catalog in a debug build this took the hidden working set from about 470 MB to 90 MB and private memory from 256 MB to 217 MB, measured with `scripts/measure-runtime.ps1`.
+While the window is hidden — closed to the tray or started quietly — the WebView2 controller is marked invisible and asked for its low memory target (`src-tauri/src/platform/windows/webview_memory.rs`, called from `src-tauri/src/lifecycle/webview_presence.rs`); every show restores both. The webview is deliberately not suspended, because tray favorites, scenarios and search are handled by its script while the window is hidden. On a 357-app catalog in a debug build this took the hidden working set from about 470 MB to 90 MB and private memory from 256 MB to 217 MB, measured with `scripts/measure-runtime.ps1`. This was a historical debug-build measurement, not a v0.6.3 release benchmark. WebView2 runtimes without the memory-target interface still receive the visibility changes.
 
 Detailed tray payload and event contracts are recorded in [IPC and data](ipc-and-data.md#ipc). Interaction copy and scenario behavior are recorded in [UI and workflows](ui-and-workflows.md).
+
+Tray Search registers its event listener before draining the pending native command; a transient registration failure gets one bounded retry. The mailbox is drained serially, so duplicate wakes do not duplicate commands. Update-failure notifications are dismissed when a newer operation supersedes them.
 
 ## Related documentation
 
