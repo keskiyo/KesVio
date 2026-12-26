@@ -35,7 +35,7 @@ Three complementary checks for the downloaded artifact:
 
 - `gh attestation verify KesVio_<version>_x64-setup.exe --repo keskiyo/KesVio`
   — GitHub's own record that this file was produced by `release.yml` in this
-  repository, at a named commit. `release.yml` attests the assets after
+  repository, at a named commit. `release.yml` attests the installer after
   `verify-release-assets.ps1` has passed and before the release leaves draft.
 - `Get-FileHash -Algorithm SHA256` against the published `SHA256SUMS.txt`, which
   the release workflow generates from the collected installer and
@@ -412,6 +412,17 @@ attribution, not machine-specific timings or memory targets.
 ## Search-alias maintenance
 
 The alias corpus has its own generation, audit, diagnosis, and benchmark workflow. Follow [Search aliases](search-aliases.md#alias-sources) rather than duplicating those commands here.
+
+## v0.6.3 release checks
+
+[KesVio v0.6.3](https://github.com/keskiyo/KesVio/releases/tag/v0.6.3) was published on 26 December 2026 from [`c757a5e`](https://github.com/keskiyo/KesVio/commit/c757a5e364261472eaa8ab8eed6e58c530e02246).
+[CI Verify](https://github.com/keskiyo/KesVio/actions/runs/51964631325) passed all seven jobs, including isolated upgrades and rollbacks from 0.6.1 and 0.6.2.
+The [Release workflow](https://github.com/keskiyo/KesVio/actions/runs/51967494251) published five assets.
+
+- The Windows x64 installer `KesVio_0.6.3_x64-setup.exe` is 8,201,711 bytes. Its SHA-256 is `7d90ad054654ab91ec8f80999ab412cc5ef930b9dfdcd1f4bfdeddc3e7c7464b`. This digest applies only to the published binary.
+- All five public downloads matched the sizes and digests reported by GitHub. The installer matched `SHA256SUMS.txt`, its detached updater signature and the build attestation. The CycloneDX SBOM identifies version 0.6.3.
+- At publication the stable updater endpoint served the same [manifest](https://github.com/keskiyo/KesVio/releases/download/v0.6.3/latest.json) as the tag. Both Windows targets referenced the same installer and signature. The release page and manifest included the curated notes and changelog.
+- A per-user installation updated from 0.6.2 through the title bar and restarted in the original directory. The executable and uninstall entry reported 0.6.3. A [second update check](troubleshooting.md#update-or-installer-verification-issue) confirmed the installed version was current.
 
 ## Related documentation
 

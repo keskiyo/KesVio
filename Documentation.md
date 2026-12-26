@@ -78,4 +78,4 @@ Moved to [Development and releases](docs/development.md#verifying-a-downloaded-i
 
 ## 16. Verification and releases
 
-Moved to [Development and releases](docs/development.md#verification-and-releases).
+See [Verification and releases](docs/development.md#verification-and-releases) and the [v0.6.3 release checks](docs/development.md#v063-release-checks).

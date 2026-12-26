@@ -32,12 +32,12 @@ _Screenshots show KesVio 0.6.3 with an example catalog._
 
 ## Install
 
-1. On the release page, download the **Windows x64 (.exe)** setup and run it.
+1. Download the **Windows x64 (.exe)** installer from [GitHub Releases](https://github.com/keskiyo/KesVio/releases/latest) and run it.
 2. Open KesVio and select **Scan for apps**. Add portable folders under **Settings → Catalog → Application discovery**.
 
 Setup downloads Microsoft Edge WebView2 if it is missing. Once installed, the catalog works offline. Windows SmartScreen may show a reputation warning because the installer lacks an Authenticode signature. [Verify the installer](docs/development.md#verifying-a-downloaded-installer)
 
-To update an installed copy, use the update button in place of the version in the title bar or open **Settings → Updates & links → Check updates**.
+Already using KesVio? Open **Settings → Updates & links → Check updates**. When an update is available, select **Update … available** in the title bar to install it and restart KesVio. [What changed in 0.6.3](https://github.com/keskiyo/KesVio/releases/tag/v0.6.3)
 
 **Upgrading from 0.6.1?** If KesVio asks to restore your catalog on first launch, choose **Yes** to keep your scan folders and settings. If it finds two different copies, choose the one you used or select **Cancel** to check them first. Keep the [original files](PRIVACY.md#what-kesvio-stores-and-where) until you’ve checked your catalog.
 

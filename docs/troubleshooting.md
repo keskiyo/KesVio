@@ -86,6 +86,8 @@ Use [UI and workflows](ui-and-workflows.md#keyboard-screen-reader-and-forced-col
 
 ## Update or installer verification issue
 
+After KesVio restarts, check the version in the title bar. Open **Settings → Updates & links → Check updates** again. If the installed version is current, the status reads **You are running the latest version.**
+
 Use [Desktop operations](desktop-operations.md#windows-integration-and-updates) for runtime update behavior. Use [Development and releases](development.md#verifying-a-downloaded-installer) for checksum, signature, and provenance verification.
 
 A malware or potentially unwanted software block is separate from an unsigned
